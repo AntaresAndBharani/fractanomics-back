@@ -39,7 +39,7 @@ if ($Org -notmatch '^[A-Za-z0-9._-]+$') {
     throw "Error: invalid GitHub org/owner '$Org'."
 }
 
-if (-not [string]::IsNullOrWhiteSpace($Project) -and $Project -notmatch '^[A-Za-z0-9.:_-]+$') {
+if (-not [string]::IsNullOrWhiteSpace($Project) -and $Project -notmatch '^[A-Za-z0-9][A-Za-z0-9.:_-]*$') {
     throw "Error: invalid GCP project ID '$Project'."
 }
 
@@ -64,7 +64,7 @@ function New-Utf8NoBomJsonFile {
         "fractanomics-" + [System.Guid]::NewGuid().ToString("N") + ".json"
     )
     $TempFiles.Add($path)
-    $json = $Data | ConvertTo-Json -Depth 10 -Compress
+    $json = ConvertTo-Json -InputObject $Data -Depth 10 -Compress
     $encoding = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($path, $json, $encoding)
     return $path
@@ -152,6 +152,9 @@ try {
             $GcpProjectNumber = Invoke-External -Command "gcloud" -Arguments @(
                 "projects", "describe", $Project, "--format=value(projectNumber)"
             )
+            if ($GcpProjectNumber -notmatch '^\d+$') {
+                throw "Error: could not resolve numeric projectNumber for GCP project '$Project'."
+            }
         }
 
         Write-Host "==> [GCP] Ensuring Artifact Registry repository '$ArRepo' in '$Region'..."
@@ -404,11 +407,23 @@ try {
                 ) -QuietOutput | Out-Null
 
                 foreach ($envName in @("cert", "prod")) {
-                    $policyExists = Invoke-External -Command "gh" -Arguments @(
-                        "api", "repos/$fullRepo/environments/$envName/deployment-branch-policies",
-                        "--jq", '.branch_policies[]? | select(.name == "main" and .type == "branch") | .id'
+                    $policiesRaw = Invoke-External -Command "gh" -Arguments @(
+                        "api", "repos/$fullRepo/environments/$envName/deployment-branch-policies"
                     )
-                    if ([string]::IsNullOrWhiteSpace($policyExists)) {
+                    $matchingPolicy = $null
+                    if (-not [string]::IsNullOrWhiteSpace($policiesRaw)) {
+                        $policiesObj = $policiesRaw | ConvertFrom-Json
+                        if ($null -ne $policiesObj -and
+                            ($policiesObj.PSObject.Properties.Name -contains "branch_policies") -and
+                            $null -ne $policiesObj.branch_policies) {
+                            $matchingPolicy = @($policiesObj.branch_policies) | Where-Object {
+                                $null -ne $_ -and
+                                ($_.PSObject.Properties.Name -contains "name") -and $_.name -eq "main" -and
+                                ($_.PSObject.Properties.Name -contains "type") -and $_.type -eq "branch"
+                            } | Select-Object -First 1
+                        }
+                    }
+                    if ($null -eq $matchingPolicy) {
                         Invoke-External -Command "gh" -Arguments @(
                             "api", "-X", "POST", "repos/$fullRepo/environments/$envName/deployment-branch-policies",
                             "-H", "Accept: application/vnd.github+json",
@@ -434,11 +449,23 @@ try {
                 Write-Host "[dry-run] upsert ruleset fractanomics-trunk-main on $fullRepo"
             }
             else {
-                $existingRaw = Invoke-External -Command "gh" -Arguments @(
-                    "api", "repos/$fullRepo/rulesets",
-                    "--jq", '.[] | select(.name == "fractanomics-trunk-main") | .id'
+                $rulesetsRaw = Invoke-External -Command "gh" -Arguments @(
+                    "api", "repos/$fullRepo/rulesets"
                 )
-                $existingId = ($existingRaw -split "\r?\n" | Where-Object { $_ -match '^\d+$' } | Select-Object -First 1)
+                $existingId = $null
+                if (-not [string]::IsNullOrWhiteSpace($rulesetsRaw)) {
+                    $parsedRulesets = $rulesetsRaw | ConvertFrom-Json
+                    if ($null -ne $parsedRulesets) {
+                        $matchedRuleset = @($parsedRulesets) | Where-Object {
+                            $null -ne $_ -and
+                            ($_.PSObject.Properties.Name -contains "name") -and
+                            $_.name -eq "fractanomics-trunk-main"
+                        } | Select-Object -First 1
+                        if ($null -ne $matchedRuleset -and ($matchedRuleset.PSObject.Properties.Name -contains "id")) {
+                            $existingId = [string]$matchedRuleset.id
+                        }
+                    }
+                }
                 if (-not [string]::IsNullOrWhiteSpace($existingId)) {
                     Invoke-External -Command "gh" -Arguments @(
                         "api", "-X", "PUT", "repos/$fullRepo/rulesets/$existingId",

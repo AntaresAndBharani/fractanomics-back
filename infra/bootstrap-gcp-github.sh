@@ -114,11 +114,9 @@ if ! [[ "$ORG" =~ ^[A-Za-z0-9._-]+$ ]]; then
   exit 1
 fi
 
-if [[ -n "$GCP_PROJECT_ID" ]] && ! [[ "$GCP_PROJECT_ID" =~ ^[a-z0-9][a-z0-9-]{4,29}$ || "$GCP_PROJECT_ID" == "dry-run-project" ]]; then
-  if ! [[ "$GCP_PROJECT_ID" =~ ^[A-Za-z0-9.:_-]+$ ]]; then
-    echo "Error: invalid GCP project ID '${GCP_PROJECT_ID}'." >&2
-    exit 1
-  fi
+if [[ -n "$GCP_PROJECT_ID" ]] && ! [[ "$GCP_PROJECT_ID" =~ ^[A-Za-z0-9][A-Za-z0-9.:_-]*$ ]]; then
+  echo "Error: invalid GCP project ID '${GCP_PROJECT_ID}'." >&2
+  exit 1
 fi
 
 # Support Windows Cloud SDK inside Git Bash when only gcloud.cmd is on PATH
@@ -189,6 +187,10 @@ if [[ "$GITHUB_ONLY" == false ]]; then
     GCP_PROJECT_NUMBER="000000000000"
   else
     GCP_PROJECT_NUMBER="$(gcloud projects describe "$GCP_PROJECT_ID" --format='value(projectNumber)' | tr -d '\r')"
+    if ! [[ "$GCP_PROJECT_NUMBER" =~ ^[0-9]+$ ]]; then
+      echo "Error: could not resolve numeric projectNumber for GCP project '${GCP_PROJECT_ID}'." >&2
+      exit 1
+    fi
   fi
 
   echo "==> [GCP] Ensuring Artifact Registry repository '${AR_REPO}' in '${GCP_REGION}'..."
