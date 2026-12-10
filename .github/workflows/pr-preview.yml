@@ -1,0 +1,143 @@
+name: PR Preview
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: pr-preview-back-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+jobs:
+  preview:
+    name: Ephemeral PR Preview
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      SERVICE_NAME: fractanomics-back-cert
+      IMAGE_NAME: fractanomics-back
+    steps:
+      - name: Check GCP bootstrap configuration
+        id: config
+        run: |
+          if [ -n "${{ vars.GCP_PROJECT_ID }}" ] && [ -n "${{ vars.WIF_PROVIDER }}" ] && [ -n "${{ vars.WIF_SERVICE_ACCOUNT }}" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### PR Preview Skipped"
+              echo "GCP repository variables (\`GCP_PROJECT_ID\`, \`WIF_PROVIDER\`, \`WIF_SERVICE_ACCOUNT\`) are not configured yet."
+              echo "Run \`infra/bootstrap-gcp-github.sh --project <YOUR_GCP_PROJECT_ID>\` to enable ephemeral previews."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Checkout repository
+        if: steps.config.outputs.ready == 'true'
+        uses: actions/checkout@v7
+
+      - name: Authenticate to Google Cloud (WIF)
+        if: steps.config.outputs.ready == 'true'
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        if: steps.config.outputs.ready == 'true'
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Verify base cert service exists
+        if: steps.config.outputs.ready == 'true'
+        id: base_service
+        run: |
+          REGION="${{ vars.GCP_REGION || 'europe-west1' }}"
+          if gcloud run services describe "$SERVICE_NAME" --region="$REGION" --project="${{ vars.GCP_PROJECT_ID }}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### PR Preview Skipped"
+              echo "Base service \`${SERVICE_NAME}\` does not exist yet. Merge to \`main\` first to initialize \`cert\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Build, push, and deploy tagged preview revision
+        if: steps.config.outputs.ready == 'true' && steps.base_service.outputs.exists == 'true'
+        id: deploy
+        run: |
+          REGION="${{ vars.GCP_REGION || 'europe-west1' }}"
+          AR_REPO="${{ vars.ARTIFACT_REGISTRY_REPO || 'fractanomics' }}"
+          PR_NUM="${{ github.event.pull_request.number }}"
+          TAG="pr-${PR_NUM}"
+          IMAGE_BASE="${REGION}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${AR_REPO}/${IMAGE_NAME}"
+
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker build -t "${IMAGE_BASE}:${TAG}" .
+          docker push "${IMAGE_BASE}:${TAG}"
+          IMAGE_REF="$(docker inspect --format='{{index .RepoDigests 0}}' "${IMAGE_BASE}:${TAG}")"
+
+          gcloud run deploy "$SERVICE_NAME" \
+            --image="$IMAGE_REF" \
+            --region="$REGION" \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --platform=managed \
+            --allow-unauthenticated \
+            --no-traffic \
+            --tag="$TAG" \
+            --port=8080 \
+            --memory=512Mi \
+            --cpu=1 \
+            --min-instances=0 \
+            --max-instances=2 \
+            --set-env-vars="APP_ENV=cert"
+
+          PREVIEW_URL="$(gcloud run services describe "$SERVICE_NAME" \
+            --region="$REGION" \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --format=json \
+            | jq -r --arg tag "$TAG" '.status.traffic[]? | select(.tag == $tag) | .url' | head -n 1)"
+
+          if [ -z "$PREVIEW_URL" ] || [ "$PREVIEW_URL" = "null" ]; then
+            echo "Failed to resolve preview URL for tag ${TAG}" >&2
+            exit 1
+          fi
+
+          for attempt in 1 2 3 4 5; do
+            if curl -fsS "${PREVIEW_URL}/health" >/dev/null; then
+              break
+            fi
+            if [ "$attempt" -eq 5 ]; then
+              echo "Smoke test failed for ${PREVIEW_URL}/health" >&2
+              exit 1
+            fi
+            sleep 3
+          done
+
+          echo "url=${PREVIEW_URL}" >> "$GITHUB_OUTPUT"
+          echo "digest=${IMAGE_REF}" >> "$GITHUB_OUTPUT"
+
+      - name: Upsert PR preview comment
+        if: steps.config.outputs.ready == 'true' && steps.base_service.outputs.exists == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PR_NUM="${{ github.event.pull_request.number }}"
+          PREVIEW_URL="${{ steps.deploy.outputs.url }}"
+          IMAGE_REF="${{ steps.deploy.outputs.digest }}"
+          BODY="$(printf '<!-- fractanomics-pr-preview -->\n### Ephemeral Backend Preview\n- **Preview URL:** %s\n- **Swagger Docs:** %s/docs\n- **Health Check:** %s/health\n- **Image:** `%s`\n' "$PREVIEW_URL" "$PREVIEW_URL" "$PREVIEW_URL" "$IMAGE_REF")"
+
+          COMMENT_ID="$(gh api "repos/${{ github.repository }}/issues/${PR_NUM}/comments" \
+            --jq '.[] | select(.body | contains("<!-- fractanomics-pr-preview -->")) | .id' | head -n 1 || true)"
+
+          if [ -n "$COMMENT_ID" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/${COMMENT_ID}" -f body="$BODY" >/dev/null
+          else
+            gh api -X POST "repos/${{ github.repository }}/issues/${PR_NUM}/comments" -f body="$BODY" >/dev/null
+          fi

@@ -1,0 +1,102 @@
+name: Deploy Cert
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-cert-back
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  skip-unbootstrapped:
+    name: Pre-Bootstrap Notice
+    if: vars.GCP_PROJECT_ID == '' || vars.WIF_PROVIDER == '' || vars.WIF_SERVICE_ACCOUNT == ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain bootstrap requirement
+        run: |
+          {
+            echo "### Cert Deployment Skipped (Pre-Bootstrap)"
+            echo "Configure GCP and repository variables using \`infra/bootstrap-gcp-github.sh --project <YOUR_GCP_PROJECT_ID>\`, then re-run this workflow."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy to Cloud Run (cert)
+    if: vars.GCP_PROJECT_ID != '' && vars.WIF_PROVIDER != '' && vars.WIF_SERVICE_ACCOUNT != ''
+    runs-on: ubuntu-latest
+    environment:
+      name: cert
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      SERVICE_NAME: fractanomics-back-cert
+      IMAGE_NAME: fractanomics-back
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Authenticate to Google Cloud (WIF)
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Build and push immutable image
+        id: build
+        run: |
+          REGION="${{ vars.GCP_REGION || 'europe-west1' }}"
+          AR_REPO="${{ vars.ARTIFACT_REGISTRY_REPO || 'fractanomics' }}"
+          SHORT_SHA="${GITHUB_SHA:0:12}"
+          IMAGE_BASE="${REGION}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${AR_REPO}/${IMAGE_NAME}"
+
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker build -t "${IMAGE_BASE}:sha-${SHORT_SHA}" -t "${IMAGE_BASE}:cert-latest" .
+          docker push "${IMAGE_BASE}:sha-${SHORT_SHA}"
+          docker push "${IMAGE_BASE}:cert-latest"
+
+          IMAGE_REF="$(docker inspect --format='{{index .RepoDigests 0}}' "${IMAGE_BASE}:sha-${SHORT_SHA}")"
+          echo "image_ref=${IMAGE_REF}" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy fractanomics-back-cert to Cloud Run
+        id: deploy
+        run: |
+          REGION="${{ vars.GCP_REGION || 'europe-west1' }}"
+          gcloud run deploy "$SERVICE_NAME" \
+            --image="${{ steps.build.outputs.image_ref }}" \
+            --region="$REGION" \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --platform=managed \
+            --allow-unauthenticated \
+            --port=8080 \
+            --memory=512Mi \
+            --cpu=1 \
+            --min-instances=0 \
+            --max-instances=3 \
+            --set-env-vars="APP_ENV=cert"
+
+          SERVICE_URL="$(gcloud run services describe "$SERVICE_NAME" \
+            --region="$REGION" \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --format='value(status.url)')"
+          echo "url=${SERVICE_URL}" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke test cert endpoints
+        run: |
+          URL="${{ steps.deploy.outputs.url }}"
+          for attempt in 1 2 3 4 5; do
+            if curl -fsS "${URL}/health" && curl -fsS "${URL}/api/v1/health"; then
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Cert health smoke test failed for ${URL}" >&2
+          exit 1

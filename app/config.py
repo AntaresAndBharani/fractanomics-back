@@ -1,0 +1,47 @@
+from __future__ import annotations
+
+import json
+from typing import Annotated
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+def _parse_str_list(value: str | list[str]) -> list[str]:
+    if isinstance(value, list):
+        return [str(item).strip() for item in value if str(item).strip()]
+    raw = value.strip()
+    if not raw:
+        return []
+    if raw.startswith("["):
+        parsed = json.loads(raw)
+        if isinstance(parsed, list):
+            return [str(item).strip() for item in parsed if str(item).strip()]
+    return [part.strip() for part in raw.split(",") if part.strip()]
+
+
+class Settings(BaseSettings):
+    """Runtime configuration loaded from environment variables."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_env: str = "local"
+    cors_origins: Annotated[list[str], NoDecode] = ["*"]
+    http_timeout_seconds: float = 8.0
+    quote_ttl_seconds: int = 30
+    stale_max_age_seconds: int = 86400
+    yahoo_base_urls: Annotated[list[str], NoDecode] = [
+        "https://query1.finance.yahoo.com",
+        "https://query2.finance.yahoo.com",
+    ]
+    binance_base_url: str = "https://api.binance.com"
+    log_level: str = "INFO"
+
+    @field_validator("cors_origins", "yahoo_base_urls", mode="before")
+    @classmethod
+    def _validate_list_field(cls, value: str | list[str]) -> list[str]:
+        return _parse_str_list(value)
