@@ -70,8 +70,9 @@ jobs:
         id: deploy
         run: |
           REGION="${{ vars.GCP_REGION || 'europe-west1' }}"
-          gcloud run deploy "$SERVICE_NAME" \
-            --image="${{ steps.build.outputs.image_ref }}" \
+          IMAGE_REF="${{ steps.build.outputs.image_ref }}"
+          DEPLOY_JSON="$(gcloud run deploy "$SERVICE_NAME" \
+            --image="$IMAGE_REF" \
             --region="$REGION" \
             --project="${{ vars.GCP_PROJECT_ID }}" \
             --platform=managed \
@@ -81,19 +82,42 @@ jobs:
             --cpu=1 \
             --min-instances=0 \
             --max-instances=3 \
-            --set-env-vars="APP_ENV=cert"
+            --set-env-vars="APP_ENV=cert" \
+            --format=json)"
+
+          TARGET_REV="$(gcloud run revisions list \
+            --service="$SERVICE_NAME" \
+            --region="$REGION" \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --format=json \
+            | jq -r --arg img "$IMAGE_REF" '[.[] | select((.spec.containers[0].image // .spec.template.spec.containers[0].image) == $img)] | sort_by(.metadata.creationTimestamp) | .[-1]?.metadata.name // empty')"
+
+          if [ -z "$TARGET_REV" ]; then
+            TARGET_REV="$(printf '%s' "$DEPLOY_JSON" | jq -r '.status.latestReadyRevisionName // .status.latestCreatedRevisionName // empty')"
+          fi
+          if [ -z "$TARGET_REV" ]; then
+            echo "Error: Could not determine deployed Cloud Run revision for ${SERVICE_NAME}." >&2
+            exit 1
+          fi
+
+          gcloud run services update-traffic "$SERVICE_NAME" \
+            --region="$REGION" \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --to-revisions="${TARGET_REV}=100"
 
           SERVICE_URL="$(gcloud run services describe "$SERVICE_NAME" \
             --region="$REGION" \
             --project="${{ vars.GCP_PROJECT_ID }}" \
             --format='value(status.url)')"
           echo "url=${SERVICE_URL}" >> "$GITHUB_OUTPUT"
+          echo "revision=${TARGET_REV}" >> "$GITHUB_OUTPUT"
 
       - name: Smoke test cert endpoints
         run: |
           URL="${{ steps.deploy.outputs.url }}"
           for attempt in 1 2 3 4 5; do
-            if curl -fsS "${URL}/health" && curl -fsS "${URL}/api/v1/health"; then
+            if curl -fsS "${URL}/health" | jq -e '.status == "ok" and .service == "fractanomics-back" and .environment == "cert"' >/dev/null \
+              && curl -fsS "${URL}/api/v1/health" | jq -e '.status == "ok" and .service == "fractanomics-back" and .environment == "cert"' >/dev/null; then
               exit 0
             fi
             sleep 3

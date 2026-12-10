@@ -110,7 +110,8 @@ jobs:
           fi
 
           for attempt in 1 2 3 4 5; do
-            if curl -fsS "${PREVIEW_URL}/health" >/dev/null; then
+            if curl -fsS "${PREVIEW_URL}/health" | jq -e '.status == "ok" and .service == "fractanomics-back"' >/dev/null \
+              && curl -fsS "${PREVIEW_URL}/api/v1/health" | jq -e '.status == "ok" and .service == "fractanomics-back"' >/dev/null; then
               break
             fi
             if [ "$attempt" -eq 5 ]; then

@@ -55,10 +55,20 @@ jobs:
           RAW_INPUT="${{ inputs.image_digest }}"
 
           if [ -z "$RAW_INPUT" ]; then
-            IMAGE_REF="$(gcloud run services describe "$CERT_SERVICE_NAME" \
+            ACTIVE_CERT_REV="$(gcloud run services describe "$CERT_SERVICE_NAME" \
               --region="$REGION" \
               --project="${{ vars.GCP_PROJECT_ID }}" \
-              --format='value(spec.template.spec.containers[0].image)')"
+              --format=json \
+              | jq -r '[.status.traffic[]? | select((.percent // 0) > 0)] | sort_by(.percent) | .[-1]?.revisionName // empty')"
+            if [ -z "$ACTIVE_CERT_REV" ]; then
+              echo "Error: Could not resolve active serving revision on ${CERT_SERVICE_NAME}." >&2
+              exit 1
+            fi
+            IMAGE_REF="$(gcloud run revisions describe "$ACTIVE_CERT_REV" \
+              --region="$REGION" \
+              --project="${{ vars.GCP_PROJECT_ID }}" \
+              --format=json \
+              | jq -r '.spec.containers[0].image // .spec.template.spec.containers[0].image // empty')"
           elif [[ "$RAW_INPUT" == sha256:* ]]; then
             IMAGE_REF="${IMAGE_BASE}@${RAW_INPUT}"
           elif [[ "$RAW_INPUT" == "${IMAGE_BASE}@sha256:"* ]]; then
@@ -80,8 +90,9 @@ jobs:
         id: deploy
         run: |
           REGION="${{ vars.GCP_REGION || 'europe-west1' }}"
-          gcloud run deploy "$PROD_SERVICE_NAME" \
-            --image="${{ steps.resolve.outputs.image_ref }}" \
+          IMAGE_REF="${{ steps.resolve.outputs.image_ref }}"
+          DEPLOY_JSON="$(gcloud run deploy "$PROD_SERVICE_NAME" \
+            --image="$IMAGE_REF" \
             --region="$REGION" \
             --project="${{ vars.GCP_PROJECT_ID }}" \
             --platform=managed \
@@ -91,19 +102,42 @@ jobs:
             --cpu=1 \
             --min-instances=0 \
             --max-instances=5 \
-            --set-env-vars="APP_ENV=prod"
+            --set-env-vars="APP_ENV=prod" \
+            --format=json)"
+
+          TARGET_REV="$(gcloud run revisions list \
+            --service="$PROD_SERVICE_NAME" \
+            --region="$REGION" \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --format=json \
+            | jq -r --arg img "$IMAGE_REF" '[.[] | select((.spec.containers[0].image // .spec.template.spec.containers[0].image) == $img)] | sort_by(.metadata.creationTimestamp) | .[-1]?.metadata.name // empty')"
+
+          if [ -z "$TARGET_REV" ]; then
+            TARGET_REV="$(printf '%s' "$DEPLOY_JSON" | jq -r '.status.latestReadyRevisionName // .status.latestCreatedRevisionName // empty')"
+          fi
+          if [ -z "$TARGET_REV" ]; then
+            echo "Error: Could not determine deployed Cloud Run revision for ${PROD_SERVICE_NAME}." >&2
+            exit 1
+          fi
+
+          gcloud run services update-traffic "$PROD_SERVICE_NAME" \
+            --region="$REGION" \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --to-revisions="${TARGET_REV}=100"
 
           SERVICE_URL="$(gcloud run services describe "$PROD_SERVICE_NAME" \
             --region="$REGION" \
             --project="${{ vars.GCP_PROJECT_ID }}" \
             --format='value(status.url)')"
           echo "url=${SERVICE_URL}" >> "$GITHUB_OUTPUT"
+          echo "revision=${TARGET_REV}" >> "$GITHUB_OUTPUT"
 
       - name: Smoke test prod endpoints
         run: |
           URL="${{ steps.deploy.outputs.url }}"
           for attempt in 1 2 3 4 5; do
-            if curl -fsS "${URL}/health" && curl -fsS "${URL}/api/v1/health"; then
+            if curl -fsS "${URL}/health" | jq -e '.status == "ok" and .service == "fractanomics-back" and .environment == "prod"' >/dev/null \
+              && curl -fsS "${URL}/api/v1/health" | jq -e '.status == "ok" and .service == "fractanomics-back" and .environment == "prod"' >/dev/null; then
               exit 0
             fi
             sleep 3
