@@ -278,3 +278,34 @@ async def test_markets_stale_on_error_http() -> None:
         assert body["warning"] is not None
         assert len(body["instruments"]) == 5
         assert all(inst["stale"] is True for inst in body["instruments"])
+
+
+async def test_yahoo_crumb_fallback_on_429() -> None:
+    seen_crumb_paths: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "fc.yahoo.com":
+            seen_crumb_paths.append("fc.yahoo.com")
+            return httpx.Response(404, headers={"Set-Cookie": "A3=demo; Path=/"})
+        if request.url.path == "/v1/test/getcrumb":
+            seen_crumb_paths.append(request.url.path)
+            return httpx.Response(200, text="testCrumb123")
+        if request.url.path.startswith("/v8/finance/chart/"):
+            if request.url.params.get("crumb") == "testCrumb123":
+                return httpx.Response(
+                    200,
+                    json=_yahoo_chart_payload(6090.0, 6050.0, [1796860800, 1796864400]),
+                )
+            return httpx.Response(429)
+        return httpx.Response(500)
+
+    app = create_app(settings=Settings(app_env="test"), http_client=_make_client(handler))
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        res = await client.get("/api/v1/markets/US500/candles?interval=1H")
+        assert res.status_code == 200
+        body = res.json()
+        assert body["symbol"] == "US500"
+        assert len(body["candles"]) == 2
+        assert seen_crumb_paths == ["fc.yahoo.com", "/v1/test/getcrumb"]
