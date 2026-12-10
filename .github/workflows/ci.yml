@@ -48,10 +48,11 @@ jobs:
       - name: Run unit and API tests (pytest)
         run: pytest -v
 
-      - name: Validate infra bootstrap script
+      - name: Validate infra bootstrap scripts (Bash & PowerShell)
         run: |
           bash -n infra/bootstrap-gcp-github.sh
-          bash infra/bootstrap-gcp-github.sh --dry-run --project dry-run-project
+          bash infra/bootstrap-gcp-github.sh --dry-run --project dry-run-project --prod-reviewer dryrun
+          pwsh -NoProfile -File infra/bootstrap-gcp-github.ps1 -DryRun -Project dry-run-project -ProdReviewer dryrun
 
       - name: Build production Docker image
         run: docker build -t fractanomics-back:ci .

@@ -4,6 +4,7 @@ set -euo pipefail
 # Idempotent bootstrap script for Fractanomics (fractanomics-back + fractanomics-front).
 # Provisions GCP (APIs, Artifact Registry, Deploy SA, Keyless GitHub OIDC WIF)
 # and GitHub (squash-only trunk settings, cert/prod environments, repo vars, main ruleset).
+# Requires only: gcloud (for GCP) and gh (for GitHub). No jq dependency.
 
 ORG="AntaresAndBharani"
 GCP_PROJECT_ID="${GCP_PROJECT_ID:-}"
@@ -39,26 +40,39 @@ Options:
 EOF
 }
 
+require_value() {
+  if [[ $# -lt 2 || -z "${2:-}" ]]; then
+    echo "Error: option '$1' requires a non-empty value." >&2
+    usage >&2
+    exit 1
+  fi
+}
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --project)
-      GCP_PROJECT_ID="${2:-}"
+      require_value "$@"
+      GCP_PROJECT_ID="$2"
       shift 2
       ;;
     --region)
-      GCP_REGION="${2:-}"
+      require_value "$@"
+      GCP_REGION="$2"
       shift 2
       ;;
     --org)
-      ORG="${2:-}"
+      require_value "$@"
+      ORG="$2"
       shift 2
       ;;
     --ar-repo)
-      AR_REPO="${2:-}"
+      require_value "$@"
+      AR_REPO="$2"
       shift 2
       ;;
     --prod-reviewer)
-      PROD_REVIEWER="${2:-}"
+      require_value "$@"
+      PROD_REVIEWER="$2"
       shift 2
       ;;
     --gcp-only)
@@ -95,6 +109,31 @@ if [[ "$GITHUB_ONLY" == false && -z "$GCP_PROJECT_ID" ]]; then
   exit 1
 fi
 
+if ! [[ "$ORG" =~ ^[A-Za-z0-9._-]+$ ]]; then
+  echo "Error: invalid GitHub org/owner '${ORG}'." >&2
+  exit 1
+fi
+
+if [[ -n "$GCP_PROJECT_ID" ]] && ! [[ "$GCP_PROJECT_ID" =~ ^[A-Za-z0-9][A-Za-z0-9.:_-]*$ ]]; then
+  echo "Error: invalid GCP project ID '${GCP_PROJECT_ID}'." >&2
+  exit 1
+fi
+
+# Support Windows Cloud SDK inside Git Bash when only gcloud.cmd is on PATH
+if ! command -v gcloud >/dev/null 2>&1 && command -v gcloud.cmd >/dev/null 2>&1; then
+  gcloud() {
+    gcloud.cmd "$@"
+  }
+fi
+
+native_path() {
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -w "$1"
+  else
+    printf '%s' "$1"
+  fi
+}
+
 run() {
   if [[ "$DRY_RUN" == true ]]; then
     printf '[dry-run] %s\n' "$*"
@@ -112,15 +151,22 @@ require_cmd() {
 
 if [[ "$DRY_RUN" == false ]]; then
   if [[ "$GITHUB_ONLY" == false ]]; then
-    require_cmd gcloud
+    if ! command -v gcloud >/dev/null 2>&1 && ! command -v gcloud.cmd >/dev/null 2>&1; then
+      echo "Error: required CLI 'gcloud' is not installed or not on PATH." >&2
+      exit 1
+    fi
   fi
   if [[ "$GCP_ONLY" == false ]]; then
     require_cmd gh
   fi
 fi
-if [[ "$GCP_ONLY" == false ]]; then
-  require_cmd jq
-fi
+
+POLICY_FILE=""
+WIF_FLAGS_FILE=""
+cleanup() {
+  rm -f "${POLICY_FILE}" "${WIF_FLAGS_FILE}"
+}
+trap cleanup EXIT
 
 WIF_PROVIDER_FULL=""
 SA_EMAIL=""
@@ -140,7 +186,11 @@ if [[ "$GITHUB_ONLY" == false ]]; then
   if [[ "$DRY_RUN" == true ]]; then
     GCP_PROJECT_NUMBER="000000000000"
   else
-    GCP_PROJECT_NUMBER="$(gcloud projects describe "$GCP_PROJECT_ID" --format='value(projectNumber)')"
+    GCP_PROJECT_NUMBER="$(gcloud projects describe "$GCP_PROJECT_ID" --format='value(projectNumber)' | tr -d '\r')"
+    if ! [[ "$GCP_PROJECT_NUMBER" =~ ^[0-9]+$ ]]; then
+      echo "Error: could not resolve numeric projectNumber for GCP project '${GCP_PROJECT_ID}'." >&2
+      exit 1
+    fi
   fi
 
   echo "==> [GCP] Ensuring Artifact Registry repository '${AR_REPO}' in '${GCP_REGION}'..."
@@ -156,7 +206,6 @@ if [[ "$GITHUB_ONLY" == false ]]; then
   fi
 
   POLICY_FILE="$(mktemp)"
-  trap 'rm -f "$POLICY_FILE"' EXIT
   cat >"$POLICY_FILE" <<'JSON'
 [
   {
@@ -176,11 +225,12 @@ if [[ "$GITHUB_ONLY" == false ]]; then
   }
 ]
 JSON
+  POLICY_PATH="$(native_path "$POLICY_FILE")"
 
   echo "==> [GCP] Applying Artifact Registry cleanup policy..."
   run gcloud artifacts repositories set-cleanup-policies "$AR_REPO" \
     --location="$GCP_REGION" \
-    --policy="$POLICY_FILE" \
+    --policy="$POLICY_PATH" \
     --no-dry-run \
     --project="$GCP_PROJECT_ID"
 
@@ -215,24 +265,47 @@ JSON
   fi
 
   ATTR_COND="attribute.repository == '${ORG}/fractanomics-back' || attribute.repository == '${ORG}/fractanomics-front'"
+  WIF_FLAGS_FILE="$(mktemp)"
+  WIF_FLAGS_PATH="$(native_path "$WIF_FLAGS_FILE")"
+
   echo "==> [GCP] Ensuring OIDC Provider '${PROVIDER_ID}'..."
   if [[ "$DRY_RUN" == true ]] || ! gcloud iam workload-identity-pools providers describe "$PROVIDER_ID" \
     --workload-identity-pool="$POOL_ID" --location="global" --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
+    cat >"$WIF_FLAGS_FILE" <<JSON
+{
+  "--location": "global",
+  "--workload-identity-pool": "${POOL_ID}",
+  "--display-name": "GitHub Actions OIDC",
+  "--issuer-uri": "https://token.actions.githubusercontent.com",
+  "--attribute-mapping": {
+    "google.subject": "assertion.sub",
+    "attribute.actor": "assertion.actor",
+    "attribute.repository": "assertion.repository",
+    "attribute.repository_owner": "assertion.repository_owner"
+  },
+  "--attribute-condition": "${ATTR_COND}",
+  "--project": "${GCP_PROJECT_ID}"
+}
+JSON
     run gcloud iam workload-identity-pools providers create-oidc "$PROVIDER_ID" \
-      --location="global" \
-      --workload-identity-pool="$POOL_ID" \
-      --display-name="GitHub Actions OIDC" \
-      --issuer-uri="https://token.actions.githubusercontent.com" \
-      --attribute-mapping="google.subject=assertion.sub,attribute.actor=assertion.actor,attribute.repository=assertion.repository,attribute.repository_owner=assertion.repository_owner" \
-      --attribute-condition="$ATTR_COND" \
-      --project="$GCP_PROJECT_ID"
+      --flags-file="$WIF_FLAGS_PATH"
   else
+    cat >"$WIF_FLAGS_FILE" <<JSON
+{
+  "--location": "global",
+  "--workload-identity-pool": "${POOL_ID}",
+  "--attribute-mapping": {
+    "google.subject": "assertion.sub",
+    "attribute.actor": "assertion.actor",
+    "attribute.repository": "assertion.repository",
+    "attribute.repository_owner": "assertion.repository_owner"
+  },
+  "--attribute-condition": "${ATTR_COND}",
+  "--project": "${GCP_PROJECT_ID}"
+}
+JSON
     run gcloud iam workload-identity-pools providers update-oidc "$PROVIDER_ID" \
-      --location="global" \
-      --workload-identity-pool="$POOL_ID" \
-      --attribute-mapping="google.subject=assertion.sub,attribute.actor=assertion.actor,attribute.repository=assertion.repository,attribute.repository_owner=assertion.repository_owner" \
-      --attribute-condition="$ATTR_COND" \
-      --project="$GCP_PROJECT_ID"
+      --flags-file="$WIF_FLAGS_PATH"
   fi
 
   WIF_PROVIDER_FULL="projects/${GCP_PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL_ID}/providers/${PROVIDER_ID}"
@@ -254,50 +327,52 @@ if [[ "$GCP_ONLY" == false ]]; then
     if [[ "$DRY_RUN" == true ]]; then
       REVIEWER_ID="123456"
     else
-      REVIEWER_ID="$(gh api "users/${PROD_REVIEWER}" --jq '.id')"
+      REVIEWER_ID="$(gh api "users/${PROD_REVIEWER}" --jq '.id' | tr -d '\r')"
+      if ! [[ "$REVIEWER_ID" =~ ^[0-9]+$ ]]; then
+        echo "Error: could not resolve numeric GitHub ID for reviewer '${PROD_REVIEWER}'." >&2
+        exit 1
+      fi
     fi
-    PROD_ENV_PAYLOAD="$(jq -nc --argjson id "$REVIEWER_ID" '{
-      wait_timer: 0,
-      reviewers: [{ type: "User", id: $id }],
-      deployment_branch_policy: { protected_branches: false, custom_branch_policies: true }
-    }')"
+    PROD_ENV_PAYLOAD="{\"wait_timer\":0,\"reviewers\":[{\"type\":\"User\",\"id\":${REVIEWER_ID}}],\"deployment_branch_policy\":{\"protected_branches\":false,\"custom_branch_policies\":true}}"
   fi
 
-  RULESET_PAYLOAD="$(jq -nc '{
-    name: "fractanomics-trunk-main",
-    target: "branch",
-    enforcement: "active",
-    conditions: {
-      ref_name: {
-        include: ["~DEFAULT_BRANCH"],
-        exclude: []
+  read -r -d '' RULESET_PAYLOAD <<'JSON' || true
+{
+  "name": "fractanomics-trunk-main",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": {
+      "include": ["~DEFAULT_BRANCH"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    { "type": "deletion" },
+    { "type": "non_fast_forward" },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 0,
+        "dismiss_stale_reviews_on_push": false,
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_review_thread_resolution": false
       }
     },
-    rules: [
-      { type: "deletion" },
-      { type: "non_fast_forward" },
-      {
-        type: "pull_request",
-        parameters: {
-          required_approving_review_count: 0,
-          dismiss_stale_reviews_on_push: false,
-          require_code_owner_review: false,
-          require_last_push_approval: false,
-          required_review_thread_resolution: false
-        }
-      },
-      {
-        type: "required_status_checks",
-        parameters: {
-          strict_required_status_checks_policy: false,
-          do_not_enforce_on_create: false,
-          required_status_checks: [
-            { context: "CI" }
-          ]
-        }
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": false,
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          { "context": "CI" }
+        ]
       }
-    ]
-  }')"
+    }
+  ]
+}
+JSON
 
   CERT_ENV_PAYLOAD='{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
 
@@ -326,7 +401,7 @@ if [[ "$GCP_ONLY" == false ]]; then
 
       for ENV_NAME in cert prod; do
         POLICY_EXISTS="$(gh api "repos/${FULL_REPO}/environments/${ENV_NAME}/deployment-branch-policies" \
-          --jq '.branch_policies[]? | select(.name == "main" and .type == "branch") | .id' | head -n 1 || true)"
+          --jq '.branch_policies[]? | select(.name == "main" and .type == "branch") | .id' | tr -d '\r' | head -n 1 || true)"
         if [[ -z "$POLICY_EXISTS" ]]; then
           gh api -X POST "repos/${FULL_REPO}/environments/${ENV_NAME}/deployment-branch-policies" \
             -H "Accept: application/vnd.github+json" \
@@ -348,7 +423,7 @@ if [[ "$GCP_ONLY" == false ]]; then
     if [[ "$DRY_RUN" == true ]]; then
       printf '[dry-run] upsert ruleset fractanomics-trunk-main on %s\n' "$FULL_REPO"
     else
-      EXISTING_ID="$(gh api "repos/${FULL_REPO}/rulesets" --jq '.[] | select(.name == "fractanomics-trunk-main") | .id' | head -n 1 || true)"
+      EXISTING_ID="$(gh api "repos/${FULL_REPO}/rulesets" --jq '.[] | select(.name == "fractanomics-trunk-main") | .id' | tr -d '\r' | head -n 1 || true)"
       if [[ -n "$EXISTING_ID" ]]; then
         gh api -X PUT "repos/${FULL_REPO}/rulesets/${EXISTING_ID}" \
           -H "Accept: application/vnd.github+json" \

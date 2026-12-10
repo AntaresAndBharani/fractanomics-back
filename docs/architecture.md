@@ -66,7 +66,7 @@ flowchart LR
     PR["Pull Request -> main"]
     Merge["Squash Merge to main"]
     ManualProd["Manual workflow_dispatch (prod gate)"]
-    Bootstrap["Local Runbook: infra/bootstrap-gcp-github.sh"]
+    Bootstrap["Local Runbook: bootstrap-gcp-github (.sh / .ps1)"]
   end
 
   subgraph Workflows["GitHub Actions (actions/checkout@v7)"]
@@ -109,4 +109,4 @@ flowchart LR
 | [`.github/workflows/pr-preview-cleanup.yml`](../.github/workflows/pr-preview-cleanup.yml) | `pull_request` (`closed`, same-repo only) | GCP WIF, Cloud Run, GitHub PR Comments API | Removes `pr-N` Cloud Run traffic tag when the PR closes |
 | [`.github/workflows/deploy-cert.yml`](../.github/workflows/deploy-cert.yml) | `push` (`main`), `workflow_dispatch` (env: `cert`) | GCP WIF, Artifact Registry, Cloud Run `fractanomics-back-cert` | Builds & pushes immutable `@sha256` digest, deploys `cert`, runs `/health` and `/api/v1/health` smoke tests |
 | [`.github/workflows/promote-prod.yml`](../.github/workflows/promote-prod.yml) | `workflow_dispatch` (env: `prod` manual approval) | GCP WIF, Artifact Registry, Cloud Run `fractanomics-back-cert` & `fractanomics-back-prod` | Promotes verified `cert` image digest to `prod` with zero rebuild and verifies `/health` and `/api/v1/health` |
-| [`infra/bootstrap-gcp-github.sh`](../infra/bootstrap-gcp-github.sh) | Manual operator run (`gcloud` + `gh`) | GCP APIs (`run`, `artifactregistry`, `iam`, `iamcredentials`, `cloudresourcemanager`), GitHub REST API (`environments`, `variables`, `rulesets`) | Idempotently bootstraps GCP + GitHub trunk infrastructure for both `fractanomics-back` and `fractanomics-front` |
+| [`infra/bootstrap-gcp-github.sh`](../infra/bootstrap-gcp-github.sh) & [`infra/bootstrap-gcp-github.ps1`](../infra/bootstrap-gcp-github.ps1) | Manual operator run (`gcloud` + `gh`, zero `jq`) | GCP APIs (`run`, `artifactregistry`, `iam`, `iamcredentials`, `cloudresourcemanager`), GitHub REST API (`environments`, `variables`, `rulesets`) | Idempotently bootstraps GCP + GitHub trunk infrastructure for both `fractanomics-back` and `fractanomics-front` on Linux/macOS/Windows |
