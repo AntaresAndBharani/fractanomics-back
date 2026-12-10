@@ -71,7 +71,7 @@ Apply GCP + GitHub setup:
    - CLI shortcut: `gh workflow run deploy-cert.yml -R AntaresAndBharani/fractanomics-back`
 2. Run (or merge to trigger) **`Deploy Cert`** in **`fractanomics-front`**:
    - Resolves `fractanomics-back-cert`'s live URL via `gcloud run services describe` and deploys `fractanomics-front-cert` with `BACKEND_URL` injected into Nginx at container startup.
-   - Smoke-tests `/healthz` and `/api/v1/health` end-to-end.
+   - Smoke-tests `/health` and `/api/v1/health` end-to-end.
    - CLI shortcut: `gh workflow run deploy-cert.yml -R AntaresAndBharani/fractanomics-front`
 
 ## 3. Ephemeral PR Previews & `prod` Promotion

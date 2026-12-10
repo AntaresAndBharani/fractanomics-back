@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import math
 from collections.abc import Sequence
 from urllib.parse import quote
@@ -18,8 +19,9 @@ _INTERVAL_PARAMS: dict[Interval, tuple[str, str]] = {
     "1W": ("1wk", "5y"),
 }
 
-_USER_AGENT = (
-    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+_USER_AGENT = "Mozilla/5.0"
+_BROWSER_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 
@@ -115,47 +117,115 @@ class YahooFinanceProvider:
             "https://query1.finance.yahoo.com",
             "https://query2.finance.yahoo.com",
         ),
+        cookie_url: str = "https://fc.yahoo.com",
     ) -> None:
         self._client = client
         self._base_urls = [url.rstrip("/") for url in base_urls if url.strip()]
         if not self._base_urls:
             raise ValueError("At least one Yahoo Finance base URL is required")
+        self._cookie_url = cookie_url
+        self._crumb: str | None = None
+        self._crumb_lock = asyncio.Lock()
 
-    async def _request_chart(
-        self, upstream_symbol: str, yahoo_interval: str, yahoo_range: str
-    ) -> tuple[dict[str, object], list[Candle]]:
-        encoded = quote(upstream_symbol, safe="")
+    async def _refresh_crumb(self, failed_crumb: str | None) -> str | None:
+        async with self._crumb_lock:
+            if self._crumb is not None and self._crumb != failed_crumb:
+                return self._crumb
+
+            try:
+                await self._client.get(
+                    self._cookie_url,
+                    headers={"User-Agent": _BROWSER_USER_AGENT},
+                )
+            except httpx.HTTPError:
+                pass
+
+            for base_url in self._base_urls:
+                try:
+                    response = await self._client.get(
+                        f"{base_url}/v1/test/getcrumb",
+                        headers={
+                            "User-Agent": _BROWSER_USER_AGENT,
+                            "Accept": "*/*",
+                        },
+                    )
+                except httpx.HTTPError:
+                    continue
+
+                if response.status_code == 200:
+                    candidate = response.text.strip()
+                    if candidate and "<" not in candidate and len(candidate) <= 64:
+                        self._crumb = candidate
+                        return candidate
+
+            self._crumb = None
+            return None
+
+    async def _try_base_urls(
+        self,
+        encoded_symbol: str,
+        yahoo_interval: str,
+        yahoo_range: str,
+        crumb: str | None,
+    ) -> tuple[dict[str, object] | None, list[Candle] | None, bool, list[str]]:
         errors: list[str] = []
+        saw_auth_or_rate_limit = False
         headers = {
-            "User-Agent": _USER_AGENT,
+            "User-Agent": _BROWSER_USER_AGENT if crumb else _USER_AGENT,
             "Accept": "application/json",
         }
+        params: dict[str, str] = {
+            "interval": yahoo_interval,
+            "range": yahoo_range,
+            "includePrePost": "false",
+        }
+        if crumb:
+            params["crumb"] = crumb
+
         for base_url in self._base_urls:
-            url = f"{base_url}/v8/finance/chart/{encoded}"
+            url = f"{base_url}/v8/finance/chart/{encoded_symbol}"
             try:
-                response = await self._client.get(
-                    url,
-                    params={
-                        "interval": yahoo_interval,
-                        "range": yahoo_range,
-                        "includePrePost": "false",
-                    },
-                    headers=headers,
-                )
+                response = await self._client.get(url, params=params, headers=headers)
             except httpx.HTTPError as exc:
                 errors.append(f"{base_url}: {exc}")
                 continue
 
             if response.status_code != 200:
+                if response.status_code in (401, 429):
+                    saw_auth_or_rate_limit = True
                 errors.append(f"{base_url}: HTTP {response.status_code}")
                 continue
 
             try:
                 payload: object = response.json()
-                return _parse_yahoo_chart(payload)
+                meta, candles = _parse_yahoo_chart(payload)
+                return meta, candles, saw_auth_or_rate_limit, errors
             except (ValueError, ProviderError) as exc:
                 errors.append(f"{base_url}: {exc}")
                 continue
+
+        return None, None, saw_auth_or_rate_limit, errors
+
+    async def _request_chart(
+        self, upstream_symbol: str, yahoo_interval: str, yahoo_range: str
+    ) -> tuple[dict[str, object], list[Candle]]:
+        encoded = quote(upstream_symbol, safe="")
+        initial_crumb = self._crumb
+        meta, candles, saw_auth_or_rate_limit, errors = await self._try_base_urls(
+            encoded, yahoo_interval, yahoo_range, crumb=initial_crumb
+        )
+        if meta is not None and candles is not None:
+            return meta, candles
+
+        if saw_auth_or_rate_limit:
+            new_crumb = await self._refresh_crumb(failed_crumb=initial_crumb)
+            if new_crumb:
+                meta, candles, _, retry_errors = await self._try_base_urls(
+                    encoded, yahoo_interval, yahoo_range, crumb=new_crumb
+                )
+                if meta is not None and candles is not None:
+                    return meta, candles
+                errors.extend(retry_errors)
 
         raise ProviderError(f"Yahoo Finance failed for '{upstream_symbol}' ({'; '.join(errors)})")
 
