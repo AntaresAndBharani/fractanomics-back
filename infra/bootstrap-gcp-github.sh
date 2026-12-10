@@ -1,0 +1,376 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Idempotent bootstrap script for Fractanomics (fractanomics-back + fractanomics-front).
+# Provisions GCP (APIs, Artifact Registry, Deploy SA, Keyless GitHub OIDC WIF)
+# and GitHub (squash-only trunk settings, cert/prod environments, repo vars, main ruleset).
+
+ORG="AntaresAndBharani"
+GCP_PROJECT_ID="${GCP_PROJECT_ID:-}"
+GCP_REGION="europe-west1"
+AR_REPO="fractanomics"
+POOL_ID="github-actions"
+PROVIDER_ID="github-oidc"
+SA_NAME="fractanomics-deployer"
+PROD_REVIEWER=""
+GCP_ONLY=false
+GITHUB_ONLY=false
+DRY_RUN=false
+
+REPOS=("fractanomics-back" "fractanomics-front")
+
+usage() {
+  cat <<'EOF'
+Usage: infra/bootstrap-gcp-github.sh [OPTIONS]
+
+Provision GCP Cloud Run / Artifact Registry / WIF OIDC and GitHub Environments /
+Variables / Trunk Rulesets for both fractanomics-back and fractanomics-front.
+
+Options:
+  --project <id>           GCP Project ID (required unless --github-only)
+  --region <region>        GCP region (default: europe-west1)
+  --org <org>              GitHub organization/owner (default: AntaresAndBharani)
+  --ar-repo <name>         Artifact Registry Docker repository (default: fractanomics)
+  --prod-reviewer <user>   GitHub username to require as prod environment reviewer
+  --gcp-only               Only provision GCP resources (skip GitHub setup)
+  --github-only            Only configure GitHub repo settings/environments/rulesets
+  --dry-run                Print planned commands without modifying GCP or GitHub
+  -h, --help               Show this help message
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --project)
+      GCP_PROJECT_ID="${2:-}"
+      shift 2
+      ;;
+    --region)
+      GCP_REGION="${2:-}"
+      shift 2
+      ;;
+    --org)
+      ORG="${2:-}"
+      shift 2
+      ;;
+    --ar-repo)
+      AR_REPO="${2:-}"
+      shift 2
+      ;;
+    --prod-reviewer)
+      PROD_REVIEWER="${2:-}"
+      shift 2
+      ;;
+    --gcp-only)
+      GCP_ONLY=true
+      shift
+      ;;
+    --github-only)
+      GITHUB_ONLY=true
+      shift
+      ;;
+    --dry-run)
+      DRY_RUN=true
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $1" >&2
+      usage >&2
+      exit 1
+      ;;
+  esac
+done
+
+if [[ "$GCP_ONLY" == true && "$GITHUB_ONLY" == true ]]; then
+  echo "Error: --gcp-only and --github-only cannot be combined." >&2
+  exit 1
+fi
+
+if [[ "$GITHUB_ONLY" == false && -z "$GCP_PROJECT_ID" ]]; then
+  echo "Error: --project <GCP_PROJECT_ID> is required unless --github-only is set." >&2
+  exit 1
+fi
+
+run() {
+  if [[ "$DRY_RUN" == true ]]; then
+    printf '[dry-run] %s\n' "$*"
+  else
+    "$@"
+  fi
+}
+
+require_cmd() {
+  if ! command -v "$1" >/dev/null 2>&1; then
+    echo "Error: required CLI '$1' is not installed or not on PATH." >&2
+    exit 1
+  fi
+}
+
+if [[ "$DRY_RUN" == false ]]; then
+  if [[ "$GITHUB_ONLY" == false ]]; then
+    require_cmd gcloud
+  fi
+  if [[ "$GCP_ONLY" == false ]]; then
+    require_cmd gh
+  fi
+fi
+if [[ "$GCP_ONLY" == false ]]; then
+  require_cmd jq
+fi
+
+WIF_PROVIDER_FULL=""
+SA_EMAIL=""
+
+if [[ "$GITHUB_ONLY" == false ]]; then
+  SA_EMAIL="${SA_NAME}@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+
+  echo "==> [GCP] Enabling required APIs on project '${GCP_PROJECT_ID}'..."
+  run gcloud services enable \
+    run.googleapis.com \
+    artifactregistry.googleapis.com \
+    iam.googleapis.com \
+    iamcredentials.googleapis.com \
+    cloudresourcemanager.googleapis.com \
+    --project="$GCP_PROJECT_ID"
+
+  if [[ "$DRY_RUN" == true ]]; then
+    GCP_PROJECT_NUMBER="000000000000"
+  else
+    GCP_PROJECT_NUMBER="$(gcloud projects describe "$GCP_PROJECT_ID" --format='value(projectNumber)')"
+  fi
+
+  echo "==> [GCP] Ensuring Artifact Registry repository '${AR_REPO}' in '${GCP_REGION}'..."
+  if [[ "$DRY_RUN" == true ]] || ! gcloud artifacts repositories describe "$AR_REPO" \
+    --location="$GCP_REGION" --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
+    run gcloud artifacts repositories create "$AR_REPO" \
+      --repository-format=docker \
+      --location="$GCP_REGION" \
+      --description="Fractanomics container images" \
+      --project="$GCP_PROJECT_ID"
+  else
+    echo "    Artifact Registry repo '${AR_REPO}' already exists."
+  fi
+
+  POLICY_FILE="$(mktemp)"
+  trap 'rm -f "$POLICY_FILE"' EXIT
+  cat >"$POLICY_FILE" <<'JSON'
+[
+  {
+    "name": "delete-untagged-14d",
+    "action": {"type": "Delete"},
+    "condition": {"tagState": "untagged", "olderThan": "14d"}
+  },
+  {
+    "name": "delete-pr-previews-14d",
+    "action": {"type": "Delete"},
+    "condition": {"tagState": "tagged", "tagPrefixes": ["pr-"], "olderThan": "14d"}
+  },
+  {
+    "name": "keep-recent-10",
+    "action": {"type": "Keep"},
+    "mostRecentVersions": {"keepCount": 10}
+  }
+]
+JSON
+
+  echo "==> [GCP] Applying Artifact Registry cleanup policy..."
+  run gcloud artifacts repositories set-cleanup-policies "$AR_REPO" \
+    --location="$GCP_REGION" \
+    --policy="$POLICY_FILE" \
+    --no-dry-run \
+    --project="$GCP_PROJECT_ID"
+
+  echo "==> [GCP] Ensuring deployer service account '${SA_EMAIL}'..."
+  if [[ "$DRY_RUN" == true ]] || ! gcloud iam service-accounts describe "$SA_EMAIL" \
+    --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
+    run gcloud iam service-accounts create "$SA_NAME" \
+      --display-name="Fractanomics GitHub Actions Deployer" \
+      --project="$GCP_PROJECT_ID"
+  else
+    echo "    Service account '${SA_EMAIL}' already exists."
+  fi
+
+  for ROLE in roles/run.admin roles/artifactregistry.writer roles/iam.serviceAccountUser; do
+    echo "    Granting ${ROLE} to ${SA_EMAIL}..."
+    run gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
+      --member="serviceAccount:${SA_EMAIL}" \
+      --role="$ROLE" \
+      --condition=None \
+      --quiet >/dev/null
+  done
+
+  echo "==> [GCP] Ensuring Workload Identity Pool '${POOL_ID}'..."
+  if [[ "$DRY_RUN" == true ]] || ! gcloud iam workload-identity-pools describe "$POOL_ID" \
+    --location="global" --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
+    run gcloud iam workload-identity-pools create "$POOL_ID" \
+      --location="global" \
+      --display-name="GitHub Actions OIDC Pool" \
+      --project="$GCP_PROJECT_ID"
+  else
+    echo "    Workload Identity Pool '${POOL_ID}' already exists."
+  fi
+
+  ATTR_COND="attribute.repository == '${ORG}/fractanomics-back' || attribute.repository == '${ORG}/fractanomics-front'"
+  echo "==> [GCP] Ensuring OIDC Provider '${PROVIDER_ID}'..."
+  if [[ "$DRY_RUN" == true ]] || ! gcloud iam workload-identity-pools providers describe "$PROVIDER_ID" \
+    --workload-identity-pool="$POOL_ID" --location="global" --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
+    run gcloud iam workload-identity-pools providers create-oidc "$PROVIDER_ID" \
+      --location="global" \
+      --workload-identity-pool="$POOL_ID" \
+      --display-name="GitHub Actions OIDC" \
+      --issuer-uri="https://token.actions.githubusercontent.com" \
+      --attribute-mapping="google.subject=assertion.sub,attribute.actor=assertion.actor,attribute.repository=assertion.repository,attribute.repository_owner=assertion.repository_owner" \
+      --attribute-condition="$ATTR_COND" \
+      --project="$GCP_PROJECT_ID"
+  else
+    run gcloud iam workload-identity-pools providers update-oidc "$PROVIDER_ID" \
+      --location="global" \
+      --workload-identity-pool="$POOL_ID" \
+      --attribute-mapping="google.subject=assertion.sub,attribute.actor=assertion.actor,attribute.repository=assertion.repository,attribute.repository_owner=assertion.repository_owner" \
+      --attribute-condition="$ATTR_COND" \
+      --project="$GCP_PROJECT_ID"
+  fi
+
+  WIF_PROVIDER_FULL="projects/${GCP_PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL_ID}/providers/${PROVIDER_ID}"
+
+  for REPO in "${REPOS[@]}"; do
+    echo "    Binding Workload Identity User for ${ORG}/${REPO}..."
+    run gcloud iam service-accounts add-iam-policy-binding "$SA_EMAIL" \
+      --project="$GCP_PROJECT_ID" \
+      --role="roles/iam.workloadIdentityUser" \
+      --member="principalSet://iam.googleapis.com/projects/${GCP_PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL_ID}/attribute.repository/${ORG}/${REPO}" \
+      --condition=None \
+      --quiet >/dev/null
+  done
+fi
+
+if [[ "$GCP_ONLY" == false ]]; then
+  PROD_ENV_PAYLOAD='{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
+  if [[ -n "$PROD_REVIEWER" ]]; then
+    if [[ "$DRY_RUN" == true ]]; then
+      REVIEWER_ID="123456"
+    else
+      REVIEWER_ID="$(gh api "users/${PROD_REVIEWER}" --jq '.id')"
+    fi
+    PROD_ENV_PAYLOAD="$(jq -nc --argjson id "$REVIEWER_ID" '{
+      wait_timer: 0,
+      reviewers: [{ type: "User", id: $id }],
+      deployment_branch_policy: { protected_branches: false, custom_branch_policies: true }
+    }')"
+  fi
+
+  RULESET_PAYLOAD="$(jq -nc '{
+    name: "fractanomics-trunk-main",
+    target: "branch",
+    enforcement: "active",
+    conditions: {
+      ref_name: {
+        include: ["~DEFAULT_BRANCH"],
+        exclude: []
+      }
+    },
+    rules: [
+      { type: "deletion" },
+      { type: "non_fast_forward" },
+      {
+        type: "pull_request",
+        parameters: {
+          required_approving_review_count: 0,
+          dismiss_stale_reviews_on_push: false,
+          require_code_owner_review: false,
+          require_last_push_approval: false,
+          required_review_thread_resolution: false
+        }
+      },
+      {
+        type: "required_status_checks",
+        parameters: {
+          strict_required_status_checks_policy: false,
+          do_not_enforce_on_create: false,
+          required_status_checks: [
+            { context: "CI" }
+          ]
+        }
+      }
+    ]
+  }')"
+
+  CERT_ENV_PAYLOAD='{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
+
+  for REPO in "${REPOS[@]}"; do
+    FULL_REPO="${ORG}/${REPO}"
+    echo "==> [GitHub] Configuring trunk merge settings on '${FULL_REPO}'..."
+    run gh api -X PATCH "repos/${FULL_REPO}" \
+      -F allow_squash_merge=true \
+      -F allow_merge_commit=false \
+      -F allow_rebase_merge=false \
+      -F delete_branch_on_merge=true >/dev/null
+
+    echo "==> [GitHub] Ensuring 'cert' and 'prod' environments (restricted to 'main') on '${FULL_REPO}'..."
+    if [[ "$DRY_RUN" == true ]]; then
+      printf '[dry-run] gh api -X PUT repos/%s/environments/cert\n' "$FULL_REPO"
+      printf '[dry-run] ensure deployment branch policy main on %s/environments/cert\n' "$FULL_REPO"
+      printf '[dry-run] gh api -X PUT repos/%s/environments/prod\n' "$FULL_REPO"
+      printf '[dry-run] ensure deployment branch policy main on %s/environments/prod\n' "$FULL_REPO"
+    else
+      gh api -X PUT "repos/${FULL_REPO}/environments/cert" \
+        -H "Accept: application/vnd.github+json" \
+        --input - <<<"$CERT_ENV_PAYLOAD" >/dev/null
+      gh api -X PUT "repos/${FULL_REPO}/environments/prod" \
+        -H "Accept: application/vnd.github+json" \
+        --input - <<<"$PROD_ENV_PAYLOAD" >/dev/null
+
+      for ENV_NAME in cert prod; do
+        POLICY_EXISTS="$(gh api "repos/${FULL_REPO}/environments/${ENV_NAME}/deployment-branch-policies" \
+          --jq '.branch_policies[]? | select(.name == "main" and .type == "branch") | .id' | head -n 1 || true)"
+        if [[ -z "$POLICY_EXISTS" ]]; then
+          gh api -X POST "repos/${FULL_REPO}/environments/${ENV_NAME}/deployment-branch-policies" \
+            -H "Accept: application/vnd.github+json" \
+            --input - <<<'{"name":"main","type":"branch"}' >/dev/null
+        fi
+      done
+    fi
+
+    if [[ -n "$GCP_PROJECT_ID" && -n "$WIF_PROVIDER_FULL" && -n "$SA_EMAIL" ]]; then
+      echo "==> [GitHub] Setting GCP deployment variables on '${FULL_REPO}'..."
+      run gh variable set GCP_PROJECT_ID -R "$FULL_REPO" --body "$GCP_PROJECT_ID"
+      run gh variable set GCP_REGION -R "$FULL_REPO" --body "$GCP_REGION"
+      run gh variable set ARTIFACT_REGISTRY_REPO -R "$FULL_REPO" --body "$AR_REPO"
+      run gh variable set WIF_PROVIDER -R "$FULL_REPO" --body "$WIF_PROVIDER_FULL"
+      run gh variable set WIF_SERVICE_ACCOUNT -R "$FULL_REPO" --body "$SA_EMAIL"
+    fi
+
+    echo "==> [GitHub] Ensuring solo-friendly trunk ruleset on '${FULL_REPO}' (main)..."
+    if [[ "$DRY_RUN" == true ]]; then
+      printf '[dry-run] upsert ruleset fractanomics-trunk-main on %s\n' "$FULL_REPO"
+    else
+      EXISTING_ID="$(gh api "repos/${FULL_REPO}/rulesets" --jq '.[] | select(.name == "fractanomics-trunk-main") | .id' | head -n 1 || true)"
+      if [[ -n "$EXISTING_ID" ]]; then
+        gh api -X PUT "repos/${FULL_REPO}/rulesets/${EXISTING_ID}" \
+          -H "Accept: application/vnd.github+json" \
+          --input - <<<"$RULESET_PAYLOAD" >/dev/null
+      else
+        gh api -X POST "repos/${FULL_REPO}/rulesets" \
+          -H "Accept: application/vnd.github+json" \
+          --input - <<<"$RULESET_PAYLOAD" >/dev/null
+      fi
+    fi
+  done
+fi
+
+echo
+echo "Bootstrap complete!"
+if [[ -n "$GCP_PROJECT_ID" ]]; then
+  echo "  GCP Project:         ${GCP_PROJECT_ID}"
+  echo "  GCP Region:          ${GCP_REGION}"
+  echo "  Artifact Registry:   ${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPO}"
+  echo "  Service Account:     ${SA_EMAIL}"
+  echo "  WIF Provider:        ${WIF_PROVIDER_FULL}"
+fi
+echo "Next steps:"
+echo "  1. Merge/deploy fractanomics-back to main first -> creates fractanomics-back-cert"
+echo "  2. Merge/deploy fractanomics-front to main next  -> resolves backend URL & creates fractanomics-front-cert"

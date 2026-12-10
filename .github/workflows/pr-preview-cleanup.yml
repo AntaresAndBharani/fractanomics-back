@@ -1,0 +1,85 @@
+name: PR Preview Cleanup
+
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+
+concurrency:
+  group: pr-preview-back-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+jobs:
+  cleanup:
+    name: Cleanup Ephemeral PR Preview
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      SERVICE_NAME: fractanomics-back-cert
+    steps:
+      - name: Check GCP bootstrap configuration
+        id: config
+        run: |
+          if [ -n "${{ vars.GCP_PROJECT_ID }}" ] && [ -n "${{ vars.WIF_PROVIDER }}" ] && [ -n "${{ vars.WIF_SERVICE_ACCOUNT }}" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "GCP variables not configured; skipping PR preview cleanup." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Authenticate to Google Cloud (WIF)
+        if: steps.config.outputs.ready == 'true'
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        if: steps.config.outputs.ready == 'true'
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Remove Cloud Run preview tag
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          REGION="${{ vars.GCP_REGION || 'europe-west1' }}"
+          PR_NUM="${{ github.event.pull_request.number }}"
+          TAG="pr-${PR_NUM}"
+
+          if ! gcloud run services describe "$SERVICE_NAME" --region="$REGION" --project="${{ vars.GCP_PROJECT_ID }}" >/dev/null 2>&1; then
+            echo "Service ${SERVICE_NAME} does not exist yet; nothing to clean up."
+            exit 0
+          fi
+
+          HAS_TAG="$(gcloud run services describe "$SERVICE_NAME" \
+            --region="$REGION" \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --format=json \
+            | jq -r --arg tag "$TAG" '[.status.traffic[]? | select(.tag == $tag)] | length')"
+
+          if [ "${HAS_TAG:-0}" -gt 0 ]; then
+            gcloud run services update-traffic "$SERVICE_NAME" \
+              --region="$REGION" \
+              --project="${{ vars.GCP_PROJECT_ID }}" \
+              --remove-tags="$TAG"
+          else
+            echo "Tag ${TAG} already absent."
+          fi
+
+      - name: Update PR preview comment
+        if: steps.config.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PR_NUM="${{ github.event.pull_request.number }}"
+          COMMENT_ID="$(gh api "repos/${{ github.repository }}/issues/${PR_NUM}/comments" \
+            --jq '.[] | select(.body | contains("<!-- fractanomics-pr-preview -->")) | .id' | head -n 1 || true)"
+          if [ -n "$COMMENT_ID" ]; then
+            BODY="$(printf '<!-- fractanomics-pr-preview -->\n### Ephemeral Backend Preview\nPreview tag `pr-%s` was removed after PR closure.\n' "$PR_NUM")"
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/${COMMENT_ID}" -f body="$BODY" >/dev/null
+          fi
