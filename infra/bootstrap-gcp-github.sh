@@ -110,11 +110,15 @@ require_cmd() {
   fi
 }
 
-if [[ "$GITHUB_ONLY" == false ]]; then
-  require_cmd gcloud
+if [[ "$DRY_RUN" == false ]]; then
+  if [[ "$GITHUB_ONLY" == false ]]; then
+    require_cmd gcloud
+  fi
+  if [[ "$GCP_ONLY" == false ]]; then
+    require_cmd gh
+  fi
 fi
 if [[ "$GCP_ONLY" == false ]]; then
-  require_cmd gh
   require_cmd jq
 fi
 
@@ -245,7 +249,7 @@ JSON
 fi
 
 if [[ "$GCP_ONLY" == false ]]; then
-  PROD_ENV_PAYLOAD='{"deployment_branch_policy":{"protected_branches":true,"custom_branch_policies":false}}'
+  PROD_ENV_PAYLOAD='{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
   if [[ -n "$PROD_REVIEWER" ]]; then
     if [[ "$DRY_RUN" == true ]]; then
       REVIEWER_ID="123456"
@@ -255,7 +259,7 @@ if [[ "$GCP_ONLY" == false ]]; then
     PROD_ENV_PAYLOAD="$(jq -nc --argjson id "$REVIEWER_ID" '{
       wait_timer: 0,
       reviewers: [{ type: "User", id: $id }],
-      deployment_branch_policy: { protected_branches: true, custom_branch_policies: false }
+      deployment_branch_policy: { protected_branches: false, custom_branch_policies: true }
     }')"
   fi
 
@@ -295,7 +299,7 @@ if [[ "$GCP_ONLY" == false ]]; then
     ]
   }')"
 
-  CERT_ENV_PAYLOAD='{"deployment_branch_policy":{"protected_branches":true,"custom_branch_policies":false}}'
+  CERT_ENV_PAYLOAD='{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
 
   for REPO in "${REPOS[@]}"; do
     FULL_REPO="${ORG}/${REPO}"
@@ -306,10 +310,12 @@ if [[ "$GCP_ONLY" == false ]]; then
       -F allow_rebase_merge=false \
       -F delete_branch_on_merge=true >/dev/null
 
-    echo "==> [GitHub] Ensuring 'cert' and 'prod' environments on '${FULL_REPO}'..."
+    echo "==> [GitHub] Ensuring 'cert' and 'prod' environments (restricted to 'main') on '${FULL_REPO}'..."
     if [[ "$DRY_RUN" == true ]]; then
       printf '[dry-run] gh api -X PUT repos/%s/environments/cert\n' "$FULL_REPO"
+      printf '[dry-run] ensure deployment branch policy main on %s/environments/cert\n' "$FULL_REPO"
       printf '[dry-run] gh api -X PUT repos/%s/environments/prod\n' "$FULL_REPO"
+      printf '[dry-run] ensure deployment branch policy main on %s/environments/prod\n' "$FULL_REPO"
     else
       gh api -X PUT "repos/${FULL_REPO}/environments/cert" \
         -H "Accept: application/vnd.github+json" \
@@ -317,6 +323,16 @@ if [[ "$GCP_ONLY" == false ]]; then
       gh api -X PUT "repos/${FULL_REPO}/environments/prod" \
         -H "Accept: application/vnd.github+json" \
         --input - <<<"$PROD_ENV_PAYLOAD" >/dev/null
+
+      for ENV_NAME in cert prod; do
+        POLICY_EXISTS="$(gh api "repos/${FULL_REPO}/environments/${ENV_NAME}/deployment-branch-policies" \
+          --jq '.branch_policies[]? | select(.name == "main" and .type == "branch") | .id' | head -n 1 || true)"
+        if [[ -z "$POLICY_EXISTS" ]]; then
+          gh api -X POST "repos/${FULL_REPO}/environments/${ENV_NAME}/deployment-branch-policies" \
+            -H "Accept: application/vnd.github+json" \
+            --input - <<<'{"name":"main","type":"branch"}' >/dev/null
+        fi
+      done
     fi
 
     if [[ -n "$GCP_PROJECT_ID" && -n "$WIF_PROVIDER_FULL" && -n "$SA_EMAIL" ]]; then
