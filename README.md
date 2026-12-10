@@ -48,7 +48,7 @@ docker build -t fractanomics-back:local .
 
 ## Trunk-Based Workflow & Google Cloud Deployment
 
-1. **Bootstrap GCP & GitHub (one-time):** See [`infra/README.md`](infra/README.md) and [`infra/bootstrap-gcp-github.sh`](infra/bootstrap-gcp-github.sh) — one idempotent script provisions both `fractanomics-back` and `fractanomics-front`.
+1. **Bootstrap GCP & GitHub (one-time):** See [`infra/README.md`](infra/README.md) — run [`infra/bootstrap-gcp-github.ps1`](infra/bootstrap-gcp-github.ps1) (Windows PowerShell) or [`infra/bootstrap-gcp-github.sh`](infra/bootstrap-gcp-github.sh) (Linux/macOS/Git Bash) to provision both `fractanomics-back` and `fractanomics-front` without needing `jq`.
 2. **Feature branches -> PR to `main`:** `.github/workflows/ci.yml` (`CI`) validates linting, typing, unit tests, and Docker build; `.github/workflows/pr-preview.yml` deploys an ephemeral `--no-traffic` tagged revision on `fractanomics-back-cert` (auto-cleaned on close).
 3. **Squash-merge to `main`:** `.github/workflows/deploy-cert.yml` builds an immutable `@sha256` digest, deploys `fractanomics-back-cert`, and smoke-tests `/health`.
 4. **Promote to `prod`:** Trigger `.github/workflows/promote-prod.yml` via `workflow_dispatch` (gated by `prod` GitHub Environment approval) to promote the verified `cert` digest with zero rebuild.

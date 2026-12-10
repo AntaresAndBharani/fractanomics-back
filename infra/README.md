@@ -1,18 +1,38 @@
 # Fractanomics GCP & GitHub Infrastructure Runbook
 
-[`bootstrap-gcp-github.sh`](bootstrap-gcp-github.sh) is the shared idempotent provisioning script for both **`fractanomics-back`** and **`fractanomics-front`**.
+[`bootstrap-gcp-github.ps1`](bootstrap-gcp-github.ps1) (Windows PowerShell) and [`bootstrap-gcp-github.sh`](bootstrap-gcp-github.sh) (Linux / macOS / Git Bash) are equivalent idempotent provisioning scripts covering both **`fractanomics-back`** and **`fractanomics-front`**.
 
 ## Prerequisites
 
 1. A Google Cloud project with **Billing enabled** (create or choose one in Google Cloud Console).
-2. Local CLIs authenticated with admin permissions:
+2. Local CLIs authenticated with admin permissions (no `jq` required):
    - `gcloud auth login`
    - `gh auth status` (with `admin` permissions on `AntaresAndBharani/fractanomics-back` and `AntaresAndBharani/fractanomics-front`)
-   - `jq` installed on `PATH`
 
 ## 1. Run Bootstrap
 
-Preview the commands without making changes:
+### Option A — Windows PowerShell (5.1 or 7+)
+
+Preview commands without making changes:
+
+```powershell
+.\infra\bootstrap-gcp-github.ps1 `
+  -Project <YOUR_GCP_PROJECT_ID> `
+  -ProdReviewer <YOUR_GITHUB_USERNAME> `
+  -DryRun
+```
+
+Apply GCP + GitHub setup:
+
+```powershell
+.\infra\bootstrap-gcp-github.ps1 `
+  -Project <YOUR_GCP_PROJECT_ID> `
+  -ProdReviewer <YOUR_GITHUB_USERNAME>
+```
+
+### Option B — Linux / macOS / Git Bash
+
+Preview commands without making changes:
 
 ```bash
 ./infra/bootstrap-gcp-github.sh \
@@ -38,7 +58,7 @@ Apply GCP + GitHub setup:
   - Creates Workload Identity Pool `github-actions` + OIDC Provider `github-oidc` restricted via CEL attribute condition exclusively to `AntaresAndBharani/fractanomics-back` and `AntaresAndBharani/fractanomics-front`.
 - **GitHub (both repos):**
   - Enforces squash-only merges and automatic deletion of merged head branches.
-  - Creates protected `cert` and `prod` environments (`prod` requires approval from `--prod-reviewer` when specified).
+  - Creates `cert` and `prod` environments restricted via branch policies to `main` (`prod` requires approval from `--prod-reviewer` / `-ProdReviewer` when specified).
   - Configures repository variables (`GCP_PROJECT_ID`, `GCP_REGION`, `ARTIFACT_REGISTRY_REPO`, `WIF_PROVIDER`, `WIF_SERVICE_ACCOUNT`).
   - Creates solo-friendly `main` branch ruleset (`fractanomics-trunk-main`): blocks direct pushes/deletions/force-pushes and requires green `CI` checks on Pull Requests.
 
@@ -46,11 +66,13 @@ Apply GCP + GitHub setup:
 
 > **Deploy backend first, then frontend.**
 
-1. Merge (or trigger `Deploy Cert` on) **`fractanomics-back`** `main`.
-   - Deploys Cloud Run service `fractanomics-back-cert` (`--allow-unauthenticated`, `--min-instances=0`) and verifies `/health`.
-2. Merge (or trigger `Deploy Cert` on) **`fractanomics-front`** `main`.
+1. Run (or merge to trigger) **`Deploy Cert`** in **`fractanomics-back`**:
+   - Deploys Cloud Run service `fractanomics-back-cert` (`--allow-unauthenticated`, `--min-instances=0`) and verifies `/health` & `/api/v1/health`.
+   - CLI shortcut: `gh workflow run deploy-cert.yml -R AntaresAndBharani/fractanomics-back`
+2. Run (or merge to trigger) **`Deploy Cert`** in **`fractanomics-front`**:
    - Resolves `fractanomics-back-cert`'s live URL via `gcloud run services describe` and deploys `fractanomics-front-cert` with `BACKEND_URL` injected into Nginx at container startup.
    - Smoke-tests `/healthz` and `/api/v1/health` end-to-end.
+   - CLI shortcut: `gh workflow run deploy-cert.yml -R AntaresAndBharani/fractanomics-front`
 
 ## 3. Ephemeral PR Previews & `prod` Promotion
 
