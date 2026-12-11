@@ -24,6 +24,8 @@ from app.services.market_service import (
 )
 from app.storage import CandleStore, build_candle_store
 
+logger = logging.getLogger(__name__)
+
 
 def create_app(
     settings: Settings | None = None,
@@ -48,6 +50,12 @@ def create_app(
         "binance": BinanceProvider(client=client, base_url=cfg.binance_base_url),
     }
     store = candle_store or build_candle_store(cfg, client)
+    logger.info(
+        "Initialized candle store: %s (bucket=%s, prefix=%s)",
+        type(store).__name__,
+        cfg.history_gcs_bucket or "<none>",
+        cfg.history_gcs_prefix,
+    )
     market_service = MarketService(
         providers=providers,
         candle_store=store,

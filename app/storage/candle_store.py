@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import gzip
+import logging
 import os
 import tempfile
 import time
@@ -207,7 +208,7 @@ class GcsCandleStore:
     def _download_url(self, symbol: str) -> str:
         bucket_enc = quote(self._bucket, safe="")
         obj_enc = quote(_object_key(self._prefix, symbol), safe="")
-        return f"{self._storage_base_url}/storage/v1/b/{bucket_enc}/o/{obj_enc}?alt=media"
+        return f"{self._storage_base_url}/download/storage/v1/b/{bucket_enc}/o/{obj_enc}?alt=media"
 
     def _upload_url(self, symbol: str) -> str:
         bucket_enc = quote(self._bucket, safe="")
@@ -233,6 +234,20 @@ class GcsCandleStore:
                 raise CandleStoreError(f"GCS read retry failed for '{symbol}': {exc}") from exc
 
         if response.status_code == 404:
+            snippet = response.text.strip().replace("\n", " ")[:240]
+            lowered = snippet.lower()
+            logging.getLogger(__name__).warning(
+                "GCS 404 loading '%s' (bucket=%s, key=%s, final_url=%s, body=%s)",
+                symbol,
+                self._bucket,
+                _object_key(self._prefix, symbol),
+                str(response.url),
+                snippet,
+            )
+            if "<html" in lowered or "bucket" in lowered:
+                raise CandleStoreError(
+                    f"GCS returned HTTP 404 loading '{symbol}' snapshot: {snippet}"
+                )
             return None
         if response.status_code != 200:
             raise CandleStoreError(
