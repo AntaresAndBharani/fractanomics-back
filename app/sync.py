@@ -20,6 +20,19 @@ from app.storage import CandleStore, CandleStoreError, NullCandleStore, build_ca
 
 logger = logging.getLogger(__name__)
 
+_DAY_SECONDS = 86_400
+_COARSE_SNAPSHOT_MIN_BARS = 50
+_COARSE_SNAPSHOT_MAX_AVG_STEP_SECONDS = 7 * _DAY_SECONDS
+
+
+def _is_coarse_daily_snapshot(candles: Sequence[Candle]) -> bool:
+    """Detect degraded monthly/quarterly snapshots stored instead of true 1D bars."""
+    if len(candles) < _COARSE_SNAPSHOT_MIN_BARS:
+        return False
+    span_seconds = candles[-1].time - candles[0].time
+    avg_step = span_seconds / (len(candles) - 1)
+    return avg_step > _COARSE_SNAPSHOT_MAX_AVG_STEP_SECONDS
+
 
 @dataclass(frozen=True, slots=True)
 class SyncResult:
@@ -51,6 +64,7 @@ async def sync_instrument(
         or existing is None
         or len(existing.candles) == 0
         or existing.upstream_symbol != spec.history_symbol
+        or _is_coarse_daily_snapshot(existing.candles)
     )
     mode = "full" if need_full else "incremental"
 
@@ -223,7 +237,7 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--full",
         action="store_true",
-        help="Force full range=max backfill even if an existing snapshot is present.",
+        help="Force full inception 1D backfill even if an existing snapshot is present.",
     )
     parser.add_argument(
         "--symbol",

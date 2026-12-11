@@ -49,13 +49,17 @@ def _yahoo_daily_payload(
 
 
 async def test_sync_full_backfill_sanitizes_pre1962_and_merges_btc_tail(tmp_path: Path) -> None:
-    seen_yahoo_ranges: dict[str, str] = {}
+    seen_yahoo_periods: dict[str, tuple[str, str]] = {}
     seen_binance_limits: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         if "finance.yahoo.com" in request.url.host:
             sym = request.url.path.rsplit("/", 1)[-1].replace("%5E", "^").replace("%3D", "=")
-            seen_yahoo_ranges[sym] = request.url.params["range"]
+            assert "range" not in request.url.params
+            seen_yahoo_periods[sym] = (
+                request.url.params["period1"],
+                request.url.params["period2"],
+            )
             if sym == "^GSPC":
                 return httpx.Response(
                     200,
@@ -117,13 +121,10 @@ async def test_sync_full_backfill_sanitizes_pre1962_and_merges_btc_tail(tmp_path
     assert errors == []
     assert len(results) == 5
     assert all(r.mode == "full" for r in results)
-    assert seen_yahoo_ranges == {
-        "^GSPC": "max",
-        "^NDX": "max",
-        "GC=F": "max",
-        "SI=F": "max",
-        "BTC-USD": "max",
-    }
+    assert set(seen_yahoo_periods) == {"^GSPC", "^NDX", "GC=F", "SI=F", "BTC-USD"}
+    for p1, p2 in seen_yahoo_periods.values():
+        assert p1 == "-2208988800"
+        assert int(p2) > 1_700_000_000
     assert seen_binance_limits == ["35"]
 
     us500 = await store.load_daily("US500")
@@ -271,3 +272,62 @@ def test_sync_cli_fails_when_no_store_configured(monkeypatch: object) -> None:
         assert exit_code == 1
     finally:
         mp.undo()
+
+
+async def test_sync_coarse_snapshot_self_heals_to_full_daily_history(tmp_path: Path) -> None:
+    store = LocalFileCandleStore(base_dir=tmp_path, prefix="cert")
+    # Seed 60 quarterly-spaced candles (simulating Yahoo range=max downgrade)
+    start = _ts(2000, 1, 1)
+    coarse_candles = [
+        Candle(
+            time=start + idx * 90 * 86_400,
+            open=1000.0 + idx,
+            high=1010.0 + idx,
+            low=990.0 + idx,
+            close=1005.0 + idx,
+            volume=100.0,
+        )
+        for idx in range(60)
+    ]
+    await store.save_daily(
+        DailyHistorySnapshot(
+            symbol="US500",
+            provider="yahoo",
+            upstream_symbol="^GSPC",
+            synced_at=datetime(2026, 12, 10, 0, 15, 0, tzinfo=UTC),
+            candles=coarse_candles,
+        )
+    )
+
+    seen_params: list[dict[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "finance.yahoo.com" in request.url.host:
+            seen_params.append(dict(request.url.params))
+            return httpx.Response(
+                200,
+                json=_yahoo_daily_payload(
+                    [_ts(1927, 12, 30), _ts(1928, 1, 3), _ts(2026, 12, 11)],
+                    [17.66, 17.76, 6080.0],
+                    [17.66, 17.76, 6100.0],
+                    [17.66, 17.76, 6050.0],
+                    [17.66, 17.76, 6090.0],
+                    [0.0, 0.0, 1_000_000.0],
+                ),
+            )
+        return httpx.Response(500)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        results, errors = await sync_all_instruments(
+            settings=Settings(app_env="test"),
+            http_client=client,
+            candle_store=store,
+            symbols=["US500"],
+        )
+
+    assert errors == []
+    assert len(results) == 1
+    assert results[0].mode == "full"
+    assert results[0].candle_count == 3
+    assert results[0].first_date == "1927-12-30"
+    assert seen_params and "period1" in seen_params[0] and "range" not in seen_params[0]

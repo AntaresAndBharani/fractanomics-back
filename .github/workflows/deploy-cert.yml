@@ -203,12 +203,25 @@ jobs:
             --wait
 
           URL="${{ steps.deploy.outputs.url }}"
+          LAST_RESP=""
           for attempt in 1 2 3; do
-            if curl -fsS "${URL}/api/v1/markets/US500/candles?interval=1D" \
-              | jq -e '.interval == "1D" and (.candles | length) > 100' >/dev/null; then
+            TMP_BODY="$(mktemp)"
+            HTTP_CODE="$(curl -sS -o "$TMP_BODY" -w '%{http_code}' "${URL}/api/v1/markets/US500/candles?interval=1D" || true)"
+            HTTP_CODE="${HTTP_CODE:-000}"
+            if [ "$HTTP_CODE" = "200" ] \
+              && jq -e '.interval == "1D" and (.candles | length) > 1000' "$TMP_BODY" >/dev/null 2>&1; then
+              CANDLE_COUNT="$(jq '.candles | length' "$TMP_BODY")"
+              echo "Verified US500 1D history in cert: ${CANDLE_COUNT} candles"
+              rm -f "$TMP_BODY"
               exit 0
             fi
+            LAST_RESP="HTTP ${HTTP_CODE}: $(head -c 500 "$TMP_BODY")"
+            rm -f "$TMP_BODY"
             sleep 3
           done
-          echo "Cert 1D candles smoke check failed for ${URL}" >&2
+          echo "Cert 1D candles smoke check failed for ${URL} (${LAST_RESP})" >&2
+          gcloud run services describe "$SERVICE_NAME" \
+            --region="$REGION" \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --format="yaml(status.traffic,spec.template.spec.serviceAccountName,spec.template.spec.containers[0].env)" >&2 || true
           exit 1

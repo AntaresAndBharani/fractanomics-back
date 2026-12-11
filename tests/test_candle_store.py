@@ -94,12 +94,12 @@ async def test_gcs_candle_store_token_cache_gzip_roundtrip_and_401_retry() -> No
                 objects[name] = request.content
                 return httpx.Response(200, json={"name": name})
 
-            if request.method == "GET" and request.url.path.startswith("/storage/v1/b/"):
+            if request.method == "GET" and request.url.path.startswith("/download/storage/v1/b/"):
                 assert b"%2F" in request.url.raw_path
                 obj_name = request.url.path.split("/o/", 1)[1]
                 decoded_name = obj_name.replace("%2F", "/")
                 if decoded_name not in objects:
-                    return httpx.Response(404, json={"error": "not found"})
+                    return httpx.Response(404, text=f"No such object: {decoded_name}")
                 return httpx.Response(200, content=objects[decoded_name])
         return httpx.Response(404)
 
@@ -162,6 +162,31 @@ async def test_gcs_candle_store_error_propagation() -> None:
         )
         with pytest.raises(CandleStoreError, match="HTTP 500"):
             await store_with_tok.save_daily(_sample_snapshot())
+
+    def bucket_404_handler(request: httpx.Request) -> httpx.Response:
+        if "US100" in request.url.path:
+            return httpx.Response(
+                404, text="<!DOCTYPE html><html><body>404 Not Found</body></html>"
+            )
+        if "XAUUSD" in request.url.path:
+            return httpx.Response(
+                404, text="No such object: test-bucket/cert/candles/1D/XAUUSD.json.gz"
+            )
+        return httpx.Response(404, text="The specified bucket does not exist.")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(bucket_404_handler)) as client:
+        store_bucket_missing = GcsCandleStore(
+            client=client,
+            bucket="test-bucket",
+            prefix="cert",
+            access_token="static-tok",
+        )
+        with pytest.raises(CandleStoreError, match="HTTP 404.*bucket"):
+            await store_bucket_missing.load_daily("US500")
+        with pytest.raises(CandleStoreError, match="HTTP 404.*html"):
+            await store_bucket_missing.load_daily("US100")
+        # Bucket name containing 'bucket' must still return None on genuine No such object 404
+        assert await store_bucket_missing.load_daily("XAUUSD") is None
 
 
 async def test_build_candle_store_selection(tmp_path: Path) -> None:

@@ -214,7 +214,7 @@ async def test_candles_strictly_served_from_gcs_store_for_all_9_intervals() -> N
         if request.url.host == "metadata.google.internal":
             return httpx.Response(200, json={"access_token": "tok-1", "expires_in": 3600})
         if request.url.host == "storage.googleapis.com" and request.url.raw_path.startswith(
-            b"/storage/v1/b/fractanomics-market-data-test/o/cert%2Fcandles%2F1D%2FUS500.json.gz"
+            b"/download/storage/v1/b/fractanomics-market-data-test/o/cert%2Fcandles%2F1D%2FUS500.json.gz"
         ):
             return httpx.Response(200, content=payload_gz)
         return httpx.Response(404)

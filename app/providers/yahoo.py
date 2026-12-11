@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+import time
 from collections.abc import Sequence
 from urllib.parse import quote
 
@@ -16,6 +17,9 @@ _BROWSER_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
+# Yahoo Finance silently downgrades interval=1d&range=max to quarterly/monthly bars.
+# Explicit period1/period2 preserves true 1d granularity back to 1927 (^GSPC).
+_FULL_HISTORY_PERIOD1 = -2208988800  # 1900-01-01T00:00:00Z
 
 
 def _to_finite_float(value: object) -> float | None:
@@ -179,9 +183,11 @@ class YahooFinanceProvider:
         self,
         encoded_symbol: str,
         yahoo_interval: str,
-        yahoo_range: str,
+        yahoo_range: str | None,
         crumb: str | None,
         *,
+        period1: int | None = None,
+        period2: int | None = None,
         sanitize_daily: bool = False,
     ) -> tuple[dict[str, object] | None, list[Candle] | None, bool, list[str]]:
         errors: list[str] = []
@@ -192,9 +198,13 @@ class YahooFinanceProvider:
         }
         params: dict[str, str] = {
             "interval": yahoo_interval,
-            "range": yahoo_range,
             "includePrePost": "false",
         }
+        if period1 is not None and period2 is not None:
+            params["period1"] = str(period1)
+            params["period2"] = str(period2)
+        elif yahoo_range:
+            params["range"] = yahoo_range
         if crumb:
             params["crumb"] = crumb
 
@@ -226,8 +236,10 @@ class YahooFinanceProvider:
         self,
         upstream_symbol: str,
         yahoo_interval: str,
-        yahoo_range: str,
+        yahoo_range: str | None = None,
         *,
+        period1: int | None = None,
+        period2: int | None = None,
         sanitize_daily: bool = False,
     ) -> tuple[dict[str, object], list[Candle]]:
         encoded = quote(upstream_symbol, safe="")
@@ -237,6 +249,8 @@ class YahooFinanceProvider:
             yahoo_interval,
             yahoo_range,
             crumb=initial_crumb,
+            period1=period1,
+            period2=period2,
             sanitize_daily=sanitize_daily,
         )
         if meta is not None and candles is not None:
@@ -250,6 +264,8 @@ class YahooFinanceProvider:
                     yahoo_interval,
                     yahoo_range,
                     crumb=new_crumb,
+                    period1=period1,
+                    period2=period2,
                     sanitize_daily=sanitize_daily,
                 )
                 if meta is not None and candles is not None:
@@ -288,11 +304,19 @@ class YahooFinanceProvider:
         *,
         full_history: bool = False,
     ) -> list[Candle]:
-        yahoo_range = "max" if full_history else "1mo"
-        _, candles = await self._request_chart(
-            upstream_symbol,
-            "1d",
-            yahoo_range,
-            sanitize_daily=True,
-        )
+        if full_history:
+            _, candles = await self._request_chart(
+                upstream_symbol,
+                "1d",
+                period1=_FULL_HISTORY_PERIOD1,
+                period2=int(time.time()),
+                sanitize_daily=True,
+            )
+        else:
+            _, candles = await self._request_chart(
+                upstream_symbol,
+                "1d",
+                yahoo_range="1mo",
+                sanitize_daily=True,
+            )
         return normalize_daily_candles(candles)
