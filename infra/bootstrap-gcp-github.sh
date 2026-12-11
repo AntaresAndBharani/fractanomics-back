@@ -2,17 +2,20 @@
 set -euo pipefail
 
 # Idempotent bootstrap script for Fractanomics (fractanomics-back + fractanomics-front).
-# Provisions GCP (APIs, Artifact Registry, Deploy SA, Keyless GitHub OIDC WIF)
-# and GitHub (squash-only trunk settings, cert/prod environments, repo vars, main ruleset).
-# Requires only: gcloud (for GCP) and gh (for GitHub). No jq dependency.
+# Provisions GCP (APIs, Artifact Registry, GCS 1D History Bucket, Service Accounts, Cloud Scheduler role,
+# Keyless GitHub OIDC WIF) and GitHub (squash-only trunk settings, cert/prod environments, repo vars,
+# main ruleset). Requires only: gcloud (for GCP) and gh (for GitHub). No jq dependency.
 
 ORG="AntaresAndBharani"
 GCP_PROJECT_ID="${GCP_PROJECT_ID:-}"
 GCP_REGION="europe-west1"
 AR_REPO="fractanomics"
+HISTORY_BUCKET="${HISTORY_GCS_BUCKET:-}"
 POOL_ID="github-actions"
 PROVIDER_ID="github-oidc"
 SA_NAME="fractanomics-deployer"
+RUNTIME_SA_NAME="fractanomics-back-runtime"
+SYNC_SA_NAME="fractanomics-sync-runner"
 PROD_REVIEWER=""
 GCP_ONLY=false
 GITHUB_ONLY=false
@@ -24,14 +27,15 @@ usage() {
   cat <<'EOF'
 Usage: infra/bootstrap-gcp-github.sh [OPTIONS]
 
-Provision GCP Cloud Run / Artifact Registry / WIF OIDC and GitHub Environments /
-Variables / Trunk Rulesets for both fractanomics-back and fractanomics-front.
+Provision GCP Cloud Run / Artifact Registry / GCS History Bucket / WIF OIDC and
+GitHub Environments / Variables / Trunk Rulesets for fractanomics-back and fractanomics-front.
 
 Options:
   --project <id>           GCP Project ID (required unless --github-only)
   --region <region>        GCP region (default: europe-west1)
   --org <org>              GitHub organization/owner (default: AntaresAndBharani)
   --ar-repo <name>         Artifact Registry Docker repository (default: fractanomics)
+  --history-bucket <name>  GCS bucket for 1D history snapshots (default: fractanomics-market-data-<project>)
   --prod-reviewer <user>   GitHub username to require as prod environment reviewer
   --gcp-only               Only provision GCP resources (skip GitHub setup)
   --github-only            Only configure GitHub repo settings/environments/rulesets
@@ -68,6 +72,11 @@ while [[ $# -gt 0 ]]; do
     --ar-repo)
       require_value "$@"
       AR_REPO="$2"
+      shift 2
+      ;;
+    --history-bucket)
+      require_value "$@"
+      HISTORY_BUCKET="$2"
       shift 2
       ;;
     --prod-reviewer)
@@ -116,6 +125,16 @@ fi
 
 if [[ -n "$GCP_PROJECT_ID" ]] && ! [[ "$GCP_PROJECT_ID" =~ ^[A-Za-z0-9][A-Za-z0-9.:_-]*$ ]]; then
   echo "Error: invalid GCP project ID '${GCP_PROJECT_ID}'." >&2
+  exit 1
+fi
+
+if [[ -z "$HISTORY_BUCKET" && -n "$GCP_PROJECT_ID" ]]; then
+  SAFE_PROJ="$(printf '%s' "$GCP_PROJECT_ID" | tr '[:upper:]:' '[:lower:]-')"
+  HISTORY_BUCKET="fractanomics-market-data-${SAFE_PROJ}"
+fi
+
+if [[ -n "$HISTORY_BUCKET" ]] && ! [[ "$HISTORY_BUCKET" =~ ^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$ ]]; then
+  echo "Error: invalid GCS bucket name '${HISTORY_BUCKET}'." >&2
   exit 1
 fi
 
@@ -170,14 +189,20 @@ trap cleanup EXIT
 
 WIF_PROVIDER_FULL=""
 SA_EMAIL=""
+RUNTIME_SA_EMAIL=""
+SYNC_SA_EMAIL=""
 
 if [[ "$GITHUB_ONLY" == false ]]; then
   SA_EMAIL="${SA_NAME}@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+  RUNTIME_SA_EMAIL="${RUNTIME_SA_NAME}@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+  SYNC_SA_EMAIL="${SYNC_SA_NAME}@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
 
   echo "==> [GCP] Enabling required APIs on project '${GCP_PROJECT_ID}'..."
   run gcloud services enable \
     run.googleapis.com \
     artifactregistry.googleapis.com \
+    storage.googleapis.com \
+    cloudscheduler.googleapis.com \
     iam.googleapis.com \
     iamcredentials.googleapis.com \
     cloudresourcemanager.googleapis.com \
@@ -234,6 +259,18 @@ JSON
     --no-dry-run \
     --project="$GCP_PROJECT_ID"
 
+  echo "==> [GCP] Ensuring GCS 1D history bucket 'gs://${HISTORY_BUCKET}' in '${GCP_REGION}'..."
+  if [[ "$DRY_RUN" == true ]] || ! gcloud storage buckets describe "gs://${HISTORY_BUCKET}" \
+    --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
+    run gcloud storage buckets create "gs://${HISTORY_BUCKET}" \
+      --location="$GCP_REGION" \
+      --uniform-bucket-level-access \
+      --public-access-prevention \
+      --project="$GCP_PROJECT_ID"
+  else
+    echo "    GCS bucket 'gs://${HISTORY_BUCKET}' already exists."
+  fi
+
   echo "==> [GCP] Ensuring deployer service account '${SA_EMAIL}'..."
   if [[ "$DRY_RUN" == true ]] || ! gcloud iam service-accounts describe "$SA_EMAIL" \
     --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
@@ -244,7 +281,7 @@ JSON
     echo "    Service account '${SA_EMAIL}' already exists."
   fi
 
-  for ROLE in roles/run.admin roles/artifactregistry.writer roles/iam.serviceAccountUser; do
+  for ROLE in roles/run.admin roles/artifactregistry.writer roles/iam.serviceAccountUser roles/cloudscheduler.admin; do
     echo "    Granting ${ROLE} to ${SA_EMAIL}..."
     run gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
       --member="serviceAccount:${SA_EMAIL}" \
@@ -252,6 +289,42 @@ JSON
       --condition=None \
       --quiet >/dev/null
   done
+
+  echo "==> [GCP] Ensuring backend read-only runtime service account '${RUNTIME_SA_EMAIL}'..."
+  if [[ "$DRY_RUN" == true ]] || ! gcloud iam service-accounts describe "$RUNTIME_SA_EMAIL" \
+    --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
+    run gcloud iam service-accounts create "$RUNTIME_SA_NAME" \
+      --display-name="Fractanomics Backend Read-Only Runtime" \
+      --project="$GCP_PROJECT_ID"
+  else
+    echo "    Service account '${RUNTIME_SA_EMAIL}' already exists."
+  fi
+  echo "    Granting roles/storage.objectViewer on gs://${HISTORY_BUCKET} to ${RUNTIME_SA_EMAIL}..."
+  run gcloud storage buckets add-iam-policy-binding "gs://${HISTORY_BUCKET}" \
+    --member="serviceAccount:${RUNTIME_SA_EMAIL}" \
+    --role="roles/storage.objectViewer" \
+    --project="$GCP_PROJECT_ID" >/dev/null
+
+  echo "==> [GCP] Ensuring daily history sync service account '${SYNC_SA_EMAIL}'..."
+  if [[ "$DRY_RUN" == true ]] || ! gcloud iam service-accounts describe "$SYNC_SA_EMAIL" \
+    --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
+    run gcloud iam service-accounts create "$SYNC_SA_NAME" \
+      --display-name="Fractanomics Daily History Sync Runner" \
+      --project="$GCP_PROJECT_ID"
+  else
+    echo "    Service account '${SYNC_SA_EMAIL}' already exists."
+  fi
+  echo "    Granting roles/storage.objectUser on gs://${HISTORY_BUCKET} to ${SYNC_SA_EMAIL}..."
+  run gcloud storage buckets add-iam-policy-binding "gs://${HISTORY_BUCKET}" \
+    --member="serviceAccount:${SYNC_SA_EMAIL}" \
+    --role="roles/storage.objectUser" \
+    --project="$GCP_PROJECT_ID" >/dev/null
+  echo "    Granting roles/run.invoker to ${SYNC_SA_EMAIL}..."
+  run gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
+    --member="serviceAccount:${SYNC_SA_EMAIL}" \
+    --role="roles/run.invoker" \
+    --condition=None \
+    --quiet >/dev/null
 
   echo "==> [GCP] Ensuring Workload Identity Pool '${POOL_ID}'..."
   if [[ "$DRY_RUN" == true ]] || ! gcloud iam workload-identity-pools describe "$POOL_ID" \
@@ -417,6 +490,12 @@ JSON
       run gh variable set ARTIFACT_REGISTRY_REPO -R "$FULL_REPO" --body "$AR_REPO"
       run gh variable set WIF_PROVIDER -R "$FULL_REPO" --body "$WIF_PROVIDER_FULL"
       run gh variable set WIF_SERVICE_ACCOUNT -R "$FULL_REPO" --body "$SA_EMAIL"
+
+      if [[ "$REPO" == "fractanomics-back" ]]; then
+        run gh variable set HISTORY_GCS_BUCKET -R "$FULL_REPO" --body "$HISTORY_BUCKET"
+        run gh variable set BACK_RUNTIME_SERVICE_ACCOUNT -R "$FULL_REPO" --body "$RUNTIME_SA_EMAIL"
+        run gh variable set SYNC_RUNNER_SERVICE_ACCOUNT -R "$FULL_REPO" --body "$SYNC_SA_EMAIL"
+      fi
     fi
 
     echo "==> [GitHub] Ensuring solo-friendly trunk ruleset on '${FULL_REPO}' (main)..."
@@ -443,9 +522,12 @@ if [[ -n "$GCP_PROJECT_ID" ]]; then
   echo "  GCP Project:         ${GCP_PROJECT_ID}"
   echo "  GCP Region:          ${GCP_REGION}"
   echo "  Artifact Registry:   ${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPO}"
-  echo "  Service Account:     ${SA_EMAIL}"
+  echo "  History GCS Bucket:  gs://${HISTORY_BUCKET}"
+  echo "  Deployer SA:         ${SA_EMAIL}"
+  echo "  Runtime SA:          ${RUNTIME_SA_EMAIL}"
+  echo "  Sync Runner SA:      ${SYNC_SA_EMAIL}"
   echo "  WIF Provider:        ${WIF_PROVIDER_FULL}"
 fi
 echo "Next steps:"
-echo "  1. Merge/deploy fractanomics-back to main first -> creates fractanomics-back-cert"
+echo "  1. Merge/deploy fractanomics-back to main first -> deploys fractanomics-back-cert, sync job, scheduler & initial 1D backfill"
 echo "  2. Merge/deploy fractanomics-front to main next  -> resolves backend URL & creates fractanomics-front-cert"

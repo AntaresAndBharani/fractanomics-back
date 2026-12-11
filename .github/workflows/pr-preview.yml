@@ -83,20 +83,31 @@ jobs:
           docker push "${IMAGE_BASE}:${TAG}"
           IMAGE_REF="$(docker inspect --format='{{index .RepoDigests 0}}' "${IMAGE_BASE}:${TAG}")"
 
-          gcloud run deploy "$SERVICE_NAME" \
-            --image="$IMAGE_REF" \
-            --region="$REGION" \
-            --project="${{ vars.GCP_PROJECT_ID }}" \
-            --platform=managed \
-            --allow-unauthenticated \
-            --no-traffic \
-            --tag="$TAG" \
-            --port=8080 \
-            --memory=512Mi \
-            --cpu=1 \
-            --min-instances=0 \
-            --max-instances=2 \
-            --set-env-vars="APP_ENV=cert"
+          ENV_VARS="APP_ENV=cert"
+          if [ -n "${{ vars.HISTORY_GCS_BUCKET }}" ]; then
+            ENV_VARS="${ENV_VARS},HISTORY_GCS_BUCKET=${{ vars.HISTORY_GCS_BUCKET }},HISTORY_GCS_PREFIX=cert"
+          fi
+
+          DEPLOY_ARGS=(
+            --image="$IMAGE_REF"
+            --region="$REGION"
+            --project="${{ vars.GCP_PROJECT_ID }}"
+            --platform=managed
+            --allow-unauthenticated
+            --no-traffic
+            --tag="$TAG"
+            --port=8080
+            --memory=512Mi
+            --cpu=1
+            --min-instances=0
+            --max-instances=2
+            --set-env-vars="$ENV_VARS"
+          )
+          if [ -n "${{ vars.BACK_RUNTIME_SERVICE_ACCOUNT }}" ]; then
+            DEPLOY_ARGS+=(--service-account="${{ vars.BACK_RUNTIME_SERVICE_ACCOUNT }}")
+          fi
+
+          gcloud run deploy "$SERVICE_NAME" "${DEPLOY_ARGS[@]}"
 
           PREVIEW_URL="$(gcloud run services describe "$SERVICE_NAME" \
             --region="$REGION" \

@@ -15,4 +15,5 @@ docs
 *.md
 .env
 .env.*
+.data
 .DS_Store

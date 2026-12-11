@@ -1,0 +1,273 @@
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from pathlib import Path
+
+import httpx
+
+from app.config import Settings
+from app.models import Candle, DailyHistorySnapshot
+from app.providers.resample import utc_date_to_epoch
+from app.storage import LocalFileCandleStore
+from app.sync import main, sync_all_instruments
+
+
+def _ts(year: int, month: int, day: int, extra_seconds: int = 0) -> int:
+    return utc_date_to_epoch(date(year, month, day)) + extra_seconds
+
+
+def _yahoo_daily_payload(
+    timestamps: list[int],
+    opens: list[float | None],
+    highs: list[float | None],
+    lows: list[float | None],
+    closes: list[float | None],
+    volumes: list[float | None],
+) -> dict[str, object]:
+    return {
+        "chart": {
+            "result": [
+                {
+                    "meta": {"regularMarketPrice": closes[-1] if closes else 100.0},
+                    "timestamp": timestamps,
+                    "indicators": {
+                        "quote": [
+                            {
+                                "open": opens,
+                                "high": highs,
+                                "low": lows,
+                                "close": closes,
+                                "volume": volumes,
+                            }
+                        ]
+                    },
+                }
+            ],
+            "error": None,
+        }
+    }
+
+
+async def test_sync_full_backfill_sanitizes_pre1962_and_merges_btc_tail(tmp_path: Path) -> None:
+    seen_yahoo_ranges: dict[str, str] = {}
+    seen_binance_limits: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "finance.yahoo.com" in request.url.host:
+            sym = request.url.path.rsplit("/", 1)[-1].replace("%5E", "^").replace("%3D", "=")
+            seen_yahoo_ranges[sym] = request.url.params["range"]
+            if sym == "^GSPC":
+                return httpx.Response(
+                    200,
+                    json=_yahoo_daily_payload(
+                        # Include pre-1962 bar with 0.0 OHL alongside valid close + modern bar
+                        [_ts(1927, 12, 30, 52200), _ts(2026, 12, 10, 52200)],
+                        [0.0, 6060.0],
+                        [0.0, 6095.0],
+                        [0.0, 6045.0],
+                        [17.66, 6084.5],
+                        [None, 3_500_000_000.0],
+                    ),
+                )
+            if sym == "BTC-USD":
+                return httpx.Response(
+                    200,
+                    json=_yahoo_daily_payload(
+                        [_ts(2014, 9, 17), _ts(2026, 12, 9)],
+                        [465.0, 95000.0],
+                        [468.0, 96200.0],
+                        [452.0, 94500.0],
+                        [457.0, 96000.0],
+                        [21_000_000.0, 42_000.0],
+                    ),
+                )
+            return httpx.Response(
+                200,
+                json=_yahoo_daily_payload(
+                    [_ts(2000, 8, 30, 14400), _ts(2026, 12, 10, 14400)],
+                    [100.0, 200.0],
+                    [105.0, 210.0],
+                    [98.0, 195.0],
+                    [102.0, 205.0],
+                    [5000.0, 8000.0],
+                ),
+            )
+
+        if request.url.host == "api.binance.com" and request.url.path == "/api/v3/klines":
+            seen_binance_limits.append(request.url.params["limit"])
+            t_dec9 = _ts(2026, 12, 9) * 1000
+            t_dec10 = _ts(2026, 12, 10) * 1000
+            return httpx.Response(
+                200,
+                json=[
+                    [t_dec9, "95100", "96500", "94800", "96123", "31000"],
+                    [t_dec10, "96123", "97800", "95900", "97420.5", "28500"],
+                ],
+            )
+        return httpx.Response(404)
+
+    store = LocalFileCandleStore(base_dir=tmp_path, prefix="cert")
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        results, errors = await sync_all_instruments(
+            settings=Settings(app_env="test"),
+            http_client=client,
+            candle_store=store,
+        )
+
+    assert errors == []
+    assert len(results) == 5
+    assert all(r.mode == "full" for r in results)
+    assert seen_yahoo_ranges == {
+        "^GSPC": "max",
+        "^NDX": "max",
+        "GC=F": "max",
+        "SI=F": "max",
+        "BTC-USD": "max",
+    }
+    assert seen_binance_limits == ["35"]
+
+    us500 = await store.load_daily("US500")
+    assert us500 is not None
+    assert us500.upstream_symbol == "^GSPC"
+    assert us500.candles[0].time == _ts(1927, 12, 30)
+    assert us500.candles[0].open == 17.66
+    assert us500.candles[0].high == 17.66
+    assert us500.candles[0].low == 17.66
+
+    btc = await store.load_daily("BTCUSD")
+    assert btc is not None
+    assert btc.provider == "yahoo+binance"
+    assert [c.time for c in btc.candles] == [_ts(2014, 9, 17), _ts(2026, 12, 9), _ts(2026, 12, 10)]
+    # Binance tail overwrote Dec 9 and added Dec 10 while keeping 2014 Yahoo history
+    assert btc.candles[0].close == 457.0
+    assert btc.candles[1].close == 96123.0
+    assert btc.candles[2].close == 97420.5
+
+
+async def test_sync_incremental_merge_and_binance_451_resilience(tmp_path: Path) -> None:
+    store = LocalFileCandleStore(base_dir=tmp_path, prefix="cert")
+    await store.save_daily(
+        DailyHistorySnapshot(
+            symbol="BTCUSD",
+            provider="yahoo",
+            upstream_symbol="BTC-USD",
+            synced_at=datetime(2026, 12, 9, 0, 15, 0, tzinfo=UTC),
+            candles=[
+                Candle(
+                    time=_ts(2014, 9, 17),
+                    open=465.0,
+                    high=468.0,
+                    low=452.0,
+                    close=457.0,
+                    volume=10.0,
+                ),
+                Candle(
+                    time=_ts(2026, 12, 8),
+                    open=93000.0,
+                    high=94000.0,
+                    low=92500.0,
+                    close=93500.0,
+                    volume=100.0,
+                ),
+            ],
+        )
+    )
+
+    seen_ranges: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "finance.yahoo.com" in request.url.host:
+            seen_ranges.append(request.url.params["range"])
+            return httpx.Response(
+                200,
+                json=_yahoo_daily_payload(
+                    [_ts(2026, 12, 8), _ts(2026, 12, 10)],
+                    [93100.0, 96000.0],
+                    [94200.0, 97600.0],
+                    [92600.0, 95500.0],
+                    [93600.0, 97400.0],
+                    [110.0, 150.0],
+                ),
+            )
+        if request.url.host == "api.binance.com":
+            return httpx.Response(451, json={"msg": "Geo blocked"})
+        return httpx.Response(500)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        results, errors = await sync_all_instruments(
+            settings=Settings(app_env="test"),
+            http_client=client,
+            candle_store=store,
+            symbols=["BTCUSD"],
+        )
+
+    assert errors == []
+    assert len(results) == 1
+    assert results[0].mode == "incremental"
+    assert results[0].provider == "yahoo"
+    assert seen_ranges == ["1mo"]
+
+    btc = await store.load_daily("BTCUSD")
+    assert btc is not None
+    assert [c.time for c in btc.candles] == [_ts(2014, 9, 17), _ts(2026, 12, 8), _ts(2026, 12, 10)]
+    assert btc.candles[1].close == 93600.0
+
+
+async def test_sync_consecutive_yahoo_outage_preserves_2014_btc_history(tmp_path: Path) -> None:
+    store = LocalFileCandleStore(base_dir=tmp_path, prefix="cert")
+    await store.save_daily(
+        DailyHistorySnapshot(
+            symbol="BTCUSD",
+            provider="binance",
+            upstream_symbol="BTCUSDT",
+            synced_at=datetime(2026, 12, 9, 0, 15, 0, tzinfo=UTC),
+            candles=[
+                Candle(
+                    time=_ts(2014, 9, 17),
+                    open=465.0,
+                    high=468.0,
+                    low=452.0,
+                    close=457.0,
+                    volume=10.0,
+                ),
+            ],
+        )
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "finance.yahoo.com" in request.url.host:
+            return httpx.Response(503)
+        if request.url.host == "api.binance.com":
+            return httpx.Response(
+                200,
+                json=[[_ts(2026, 12, 10) * 1000, "96000", "97600", "95500", "97400", "150"]],
+            )
+        return httpx.Response(500)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        results, errors = await sync_all_instruments(
+            settings=Settings(app_env="test"),
+            http_client=client,
+            candle_store=store,
+            symbols=["BTCUSD"],
+        )
+
+    assert errors == []
+    assert len(results) == 1
+    btc = await store.load_daily("BTCUSD")
+    assert btc is not None
+    assert [c.time for c in btc.candles] == [_ts(2014, 9, 17), _ts(2026, 12, 10)]
+
+
+def test_sync_cli_fails_when_no_store_configured(monkeypatch: object) -> None:
+    # Ensure main() exits non-zero when neither HISTORY_GCS_BUCKET nor HISTORY_LOCAL_DIR is set
+    import pytest
+
+    mp = pytest.MonkeyPatch()
+    mp.setenv("HISTORY_GCS_BUCKET", "")
+    mp.setenv("HISTORY_LOCAL_DIR", "")
+    try:
+        exit_code = main(["--symbol", "US500"])
+        assert exit_code == 1
+    finally:
+        mp.undo()

@@ -9,6 +9,7 @@ from typing import Annotated
 import httpx
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from app.config import Settings
 from app.models import CandlesResponse, HealthResponse, Interval, MarketsResponse
@@ -16,15 +17,18 @@ from app.providers.base import MarketDataProvider
 from app.providers.binance import BinanceProvider
 from app.providers.yahoo import YahooFinanceProvider
 from app.services.market_service import (
+    HistoryUnavailableError,
     MarketService,
     SymbolNotFoundError,
     UpstreamUnavailableError,
 )
+from app.storage import CandleStore, build_candle_store
 
 
 def create_app(
     settings: Settings | None = None,
     http_client: httpx.AsyncClient | None = None,
+    candle_store: CandleStore | None = None,
 ) -> FastAPI:
     """Create and configure the Fractanomics FastAPI application."""
     cfg = settings or Settings()
@@ -43,9 +47,13 @@ def create_app(
         "yahoo": YahooFinanceProvider(client=client, base_urls=cfg.yahoo_base_urls),
         "binance": BinanceProvider(client=client, base_url=cfg.binance_base_url),
     }
+    store = candle_store or build_candle_store(cfg, client)
     market_service = MarketService(
         providers=providers,
+        candle_store=store,
         quote_ttl_seconds=cfg.quote_ttl_seconds,
+        history_cache_ttl_seconds=cfg.history_cache_ttl_seconds,
+        history_stale_after_seconds=cfg.history_stale_after_seconds,
         stale_max_age_seconds=cfg.stale_max_age_seconds,
     )
 
@@ -59,11 +67,15 @@ def create_app(
 
     app = FastAPI(
         title="Fractanomics Market Data API",
-        version="0.1.0",
-        description="Stateless FastAPI market-data proxy and normalization layer for Fractanomics.",
+        version="0.2.0",
+        description=(
+            "FastAPI market-data service with persistent 1D history and calendar resampling."
+        ),
         lifespan=lifespan,
     )
 
+    # Register GZip before CORS so CORSMiddleware stays outermost (headers on all responses).
+    app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.cors_origins,
@@ -105,7 +117,7 @@ def create_app(
     )
     async def get_market_candles(
         symbol: str,
-        interval: Annotated[Interval, Query(description="OHLCV timeframe")] = "1H",
+        interval: Annotated[Interval, Query(description="OHLCV timeframe")] = "1D",
     ) -> CandlesResponse:
         try:
             return await market_service.get_candles(symbol=symbol, interval=interval)
@@ -113,6 +125,11 @@ def create_app(
             raise HTTPException(
                 status_code=404,
                 detail={"code": "SYMBOL_NOT_FOUND", "message": str(exc)},
+            ) from exc
+        except HistoryUnavailableError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail={"code": "HISTORY_UNAVAILABLE", "message": str(exc)},
             ) from exc
         except UpstreamUnavailableError as exc:
             raise HTTPException(

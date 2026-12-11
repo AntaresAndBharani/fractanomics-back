@@ -35,6 +35,8 @@ jobs:
       url: ${{ steps.deploy.outputs.url }}
     env:
       SERVICE_NAME: fractanomics-back-cert
+      SYNC_JOB_NAME: fractanomics-back-sync-cert
+      SCHEDULER_JOB_NAME: fractanomics-sync-cert-daily
       IMAGE_NAME: fractanomics-back
     steps:
       - name: Checkout repository
@@ -71,19 +73,30 @@ jobs:
         run: |
           REGION="${{ vars.GCP_REGION || 'europe-west1' }}"
           IMAGE_REF="${{ steps.build.outputs.image_ref }}"
-          DEPLOY_JSON="$(gcloud run deploy "$SERVICE_NAME" \
-            --image="$IMAGE_REF" \
-            --region="$REGION" \
-            --project="${{ vars.GCP_PROJECT_ID }}" \
-            --platform=managed \
-            --allow-unauthenticated \
-            --port=8080 \
-            --memory=512Mi \
-            --cpu=1 \
-            --min-instances=0 \
-            --max-instances=3 \
-            --set-env-vars="APP_ENV=cert" \
-            --format=json)"
+          ENV_VARS="APP_ENV=cert"
+          if [ -n "${{ vars.HISTORY_GCS_BUCKET }}" ]; then
+            ENV_VARS="${ENV_VARS},HISTORY_GCS_BUCKET=${{ vars.HISTORY_GCS_BUCKET }},HISTORY_GCS_PREFIX=cert"
+          fi
+
+          DEPLOY_ARGS=(
+            --image="$IMAGE_REF"
+            --region="$REGION"
+            --project="${{ vars.GCP_PROJECT_ID }}"
+            --platform=managed
+            --allow-unauthenticated
+            --port=8080
+            --memory=512Mi
+            --cpu=1
+            --min-instances=0
+            --max-instances=3
+            --set-env-vars="$ENV_VARS"
+            --format=json
+          )
+          if [ -n "${{ vars.BACK_RUNTIME_SERVICE_ACCOUNT }}" ]; then
+            DEPLOY_ARGS+=(--service-account="${{ vars.BACK_RUNTIME_SERVICE_ACCOUNT }}")
+          fi
+
+          DEPLOY_JSON="$(gcloud run deploy "$SERVICE_NAME" "${DEPLOY_ARGS[@]}")"
 
           TARGET_REV="$(gcloud run revisions list \
             --service="$SERVICE_NAME" \
@@ -112,7 +125,7 @@ jobs:
           echo "url=${SERVICE_URL}" >> "$GITHUB_OUTPUT"
           echo "revision=${TARGET_REV}" >> "$GITHUB_OUTPUT"
 
-      - name: Smoke test cert endpoints
+      - name: Smoke test cert health endpoints
         run: |
           URL="${{ steps.deploy.outputs.url }}"
           for attempt in 1 2 3 4 5; do
@@ -123,4 +136,79 @@ jobs:
             sleep 3
           done
           echo "Cert health smoke test failed for ${URL}" >&2
+          exit 1
+
+      - name: Deploy and run daily history sync job (cert)
+        run: |
+          REGION="${{ vars.GCP_REGION || 'europe-west1' }}"
+          IMAGE_REF="${{ steps.build.outputs.image_ref }}"
+          ENV_VARS="APP_ENV=cert"
+          if [ -n "${{ vars.HISTORY_GCS_BUCKET }}" ]; then
+            ENV_VARS="${ENV_VARS},HISTORY_GCS_BUCKET=${{ vars.HISTORY_GCS_BUCKET }},HISTORY_GCS_PREFIX=cert"
+          fi
+
+          JOB_ARGS=(
+            --image="$IMAGE_REF"
+            --region="$REGION"
+            --project="${{ vars.GCP_PROJECT_ID }}"
+            --command=python
+            --args="-m,app.sync"
+            --task-timeout=300s
+            --max-retries=2
+            --memory=512Mi
+            --cpu=1
+            --set-env-vars="$ENV_VARS"
+          )
+          if [ -n "${{ vars.SYNC_RUNNER_SERVICE_ACCOUNT }}" ]; then
+            JOB_ARGS+=(--service-account="${{ vars.SYNC_RUNNER_SERVICE_ACCOUNT }}")
+          fi
+
+          gcloud run jobs deploy "$SYNC_JOB_NAME" "${JOB_ARGS[@]}"
+
+          if [ -z "${{ vars.HISTORY_GCS_BUCKET }}" ]; then
+            {
+              echo "### GCS 1D History Store Pending Bootstrap"
+              echo "Cloud Run Job \`${SYNC_JOB_NAME}\` image was updated, but \`HISTORY_GCS_BUCKET\` is not configured yet."
+              echo "Run \`infra/bootstrap-gcp-github.sh --project ${{ vars.GCP_PROJECT_ID }}\` (or \`.ps1\`), then re-run **Deploy Cert** to enable the \`00:15 UTC\` scheduler and run the initial full backfill."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ -n "${{ vars.SYNC_RUNNER_SERVICE_ACCOUNT }}" ]; then
+            SCHED_URI="https://${REGION}-run.googleapis.com/apis/run.googleapis.com/v1/namespaces/${{ vars.GCP_PROJECT_ID }}/jobs/${SYNC_JOB_NAME}:run"
+            if gcloud scheduler jobs describe "$SCHEDULER_JOB_NAME" --location="$REGION" --project="${{ vars.GCP_PROJECT_ID }}" >/dev/null 2>&1; then
+              gcloud scheduler jobs update http "$SCHEDULER_JOB_NAME" \
+                --location="$REGION" \
+                --project="${{ vars.GCP_PROJECT_ID }}" \
+                --schedule="15 0 * * *" \
+                --time-zone="UTC" \
+                --uri="$SCHED_URI" \
+                --http-method=POST \
+                --oauth-service-account-email="${{ vars.SYNC_RUNNER_SERVICE_ACCOUNT }}"
+            else
+              gcloud scheduler jobs create http "$SCHEDULER_JOB_NAME" \
+                --location="$REGION" \
+                --project="${{ vars.GCP_PROJECT_ID }}" \
+                --schedule="15 0 * * *" \
+                --time-zone="UTC" \
+                --uri="$SCHED_URI" \
+                --http-method=POST \
+                --oauth-service-account-email="${{ vars.SYNC_RUNNER_SERVICE_ACCOUNT }}"
+            fi
+          fi
+
+          gcloud run jobs execute "$SYNC_JOB_NAME" \
+            --region="$REGION" \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --wait
+
+          URL="${{ steps.deploy.outputs.url }}"
+          for attempt in 1 2 3; do
+            if curl -fsS "${URL}/api/v1/markets/US500/candles?interval=1D" \
+              | jq -e '.interval == "1D" and (.candles | length) > 100' >/dev/null; then
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Cert 1D candles smoke check failed for ${URL}" >&2
           exit 1

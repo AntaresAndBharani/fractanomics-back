@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
-from app.models import Candle, Interval
+from app.models import Candle
 
 
 class ProviderError(Exception):
@@ -27,5 +27,10 @@ class MarketDataProvider(Protocol):
     async def fetch_quote(self, upstream_symbol: str) -> QuoteSnapshot:
         """Return latest price and change metrics for an upstream symbol."""
 
-    async def fetch_candles(self, upstream_symbol: str, interval: Interval) -> list[Candle]:
-        """Return strictly ascending OHLCV candles for an upstream symbol and interval."""
+    async def fetch_daily_candles(
+        self,
+        upstream_symbol: str,
+        *,
+        full_history: bool = False,
+    ) -> list[Candle]:
+        """Return strictly ascending UTC-midnight 1D candles for an upstream symbol."""
