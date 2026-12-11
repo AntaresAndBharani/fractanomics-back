@@ -5,19 +5,40 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-Interval = Literal["15m", "1H", "4H", "1D", "1W"]
-SUPPORTED_INTERVALS: tuple[Interval, ...] = ("15m", "1H", "4H", "1D", "1W")
+Interval = Literal["1D", "1W", "2W", "1M", "2M", "3M", "1Y", "2Y", "3Y"]
+SUPPORTED_INTERVALS: tuple[Interval, ...] = (
+    "1D",
+    "1W",
+    "2W",
+    "1M",
+    "2M",
+    "3M",
+    "1Y",
+    "2Y",
+    "3Y",
+)
 
 
 class Candle(BaseModel):
     """Normalized OHLCV candle bar with UTC epoch timestamp in seconds."""
 
-    time: int = Field(..., description="UTC epoch timestamp in seconds")
+    time: int = Field(..., description="UTC epoch timestamp in seconds (may be negative pre-1970)")
     open: float
     high: float
     low: float
     close: float
     volume: float = 0.0
+
+
+class DailyHistorySnapshot(BaseModel):
+    """Persisted canonical 1D full-history snapshot stored in GCS or local disk."""
+
+    schema_version: int = 1
+    symbol: str
+    provider: str
+    upstream_symbol: str
+    synced_at: datetime
+    candles: list[Candle]
 
 
 class InstrumentSummary(BaseModel):

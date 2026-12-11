@@ -3,8 +3,9 @@
   Idempotent bootstrap script for Fractanomics (fractanomics-back + fractanomics-front).
 
 .DESCRIPTION
-  Provisions GCP (APIs, Artifact Registry, Deploy SA, Keyless GitHub OIDC WIF)
-  and GitHub (squash-only trunk settings, cert/prod environments, repo vars, main ruleset).
+  Provisions GCP (APIs, Artifact Registry, GCS 1D History Bucket, Runtime/Sync Service Accounts,
+  Cloud Scheduler role, Keyless GitHub OIDC WIF) and GitHub (squash-only trunk settings,
+  cert/prod environments, repo vars, main ruleset).
   Compatible with Windows PowerShell 5.1 and PowerShell 7+. Requires only gcloud and gh.
 #>
 [CmdletBinding()]
@@ -13,6 +14,7 @@ param(
     [string]$Region = "europe-west1",
     [string]$Org = "AntaresAndBharani",
     [string]$ArRepo = "fractanomics",
+    [string]$HistoryBucket = $env:HISTORY_GCS_BUCKET,
     [string]$ProdReviewer = "",
     [switch]$GcpOnly,
     [switch]$GithubOnly,
@@ -25,6 +27,8 @@ $ErrorActionPreference = "Stop"
 $PoolId = "github-actions"
 $ProviderId = "github-oidc"
 $SaName = "fractanomics-deployer"
+$RuntimeSaName = "fractanomics-back-runtime"
+$SyncSaName = "fractanomics-sync-runner"
 $Repos = @("fractanomics-back", "fractanomics-front")
 
 if ($GcpOnly -and $GithubOnly) {
@@ -41,6 +45,15 @@ if ($Org -notmatch '^[A-Za-z0-9._-]+$') {
 
 if (-not [string]::IsNullOrWhiteSpace($Project) -and $Project -notmatch '^[A-Za-z0-9][A-Za-z0-9.:_-]*$') {
     throw "Error: invalid GCP project ID '$Project'."
+}
+
+if ([string]::IsNullOrWhiteSpace($HistoryBucket) -and -not [string]::IsNullOrWhiteSpace($Project)) {
+    $safeProject = $Project.ToLowerInvariant().Replace(":", "-")
+    $HistoryBucket = "fractanomics-market-data-$safeProject"
+}
+
+if (-not [string]::IsNullOrWhiteSpace($HistoryBucket) -and $HistoryBucket -notmatch '^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$') {
+    throw "Error: invalid GCS bucket name '$HistoryBucket'."
 }
 
 function Assert-CliAvailable {
@@ -130,15 +143,21 @@ function Test-ExternalExists {
 try {
     $WifProviderFull = ""
     $SaEmail = ""
+    $RuntimeSaEmail = ""
+    $SyncSaEmail = ""
 
     if (-not $GithubOnly) {
         $SaEmail = "$SaName@$Project.iam.gserviceaccount.com"
+        $RuntimeSaEmail = "$RuntimeSaName@$Project.iam.gserviceaccount.com"
+        $SyncSaEmail = "$SyncSaName@$Project.iam.gserviceaccount.com"
 
         Write-Host "==> [GCP] Enabling required APIs on project '$Project'..."
         Invoke-External -Command "gcloud" -Arguments @(
             "services", "enable",
             "run.googleapis.com",
             "artifactregistry.googleapis.com",
+            "storage.googleapis.com",
+            "cloudscheduler.googleapis.com",
             "iam.googleapis.com",
             "iamcredentials.googleapis.com",
             "cloudresourcemanager.googleapis.com",
@@ -203,6 +222,23 @@ try {
             "--project=$Project"
         ) | Out-Null
 
+        Write-Host "==> [GCP] Ensuring GCS 1D history bucket 'gs://$HistoryBucket' in '$Region'..."
+        $bucketExists = Test-ExternalExists -Command "gcloud" -Arguments @(
+            "storage", "buckets", "describe", "gs://$HistoryBucket", "--project=$Project"
+        )
+        if (-not $bucketExists) {
+            Invoke-External -Command "gcloud" -Arguments @(
+                "storage", "buckets", "create", "gs://$HistoryBucket",
+                "--location=$Region",
+                "--uniform-bucket-level-access",
+                "--public-access-prevention",
+                "--project=$Project"
+            ) | Out-Null
+        }
+        else {
+            Write-Host "    GCS bucket 'gs://$HistoryBucket' already exists."
+        }
+
         Write-Host "==> [GCP] Ensuring deployer service account '$SaEmail'..."
         $saExists = Test-ExternalExists -Command "gcloud" -Arguments @(
             "iam", "service-accounts", "describe", $SaEmail, "--project=$Project"
@@ -218,7 +254,7 @@ try {
             Write-Host "    Service account '$SaEmail' already exists."
         }
 
-        foreach ($role in @("roles/run.admin", "roles/artifactregistry.writer", "roles/iam.serviceAccountUser")) {
+        foreach ($role in @("roles/run.admin", "roles/artifactregistry.writer", "roles/iam.serviceAccountUser", "roles/cloudscheduler.admin")) {
             Write-Host "    Granting $role to $SaEmail..."
             Invoke-External -Command "gcloud" -Arguments @(
                 "projects", "add-iam-policy-binding", $Project,
@@ -228,6 +264,58 @@ try {
                 "--quiet"
             ) -QuietOutput | Out-Null
         }
+
+        Write-Host "==> [GCP] Ensuring backend read-only runtime service account '$RuntimeSaEmail'..."
+        $runtimeSaExists = Test-ExternalExists -Command "gcloud" -Arguments @(
+            "iam", "service-accounts", "describe", $RuntimeSaEmail, "--project=$Project"
+        )
+        if (-not $runtimeSaExists) {
+            Invoke-External -Command "gcloud" -Arguments @(
+                "iam", "service-accounts", "create", $RuntimeSaName,
+                "--display-name=Fractanomics Backend Read-Only Runtime",
+                "--project=$Project"
+            ) | Out-Null
+        }
+        else {
+            Write-Host "    Service account '$RuntimeSaEmail' already exists."
+        }
+        Write-Host "    Granting roles/storage.objectViewer on gs://$HistoryBucket to $RuntimeSaEmail..."
+        Invoke-External -Command "gcloud" -Arguments @(
+            "storage", "buckets", "add-iam-policy-binding", "gs://$HistoryBucket",
+            "--member=serviceAccount:$RuntimeSaEmail",
+            "--role=roles/storage.objectViewer",
+            "--project=$Project"
+        ) -QuietOutput | Out-Null
+
+        Write-Host "==> [GCP] Ensuring daily history sync service account '$SyncSaEmail'..."
+        $syncSaExists = Test-ExternalExists -Command "gcloud" -Arguments @(
+            "iam", "service-accounts", "describe", $SyncSaEmail, "--project=$Project"
+        )
+        if (-not $syncSaExists) {
+            Invoke-External -Command "gcloud" -Arguments @(
+                "iam", "service-accounts", "create", $SyncSaName,
+                "--display-name=Fractanomics Daily History Sync Runner",
+                "--project=$Project"
+            ) | Out-Null
+        }
+        else {
+            Write-Host "    Service account '$SyncSaEmail' already exists."
+        }
+        Write-Host "    Granting roles/storage.objectUser on gs://$HistoryBucket to $SyncSaEmail..."
+        Invoke-External -Command "gcloud" -Arguments @(
+            "storage", "buckets", "add-iam-policy-binding", "gs://$HistoryBucket",
+            "--member=serviceAccount:$SyncSaEmail",
+            "--role=roles/storage.objectUser",
+            "--project=$Project"
+        ) -QuietOutput | Out-Null
+        Write-Host "    Granting roles/run.invoker to $SyncSaEmail..."
+        Invoke-External -Command "gcloud" -Arguments @(
+            "projects", "add-iam-policy-binding", $Project,
+            "--member=serviceAccount:$SyncSaEmail",
+            "--role=roles/run.invoker",
+            "--condition=None",
+            "--quiet"
+        ) -QuietOutput | Out-Null
 
         Write-Host "==> [GCP] Ensuring Workload Identity Pool '$PoolId'..."
         $poolExists = Test-ExternalExists -Command "gcloud" -Arguments @(
@@ -357,10 +445,10 @@ try {
                 @{
                     type       = "pull_request"
                     parameters = @{
-                        required_approving_review_count = 0
-                        dismiss_stale_reviews_on_push   = $false
-                        require_code_owner_review       = $false
-                        require_last_push_approval      = $false
+                        required_approving_review_count   = 0
+                        dismiss_stale_reviews_on_push     = $false
+                        require_code_owner_review         = $false
+                        require_last_push_approval        = $false
                         required_review_thread_resolution = $false
                     }
                 },
@@ -442,6 +530,12 @@ try {
                 Invoke-External -Command "gh" -Arguments @("variable", "set", "ARTIFACT_REGISTRY_REPO", "-R", $fullRepo, "--body", $ArRepo) | Out-Null
                 Invoke-External -Command "gh" -Arguments @("variable", "set", "WIF_PROVIDER", "-R", $fullRepo, "--body", $WifProviderFull) | Out-Null
                 Invoke-External -Command "gh" -Arguments @("variable", "set", "WIF_SERVICE_ACCOUNT", "-R", $fullRepo, "--body", $SaEmail) | Out-Null
+
+                if ($repo -eq "fractanomics-back") {
+                    Invoke-External -Command "gh" -Arguments @("variable", "set", "HISTORY_GCS_BUCKET", "-R", $fullRepo, "--body", $HistoryBucket) | Out-Null
+                    Invoke-External -Command "gh" -Arguments @("variable", "set", "BACK_RUNTIME_SERVICE_ACCOUNT", "-R", $fullRepo, "--body", $RuntimeSaEmail) | Out-Null
+                    Invoke-External -Command "gh" -Arguments @("variable", "set", "SYNC_RUNNER_SERVICE_ACCOUNT", "-R", $fullRepo, "--body", $SyncSaEmail) | Out-Null
+                }
             }
 
             Write-Host "==> [GitHub] Ensuring solo-friendly trunk ruleset on '$fullRepo' (main)..."
@@ -490,11 +584,14 @@ try {
         Write-Host "  GCP Project:         $Project"
         Write-Host "  GCP Region:          $Region"
         Write-Host "  Artifact Registry:   $Region-docker.pkg.dev/$Project/$ArRepo"
-        Write-Host "  Service Account:     $SaEmail"
+        Write-Host "  History GCS Bucket:  gs://$HistoryBucket"
+        Write-Host "  Deployer SA:         $SaEmail"
+        Write-Host "  Runtime SA:          $RuntimeSaEmail"
+        Write-Host "  Sync Runner SA:      $SyncSaEmail"
         Write-Host "  WIF Provider:        $WifProviderFull"
     }
     Write-Host "Next steps:"
-    Write-Host "  1. Trigger or merge fractanomics-back deploy-cert -> creates fractanomics-back-cert"
+    Write-Host "  1. Trigger or merge fractanomics-back deploy-cert -> deploys fractanomics-back-cert, sync job, scheduler & initial 1D backfill"
     Write-Host "  2. Trigger or merge fractanomics-front deploy-cert -> resolves backend URL & creates fractanomics-front-cert"
 }
 finally {

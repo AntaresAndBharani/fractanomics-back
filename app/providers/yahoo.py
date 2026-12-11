@@ -7,17 +7,9 @@ from urllib.parse import quote
 
 import httpx
 
-from app.models import Candle, Interval
+from app.models import Candle
 from app.providers.base import ProviderError, QuoteSnapshot
-from app.providers.resample import resample_candles
-
-_INTERVAL_PARAMS: dict[Interval, tuple[str, str]] = {
-    "15m": ("15m", "5d"),
-    "1H": ("60m", "1mo"),
-    "4H": ("60m", "3mo"),
-    "1D": ("1d", "1y"),
-    "1W": ("1wk", "5y"),
-}
+from app.providers.resample import normalize_daily_candles
 
 _USER_AGENT = "Mozilla/5.0"
 _BROWSER_USER_AGENT = (
@@ -38,7 +30,11 @@ def _to_finite_float(value: object) -> float | None:
     return parsed
 
 
-def _parse_yahoo_chart(payload: object) -> tuple[dict[str, object], list[Candle]]:
+def _parse_yahoo_chart(
+    payload: object,
+    *,
+    sanitize_daily: bool = False,
+) -> tuple[dict[str, object], list[Candle]]:
     if not isinstance(payload, dict):
         raise ProviderError("Yahoo Finance returned non-object JSON payload")
     chart = payload.get("chart")
@@ -81,22 +77,40 @@ def _parse_yahoo_chart(payload: object) -> tuple[dict[str, object], list[Candle]
     count = min(len(timestamps), len(open_seq), len(high_seq), len(low_seq), len(close_seq))
     for idx in range(count):
         ts_raw = timestamps[idx]
-        if isinstance(ts_raw, bool) or not isinstance(ts_raw, int | float):
+        if (
+            isinstance(ts_raw, bool)
+            or not isinstance(ts_raw, int | float)
+            or not math.isfinite(ts_raw)
+        ):
             continue
         ts = int(ts_raw)
         o = _to_finite_float(open_seq[idx])
         h = _to_finite_float(high_seq[idx])
         l_val = _to_finite_float(low_seq[idx])
         c = _to_finite_float(close_seq[idx])
-        if o is None or h is None or l_val is None or c is None:
-            continue
+
+        if sanitize_daily:
+            # Early Yahoo Finance index history (e.g. pre-1962 ^GSPC) can report zero/null OHL
+            # alongside a valid positive close. Clamp non-positive OHL to close for valid charts.
+            if c is None or c <= 0:
+                continue
+            o_clean = o if (o is not None and o > 0) else c
+            h_raw = h if (h is not None and h > 0) else max(o_clean, c)
+            l_raw = l_val if (l_val is not None and l_val > 0) else min(o_clean, c)
+            h_clean = max(h_raw, o_clean, c)
+            l_clean = min(l_raw, o_clean, c)
+        else:
+            if o is None or h is None or l_val is None or c is None:
+                continue
+            o_clean, h_clean, l_clean = o, h, l_val
+
         v_raw = vol_seq[idx] if idx < len(vol_seq) else 0.0
         v = _to_finite_float(v_raw)
         deduped[ts] = Candle(
             time=ts,
-            open=o,
-            high=h,
-            low=l_val,
+            open=o_clean,
+            high=h_clean,
+            low=l_clean,
             close=c,
             volume=v if v is not None and v >= 0 else 0.0,
         )
@@ -167,6 +181,8 @@ class YahooFinanceProvider:
         yahoo_interval: str,
         yahoo_range: str,
         crumb: str | None,
+        *,
+        sanitize_daily: bool = False,
     ) -> tuple[dict[str, object] | None, list[Candle] | None, bool, list[str]]:
         errors: list[str] = []
         saw_auth_or_rate_limit = False
@@ -198,7 +214,7 @@ class YahooFinanceProvider:
 
             try:
                 payload: object = response.json()
-                meta, candles = _parse_yahoo_chart(payload)
+                meta, candles = _parse_yahoo_chart(payload, sanitize_daily=sanitize_daily)
                 return meta, candles, saw_auth_or_rate_limit, errors
             except (ValueError, ProviderError) as exc:
                 errors.append(f"{base_url}: {exc}")
@@ -207,12 +223,21 @@ class YahooFinanceProvider:
         return None, None, saw_auth_or_rate_limit, errors
 
     async def _request_chart(
-        self, upstream_symbol: str, yahoo_interval: str, yahoo_range: str
+        self,
+        upstream_symbol: str,
+        yahoo_interval: str,
+        yahoo_range: str,
+        *,
+        sanitize_daily: bool = False,
     ) -> tuple[dict[str, object], list[Candle]]:
         encoded = quote(upstream_symbol, safe="")
         initial_crumb = self._crumb
         meta, candles, saw_auth_or_rate_limit, errors = await self._try_base_urls(
-            encoded, yahoo_interval, yahoo_range, crumb=initial_crumb
+            encoded,
+            yahoo_interval,
+            yahoo_range,
+            crumb=initial_crumb,
+            sanitize_daily=sanitize_daily,
         )
         if meta is not None and candles is not None:
             return meta, candles
@@ -221,7 +246,11 @@ class YahooFinanceProvider:
             new_crumb = await self._refresh_crumb(failed_crumb=initial_crumb)
             if new_crumb:
                 meta, candles, _, retry_errors = await self._try_base_urls(
-                    encoded, yahoo_interval, yahoo_range, crumb=new_crumb
+                    encoded,
+                    yahoo_interval,
+                    yahoo_range,
+                    crumb=new_crumb,
+                    sanitize_daily=sanitize_daily,
                 )
                 if meta is not None and candles is not None:
                     return meta, candles
@@ -253,9 +282,17 @@ class YahooFinanceProvider:
         change_percent = (change / prev_close) * 100.0 if prev_close > 0 else 0.0
         return QuoteSnapshot(price=price, change=change, change_percent=change_percent)
 
-    async def fetch_candles(self, upstream_symbol: str, interval: Interval) -> list[Candle]:
-        yahoo_interval, yahoo_range = _INTERVAL_PARAMS[interval]
-        _, candles = await self._request_chart(upstream_symbol, yahoo_interval, yahoo_range)
-        if interval == "4H":
-            return resample_candles(candles, bucket_seconds=14400)
-        return candles
+    async def fetch_daily_candles(
+        self,
+        upstream_symbol: str,
+        *,
+        full_history: bool = False,
+    ) -> list[Candle]:
+        yahoo_range = "max" if full_history else "1mo"
+        _, candles = await self._request_chart(
+            upstream_symbol,
+            "1d",
+            yahoo_range,
+            sanitize_daily=True,
+        )
+        return normalize_daily_candles(candles)

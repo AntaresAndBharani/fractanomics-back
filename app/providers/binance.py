@@ -4,16 +4,14 @@ import math
 
 import httpx
 
-from app.models import Candle, Interval
+from app.models import Candle
 from app.providers.base import ProviderError, QuoteSnapshot
+from app.providers.resample import normalize_daily_candles
 
-_BINANCE_INTERVALS: dict[Interval, str] = {
-    "15m": "15m",
-    "1H": "1h",
-    "4H": "4h",
-    "1D": "1d",
-    "1W": "1w",
-}
+_DAY_MS = 86_400_000
+_MAX_BINANCE_PAGES = 20
+_BINANCE_PAGE_LIMIT = 1000
+_INCREMENTAL_DAILY_LIMIT = 35
 
 
 def _parse_finite_float(value: object, field_name: str) -> float:
@@ -71,18 +69,24 @@ class BinanceProvider:
 
         return QuoteSnapshot(price=price, change=change, change_percent=change_percent)
 
-    async def fetch_candles(self, upstream_symbol: str, interval: Interval) -> list[Candle]:
+    async def _fetch_daily_page(
+        self,
+        upstream_symbol: str,
+        *,
+        limit: int,
+        start_time_ms: int | None = None,
+    ) -> tuple[list[Candle], int | None]:
         url = f"{self._base_url}/api/v3/klines"
-        binance_interval = _BINANCE_INTERVALS[interval]
+        params: dict[str, str | int] = {
+            "symbol": upstream_symbol,
+            "interval": "1d",
+            "limit": limit,
+        }
+        if start_time_ms is not None:
+            params["startTime"] = start_time_ms
+
         try:
-            response = await self._client.get(
-                url,
-                params={
-                    "symbol": upstream_symbol,
-                    "interval": binance_interval,
-                    "limit": 250,
-                },
-            )
+            response = await self._client.get(url, params=params)
         except httpx.HTTPError as exc:
             raise ProviderError(f"Binance HTTP error for '{upstream_symbol}': {exc}") from exc
 
@@ -99,14 +103,21 @@ class BinanceProvider:
         if not isinstance(payload, list):
             raise ProviderError("Binance klines response is not a JSON array")
 
-        deduped: dict[int, Candle] = {}
+        candles: list[Candle] = []
+        last_open_time_ms: int | None = None
         for row in payload:
             if not isinstance(row, list) or len(row) < 6:
                 continue
             open_time_raw = row[0]
-            if isinstance(open_time_raw, bool) or not isinstance(open_time_raw, int | float):
+            if (
+                isinstance(open_time_raw, bool)
+                or not isinstance(open_time_raw, int | float)
+                or not math.isfinite(open_time_raw)
+            ):
                 continue
-            ts = int(open_time_raw) // 1000
+            open_time_ms = int(open_time_raw)
+            last_open_time_ms = open_time_ms
+            ts = open_time_ms // 1000
             try:
                 open_p = _parse_finite_float(row[1], "open")
                 high_p = _parse_finite_float(row[2], "high")
@@ -115,13 +126,47 @@ class BinanceProvider:
                 vol = _parse_finite_float(row[5], "volume")
             except ProviderError:
                 continue
-            deduped[ts] = Candle(
-                time=ts,
-                open=open_p,
-                high=high_p,
-                low=low_p,
-                close=close_p,
-                volume=vol if vol >= 0 else 0.0,
+            if close_p <= 0:
+                continue
+            candles.append(
+                Candle(
+                    time=ts,
+                    open=open_p,
+                    high=high_p,
+                    low=low_p,
+                    close=close_p,
+                    volume=vol if vol >= 0 else 0.0,
+                )
             )
+        return candles, last_open_time_ms
 
-        return [deduped[ts] for ts in sorted(deduped)]
+    async def fetch_daily_candles(
+        self,
+        upstream_symbol: str,
+        *,
+        full_history: bool = False,
+    ) -> list[Candle]:
+        if not full_history:
+            candles, _ = await self._fetch_daily_page(
+                upstream_symbol,
+                limit=_INCREMENTAL_DAILY_LIMIT,
+            )
+            return normalize_daily_candles(candles)
+
+        all_candles: list[Candle] = []
+        cursor_ms: int = 0
+        for _ in range(_MAX_BINANCE_PAGES):
+            page, last_open_time_ms = await self._fetch_daily_page(
+                upstream_symbol,
+                limit=_BINANCE_PAGE_LIMIT,
+                start_time_ms=cursor_ms,
+            )
+            all_candles.extend(page)
+            if len(page) < _BINANCE_PAGE_LIMIT or last_open_time_ms is None:
+                break
+            next_cursor = last_open_time_ms + _DAY_MS
+            if next_cursor <= cursor_ms:
+                break
+            cursor_ms = next_cursor
+
+        return normalize_daily_candles(all_candles)

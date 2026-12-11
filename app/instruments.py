@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True, slots=True)
 class InstrumentSpec:
-    """Static definition of a supported market instrument and its upstream mapping."""
+    """Static definition of a supported market instrument and its upstream mappings."""
 
     symbol: str
     name: str
@@ -13,26 +13,34 @@ class InstrumentSpec:
     decimals: int
     primary_provider: str
     primary_symbol: str
+    history_provider: str
+    history_symbol: str
     fallback_provider: str | None = None
     fallback_symbol: str | None = None
+    history_tail_provider: str | None = None
+    history_tail_symbol: str | None = None
 
 
 CORE_INSTRUMENTS: tuple[InstrumentSpec, ...] = (
     InstrumentSpec(
         symbol="US500",
-        name="S&P 500 E-Mini",
-        category="Index Futures",
+        name="S&P 500 Index",
+        category="Equity Index",
         decimals=2,
         primary_provider="yahoo",
-        primary_symbol="ES=F",
+        primary_symbol="^GSPC",
+        history_provider="yahoo",
+        history_symbol="^GSPC",
     ),
     InstrumentSpec(
         symbol="US100",
-        name="Nasdaq 100 E-Mini",
-        category="Index Futures",
+        name="Nasdaq 100 Index",
+        category="Equity Index",
         decimals=2,
         primary_provider="yahoo",
-        primary_symbol="NQ=F",
+        primary_symbol="^NDX",
+        history_provider="yahoo",
+        history_symbol="^NDX",
     ),
     InstrumentSpec(
         symbol="XAUUSD",
@@ -41,6 +49,8 @@ CORE_INSTRUMENTS: tuple[InstrumentSpec, ...] = (
         decimals=2,
         primary_provider="yahoo",
         primary_symbol="GC=F",
+        history_provider="yahoo",
+        history_symbol="GC=F",
     ),
     InstrumentSpec(
         symbol="XAGUSD",
@@ -49,6 +59,8 @@ CORE_INSTRUMENTS: tuple[InstrumentSpec, ...] = (
         decimals=3,
         primary_provider="yahoo",
         primary_symbol="SI=F",
+        history_provider="yahoo",
+        history_symbol="SI=F",
     ),
     InstrumentSpec(
         symbol="BTCUSD",
@@ -59,6 +71,10 @@ CORE_INSTRUMENTS: tuple[InstrumentSpec, ...] = (
         primary_symbol="BTCUSDT",
         fallback_provider="yahoo",
         fallback_symbol="BTC-USD",
+        history_provider="yahoo",
+        history_symbol="BTC-USD",
+        history_tail_provider="binance",
+        history_tail_symbol="BTCUSDT",
     ),
 )
 

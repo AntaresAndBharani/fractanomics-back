@@ -10,21 +10,16 @@ from app.instruments import CORE_INSTRUMENTS, InstrumentSpec, get_instrument
 from app.models import (
     Candle,
     CandlesResponse,
+    DailyHistorySnapshot,
     InstrumentSummary,
     Interval,
     MarketsResponse,
 )
 from app.providers.base import MarketDataProvider, ProviderError, QuoteSnapshot
+from app.providers.resample import resample_daily_candles
+from app.storage import CandleStore, CandleStoreError, NullCandleStore
 
 logger = logging.getLogger(__name__)
-
-_CANDLE_TTL_SECONDS: dict[Interval, int] = {
-    "15m": 45,
-    "1H": 120,
-    "4H": 120,
-    "1D": 300,
-    "1W": 600,
-}
 
 
 class SymbolNotFoundError(Exception):
@@ -32,7 +27,11 @@ class SymbolNotFoundError(Exception):
 
 
 class UpstreamUnavailableError(Exception):
-    """Raised when primary/fallback providers and stale cache cannot satisfy a request."""
+    """Raised when primary/fallback providers or storage fail without stale cache."""
+
+
+class HistoryUnavailableError(Exception):
+    """Raised when persistent 1D history snapshot has not been synced for an instrument."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,31 +42,39 @@ class ResolvedQuote:
 
 
 @dataclass(frozen=True, slots=True)
-class ResolvedCandles:
-    provider: str
-    upstream_symbol: str
+class _DerivedCacheEntry:
+    synced_at: datetime
+    count: int
+    last_time: int
     candles: list[Candle]
 
 
 class MarketService:
-    """Orchestrates market data resolution, caching, and fallback across providers."""
+    """Orchestrates live watchlist quotes and GCS/local-backed 1D..3Y candle responses."""
 
     def __init__(
         self,
         providers: dict[str, MarketDataProvider],
+        candle_store: CandleStore | None = None,
         quote_ttl_seconds: int = 30,
+        history_cache_ttl_seconds: int = 600,
+        history_stale_after_seconds: int = 129600,
         stale_max_age_seconds: int = 86400,
         quote_cache: TtlStaleCache[ResolvedQuote] | None = None,
-        candle_cache: TtlStaleCache[ResolvedCandles] | None = None,
+        daily_cache: TtlStaleCache[DailyHistorySnapshot] | None = None,
     ) -> None:
         self._providers = providers
+        self._candle_store: CandleStore = candle_store or NullCandleStore()
         self._quote_ttl_seconds = quote_ttl_seconds
+        self._history_cache_ttl_seconds = history_cache_ttl_seconds
+        self._history_stale_after_seconds = history_stale_after_seconds
         self._quote_cache = quote_cache or TtlStaleCache[ResolvedQuote](
             stale_max_age_seconds=stale_max_age_seconds
         )
-        self._candle_cache = candle_cache or TtlStaleCache[ResolvedCandles](
+        self._daily_cache = daily_cache or TtlStaleCache[DailyHistorySnapshot](
             stale_max_age_seconds=stale_max_age_seconds
         )
+        self._derived_cache: dict[tuple[str, Interval], _DerivedCacheEntry] = {}
 
     def _provider_chain(self, spec: InstrumentSpec) -> list[tuple[str, str]]:
         chain: list[tuple[str, str]] = [(spec.primary_provider, spec.primary_symbol)]
@@ -100,33 +107,14 @@ class MarketService:
                 errors.append(f"{provider_name}: {exc}")
         raise ProviderError(f"All providers failed for quote '{spec.symbol}': {'; '.join(errors)}")
 
-    async def _load_candles(self, spec: InstrumentSpec, interval: Interval) -> ResolvedCandles:
-        errors: list[str] = []
-        for provider_name, upstream_symbol in self._provider_chain(spec):
-            provider = self._providers.get(provider_name)
-            if provider is None:
-                errors.append(f"{provider_name}: provider not registered")
-                continue
-            try:
-                candles = await provider.fetch_candles(upstream_symbol, interval)
-                return ResolvedCandles(
-                    provider=provider_name,
-                    upstream_symbol=upstream_symbol,
-                    candles=candles,
-                )
-            except ProviderError as exc:
-                logger.warning(
-                    "Candle fetch failed for %s [%s] via %s (%s): %s",
-                    spec.symbol,
-                    interval,
-                    provider_name,
-                    upstream_symbol,
-                    exc,
-                )
-                errors.append(f"{provider_name}: {exc}")
-        raise ProviderError(
-            f"All providers failed for candles '{spec.symbol}' [{interval}]: {'; '.join(errors)}"
-        )
+    async def _load_daily_snapshot(self, spec: InstrumentSpec) -> DailyHistorySnapshot:
+        snapshot = await self._candle_store.load_daily(spec.symbol)
+        if snapshot is None or not snapshot.candles:
+            raise HistoryUnavailableError(
+                f"Daily history snapshot for '{spec.symbol}' is not available yet. "
+                "Run the scheduled daily sync job to populate storage."
+            )
+        return snapshot
 
     async def _get_instrument_summary(
         self, spec: InstrumentSpec
@@ -188,32 +176,72 @@ class MarketService:
             instruments=instruments,
         )
 
+    def _get_resampled(
+        self,
+        symbol: str,
+        interval: Interval,
+        snapshot: DailyHistorySnapshot,
+    ) -> list[Candle]:
+        cache_key = (symbol, interval)
+        count = len(snapshot.candles)
+        last_time = snapshot.candles[-1].time
+        cached = self._derived_cache.get(cache_key)
+        if (
+            cached is not None
+            and cached.synced_at == snapshot.synced_at
+            and cached.count == count
+            and cached.last_time == last_time
+        ):
+            return cached.candles
+
+        candles = resample_daily_candles(snapshot.candles, interval)
+        self._derived_cache[cache_key] = _DerivedCacheEntry(
+            synced_at=snapshot.synced_at,
+            count=count,
+            last_time=last_time,
+            candles=candles,
+        )
+        return candles
+
     async def get_candles(self, symbol: str, interval: Interval) -> CandlesResponse:
         spec = get_instrument(symbol)
         if spec is None:
             raise SymbolNotFoundError(f"Unsupported symbol '{symbol}'.")
 
-        ttl = _CANDLE_TTL_SECONDS[interval]
         try:
-            result = await self._candle_cache.get_or_load(
-                key=f"candles:{spec.symbol}:{interval}",
-                ttl_seconds=ttl,
-                loader=lambda: self._load_candles(spec, interval),
+            result = await self._daily_cache.get_or_load(
+                key=f"daily:{spec.symbol}",
+                ttl_seconds=self._history_cache_ttl_seconds,
+                loader=lambda: self._load_daily_snapshot(spec),
             )
-        except ProviderError as exc:
+        except CandleStoreError as exc:
             raise UpstreamUnavailableError(str(exc)) from exc
 
-        resolved = result.value
+        snapshot = result.value
+        candles = self._get_resampled(spec.symbol, interval, snapshot)
+
+        snapshot_age_seconds = max(0.0, (datetime.now(UTC) - snapshot.synced_at).total_seconds())
+        snapshot_expired = snapshot_age_seconds > self._history_stale_after_seconds
+        stale = result.stale or snapshot_expired
+
+        warning = result.warning
+        if warning is None and snapshot_expired:
+            age_hours = int(snapshot_age_seconds // 3600)
+            warning = (
+                f"Daily history snapshot is {age_hours}h old "
+                f"(last synced {snapshot.synced_at.isoformat()})."
+            )
+
         return CandlesResponse(
             symbol=spec.symbol,
             name=spec.name,
             category=spec.category,
             interval=interval,
-            provider=resolved.provider,
-            upstream_symbol=resolved.upstream_symbol,
+            provider=snapshot.provider,
+            upstream_symbol=snapshot.upstream_symbol,
             decimals=spec.decimals,
-            stale=result.stale,
-            warning=result.warning,
-            updated_at=result.updated_at,
-            candles=resolved.candles,
+            stale=stale,
+            warning=warning,
+            updated_at=snapshot.synced_at,
+            candles=candles,
         )

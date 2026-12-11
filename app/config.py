@@ -39,6 +39,13 @@ class Settings(BaseSettings):
         "https://query2.finance.yahoo.com",
     ]
     binance_base_url: str = "https://api.binance.com"
+    history_gcs_bucket: str = ""
+    history_gcs_prefix: str = "local"
+    history_local_dir: str = ""
+    gcs_access_token: str = ""
+    history_cache_ttl_seconds: int = 600
+    history_stale_after_seconds: int = 129600
+    sync_http_timeout_seconds: float = 30.0
     log_level: str = "INFO"
 
     @field_validator("cors_origins", "yahoo_base_urls", mode="before")

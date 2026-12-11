@@ -29,3 +29,6 @@ logs/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local daily history snapshot storage
+.data/
