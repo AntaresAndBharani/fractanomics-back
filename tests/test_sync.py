@@ -213,6 +213,52 @@ async def test_sync_incremental_merge_and_binance_451_resilience(tmp_path: Path)
     assert btc.candles[1].close == 93600.0
 
 
+async def test_sync_consecutive_yahoo_outage_preserves_2014_btc_history(tmp_path: Path) -> None:
+    store = LocalFileCandleStore(base_dir=tmp_path, prefix="cert")
+    await store.save_daily(
+        DailyHistorySnapshot(
+            symbol="BTCUSD",
+            provider="binance",
+            upstream_symbol="BTCUSDT",
+            synced_at=datetime(2026, 12, 9, 0, 15, 0, tzinfo=UTC),
+            candles=[
+                Candle(
+                    time=_ts(2014, 9, 17),
+                    open=465.0,
+                    high=468.0,
+                    low=452.0,
+                    close=457.0,
+                    volume=10.0,
+                ),
+            ],
+        )
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "finance.yahoo.com" in request.url.host:
+            return httpx.Response(503)
+        if request.url.host == "api.binance.com":
+            return httpx.Response(
+                200,
+                json=[[_ts(2026, 12, 10) * 1000, "96000", "97600", "95500", "97400", "150"]],
+            )
+        return httpx.Response(500)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        results, errors = await sync_all_instruments(
+            settings=Settings(app_env="test"),
+            http_client=client,
+            candle_store=store,
+            symbols=["BTCUSD"],
+        )
+
+    assert errors == []
+    assert len(results) == 1
+    btc = await store.load_daily("BTCUSD")
+    assert btc is not None
+    assert [c.time for c in btc.candles] == [_ts(2014, 9, 17), _ts(2026, 12, 10)]
+
+
 def test_sync_cli_fails_when_no_store_configured(monkeypatch: object) -> None:
     # Ensure main() exits non-zero when neither HISTORY_GCS_BUCKET nor HISTORY_LOCAL_DIR is set
     import pytest

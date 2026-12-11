@@ -203,5 +203,12 @@ jobs:
             --wait
 
           URL="${{ steps.deploy.outputs.url }}"
-          curl -fsS "${URL}/api/v1/markets/US500/candles?interval=1D" \
-            | jq -e '.interval == "1D" and (.candles | length) > 100' >/dev/null
+          for attempt in 1 2 3; do
+            if curl -fsS "${URL}/api/v1/markets/US500/candles?interval=1D" \
+              | jq -e '.interval == "1D" and (.candles | length) > 100' >/dev/null; then
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Cert 1D candles smoke check failed for ${URL}" >&2
+          exit 1

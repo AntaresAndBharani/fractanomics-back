@@ -90,7 +90,9 @@ async def sync_instrument(
             raise
 
     merged = (
-        fetched if need_full or existing is None else merge_daily_candles(existing.candles, fetched)
+        merge_daily_candles(existing.candles, fetched)
+        if existing is not None and (not need_full or resolved_provider != spec.history_provider)
+        else fetched
     )
 
     if (

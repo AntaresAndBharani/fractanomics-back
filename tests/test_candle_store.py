@@ -166,14 +166,19 @@ async def test_gcs_candle_store_error_propagation() -> None:
 
 async def test_build_candle_store_selection(tmp_path: Path) -> None:
     async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200))) as c:
-        assert isinstance(build_candle_store(Settings(), c), NullCandleStore)
+        assert isinstance(build_candle_store(Settings(_env_file=None), c), NullCandleStore)
         assert isinstance(
-            build_candle_store(Settings(history_local_dir=str(tmp_path)), c),
+            build_candle_store(Settings(_env_file=None, history_local_dir=str(tmp_path)), c),
             LocalFileCandleStore,
         )
         assert isinstance(
             build_candle_store(
-                Settings(history_gcs_bucket="my-bucket", history_local_dir=str(tmp_path)), c
+                Settings(
+                    _env_file=None,
+                    history_gcs_bucket="my-bucket",
+                    history_local_dir=str(tmp_path),
+                ),
+                c,
             ),
             GcsCandleStore,
         )

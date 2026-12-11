@@ -75,7 +75,7 @@ class BinanceProvider:
         *,
         limit: int,
         start_time_ms: int | None = None,
-    ) -> tuple[list[Candle], int | None]:
+    ) -> tuple[list[Candle], int | None, int]:
         url = f"{self._base_url}/api/v3/klines"
         params: dict[str, str | int] = {
             "symbol": upstream_symbol,
@@ -138,7 +138,7 @@ class BinanceProvider:
                     volume=vol if vol >= 0 else 0.0,
                 )
             )
-        return candles, last_open_time_ms
+        return candles, last_open_time_ms, len(payload)
 
     async def fetch_daily_candles(
         self,
@@ -147,7 +147,7 @@ class BinanceProvider:
         full_history: bool = False,
     ) -> list[Candle]:
         if not full_history:
-            candles, _ = await self._fetch_daily_page(
+            candles, _, _ = await self._fetch_daily_page(
                 upstream_symbol,
                 limit=_INCREMENTAL_DAILY_LIMIT,
             )
@@ -156,13 +156,13 @@ class BinanceProvider:
         all_candles: list[Candle] = []
         cursor_ms: int = 0
         for _ in range(_MAX_BINANCE_PAGES):
-            page, last_open_time_ms = await self._fetch_daily_page(
+            page, last_open_time_ms, raw_count = await self._fetch_daily_page(
                 upstream_symbol,
                 limit=_BINANCE_PAGE_LIMIT,
                 start_time_ms=cursor_ms,
             )
             all_candles.extend(page)
-            if len(page) < _BINANCE_PAGE_LIMIT or last_open_time_ms is None:
+            if raw_count < _BINANCE_PAGE_LIMIT or last_open_time_ms is None:
                 break
             next_cursor = last_open_time_ms + _DAY_MS
             if next_cursor <= cursor_ms:
