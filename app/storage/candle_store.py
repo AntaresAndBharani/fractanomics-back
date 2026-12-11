@@ -244,7 +244,7 @@ class GcsCandleStore:
                 str(response.url),
                 snippet,
             )
-            if "<html" in lowered or "bucket" in lowered:
+            if "<html" in lowered or ("bucket" in lowered and "no such object" not in lowered):
                 raise CandleStoreError(
                     f"GCS returned HTTP 404 loading '{symbol}' snapshot: {snippet}"
                 )

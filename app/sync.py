@@ -237,7 +237,7 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--full",
         action="store_true",
-        help="Force full range=max backfill even if an existing snapshot is present.",
+        help="Force full inception 1D backfill even if an existing snapshot is present.",
     )
     parser.add_argument(
         "--symbol",

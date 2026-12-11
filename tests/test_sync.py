@@ -328,5 +328,6 @@ async def test_sync_coarse_snapshot_self_heals_to_full_daily_history(tmp_path: P
     assert errors == []
     assert len(results) == 1
     assert results[0].mode == "full"
+    assert results[0].candle_count == 3
     assert results[0].first_date == "1927-12-30"
     assert seen_params and "period1" in seen_params[0] and "range" not in seen_params[0]

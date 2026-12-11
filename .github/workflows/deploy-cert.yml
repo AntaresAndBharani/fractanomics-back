@@ -206,7 +206,8 @@ jobs:
           LAST_RESP=""
           for attempt in 1 2 3; do
             TMP_BODY="$(mktemp)"
-            HTTP_CODE="$(curl -sS -o "$TMP_BODY" -w '%{http_code}' "${URL}/api/v1/markets/US500/candles?interval=1D" || echo "000")"
+            HTTP_CODE="$(curl -sS -o "$TMP_BODY" -w '%{http_code}' "${URL}/api/v1/markets/US500/candles?interval=1D" || true)"
+            HTTP_CODE="${HTTP_CODE:-000}"
             if [ "$HTTP_CODE" = "200" ] \
               && jq -e '.interval == "1D" and (.candles | length) > 1000' "$TMP_BODY" >/dev/null 2>&1; then
               CANDLE_COUNT="$(jq '.candles | length' "$TMP_BODY")"
