@@ -3,14 +3,14 @@ from __future__ import annotations
 import asyncio
 import math
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from urllib.parse import quote
 
 import httpx
 
-from app.models import Candle
+from app.models import Candle, CandleFlag
 from app.providers.base import ProviderError, QuoteSnapshot
-from app.providers.resample import normalize_daily_candles
+from app.providers.resample import floor_utc_day, normalize_daily_candles
 
 _USER_AGENT = "Mozilla/5.0"
 _BROWSER_USER_AGENT = (
@@ -34,10 +34,26 @@ def _to_finite_float(value: object) -> float | None:
     return parsed
 
 
+def _extract_regular_trading_period(meta: dict[str, object]) -> tuple[int | None, int | None]:
+    ctp = meta.get("currentTradingPeriod")
+    if not isinstance(ctp, dict):
+        return None, None
+    regular = ctp.get("regular")
+    if not isinstance(regular, dict):
+        return None, None
+    start_f = _to_finite_float(regular.get("start"))
+    end_f = _to_finite_float(regular.get("end"))
+    if start_f is None or end_f is None:
+        return None, None
+    return int(start_f), int(end_f)
+
+
 def _parse_yahoo_chart(
     payload: object,
     *,
     sanitize_daily: bool = False,
+    drop_unclosed_daily: bool = False,
+    now_ts: float | None = None,
 ) -> tuple[dict[str, object], list[Candle]]:
     if not isinstance(payload, dict):
         raise ProviderError("Yahoo Finance returned non-object JSON payload")
@@ -54,6 +70,9 @@ def _parse_yahoo_chart(
     result = results[0]
     meta_raw = result.get("meta")
     meta: dict[str, object] = meta_raw if isinstance(meta_raw, dict) else {}
+    reg_start, reg_end = _extract_regular_trading_period(meta)
+    effective_now = now_ts if now_ts is not None else time.time()
+    today_utc_epoch = floor_utc_day(int(effective_now))
 
     timestamps_raw = result.get("timestamp")
     timestamps: Sequence[object] = timestamps_raw if isinstance(timestamps_raw, list) else []
@@ -88,21 +107,37 @@ def _parse_yahoo_chart(
         ):
             continue
         ts = int(ts_raw)
+
+        if drop_unclosed_daily:
+            if reg_start is not None and reg_end is not None:
+                if (effective_now < reg_end and ts >= reg_start) or (
+                    floor_utc_day(ts) > today_utc_epoch
+                ):
+                    continue
+            elif floor_utc_day(ts) >= today_utc_epoch:
+                continue
+
         o = _to_finite_float(open_seq[idx])
         h = _to_finite_float(high_seq[idx])
         l_val = _to_finite_float(low_seq[idx])
         c = _to_finite_float(close_seq[idx])
 
+        flags: list[CandleFlag] = []
         if sanitize_daily:
             # Early Yahoo Finance index history (e.g. pre-1962 ^GSPC) can report zero/null OHL
             # alongside a valid positive close. Clamp non-positive OHL to close for valid charts.
             if c is None or c <= 0:
                 continue
+            was_missing_ohl = (
+                o is None or o <= 0 or h is None or h <= 0 or l_val is None or l_val <= 0
+            )
             o_clean = o if (o is not None and o > 0) else c
             h_raw = h if (h is not None and h > 0) else max(o_clean, c)
             l_raw = l_val if (l_val is not None and l_val > 0) else min(o_clean, c)
             h_clean = max(h_raw, o_clean, c)
             l_clean = min(l_raw, o_clean, c)
+            if was_missing_ohl or (o_clean == h_clean == l_clean == c):
+                flags = ["synthetic_ohlc"]
         else:
             if o is None or h is None or l_val is None or c is None:
                 continue
@@ -117,6 +152,7 @@ def _parse_yahoo_chart(
             low=l_clean,
             close=c,
             volume=v if v is not None and v >= 0 else 0.0,
+            flags=flags,
         )
 
     candles = [deduped[ts] for ts in sorted(deduped)]
@@ -136,12 +172,14 @@ class YahooFinanceProvider:
             "https://query2.finance.yahoo.com",
         ),
         cookie_url: str = "https://fc.yahoo.com",
+        clock: Callable[[], float] | None = None,
     ) -> None:
         self._client = client
         self._base_urls = [url.rstrip("/") for url in base_urls if url.strip()]
         if not self._base_urls:
             raise ValueError("At least one Yahoo Finance base URL is required")
         self._cookie_url = cookie_url
+        self._clock = clock or time.time
         self._crumb: str | None = None
         self._crumb_lock = asyncio.Lock()
 
@@ -189,6 +227,7 @@ class YahooFinanceProvider:
         period1: int | None = None,
         period2: int | None = None,
         sanitize_daily: bool = False,
+        drop_unclosed_daily: bool = False,
     ) -> tuple[dict[str, object] | None, list[Candle] | None, bool, list[str]]:
         errors: list[str] = []
         saw_auth_or_rate_limit = False
@@ -224,7 +263,12 @@ class YahooFinanceProvider:
 
             try:
                 payload: object = response.json()
-                meta, candles = _parse_yahoo_chart(payload, sanitize_daily=sanitize_daily)
+                meta, candles = _parse_yahoo_chart(
+                    payload,
+                    sanitize_daily=sanitize_daily,
+                    drop_unclosed_daily=drop_unclosed_daily,
+                    now_ts=self._clock(),
+                )
                 return meta, candles, saw_auth_or_rate_limit, errors
             except (ValueError, ProviderError) as exc:
                 errors.append(f"{base_url}: {exc}")
@@ -241,6 +285,7 @@ class YahooFinanceProvider:
         period1: int | None = None,
         period2: int | None = None,
         sanitize_daily: bool = False,
+        drop_unclosed_daily: bool = False,
     ) -> tuple[dict[str, object], list[Candle]]:
         encoded = quote(upstream_symbol, safe="")
         initial_crumb = self._crumb
@@ -252,6 +297,7 @@ class YahooFinanceProvider:
             period1=period1,
             period2=period2,
             sanitize_daily=sanitize_daily,
+            drop_unclosed_daily=drop_unclosed_daily,
         )
         if meta is not None and candles is not None:
             return meta, candles
@@ -267,6 +313,7 @@ class YahooFinanceProvider:
                     period1=period1,
                     period2=period2,
                     sanitize_daily=sanitize_daily,
+                    drop_unclosed_daily=drop_unclosed_daily,
                 )
                 if meta is not None and candles is not None:
                     return meta, candles
@@ -309,8 +356,9 @@ class YahooFinanceProvider:
                 upstream_symbol,
                 "1d",
                 period1=_FULL_HISTORY_PERIOD1,
-                period2=int(time.time()),
+                period2=int(self._clock()),
                 sanitize_daily=True,
+                drop_unclosed_daily=True,
             )
         else:
             _, candles = await self._request_chart(
@@ -318,5 +366,6 @@ class YahooFinanceProvider:
                 "1d",
                 yahoo_range="1mo",
                 sanitize_daily=True,
+                drop_unclosed_daily=True,
             )
         return normalize_daily_candles(candles)

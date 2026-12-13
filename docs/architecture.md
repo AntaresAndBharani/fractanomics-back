@@ -18,16 +18,17 @@ flowchart LR
 
   subgraph CloudRunApi["Cloud Run Service: fractanomics-back-cert / prod"]
     FastAPIApp["FastAPI App (app/main.py + GZip + CORS)"]
-    MarketSvc["MarketService (app/services/market_service.py)"]
+    MarketSvc["MarketService (app/services/market_service.py + v1 Read Fallback)"]
     Cache["TtlStaleCache (app/cache.py, Single-Flight + 24h Stale)"]
-    Resampler["Calendar Resampler (app/providers/resample.py, 1D-3Y)"]
+    Resampler["Calendar Resampler (app/providers/resample.py, 1D-3Y + Flag Union)"]
     StoreRead["GcsCandleStore / LocalFileCandleStore (app/storage/candle_store.py)"]
   end
 
   subgraph CloudRunJob["Cloud Run Job: fractanomics-back-sync-cert / prod"]
-    SyncCLI["Daily Sync CLI (app/sync.py, python -m app.sync)"]
+    SyncCLI["Daily Sync CLI (app/sync.py, schema_version=2 Self-Heal + Gap Check)"]
+    QualityMod["Quality & Continuity (app/providers/quality.py, synthetic_ohlc & roll_suspect)"]
     YahooProv["YahooFinanceProvider (app/providers/yahoo.py)"]
-    BinanceProv["BinanceProvider (app/providers/binance.py)"]
+    BinanceProv["BinanceProvider (app/providers/binance.py, row 7 Quote Vol)"]
     StoreWrite["GcsCandleStore (Atomic Gzipped JSON Write)"]
   end
 
@@ -47,12 +48,14 @@ flowchart LR
   MarketSvc -->|"Live watchlist quotes (BTCUSDT primary)"| BinanceProv
   MarketSvc -->|"Live watchlist quotes (^GSPC, ^NDX, GC=F, SI=F, BTC-USD)"| YahooProv
   MarketSvc -->|"Read-only 1D snapshot"| StoreRead
-  MarketSvc -->|"In-memory UTC calendar buckets"| Resampler
+  MarketSvc -->|"In-memory UTC calendar buckets & flag propagation"| Resampler
+  MarketSvc -.->|"Read-time flag fallback when schema_version < 2"| QualityMod
   StoreRead -->|"HTTPS GET /download alt=media (roles/storage.objectViewer)"| Bucket
 
   Scheduler -->|"OIDC/OAuth POST :run (roles/run.invoker)"| SyncCLI
-  SyncCLI -->|"period1/period2 1d backfill or 1mo tail"| YahooProv
-  SyncCLI -->|"BTCUSDT 1d tail (limit=35)"| BinanceProv
+  SyncCLI -->|"period1/period2 1d backfill or 1mo tail (closed bars only)"| YahooProv
+  SyncCLI -->|"BTCUSDT 1d tail (limit=35, closed bars, quote vol)"| BinanceProv
+  SyncCLI -->|"Annotate flags, prune unclosed bars, check tail gaps"| QualityMod
   SyncCLI -->|"Atomic gzip upload (roles/storage.objectUser)"| StoreWrite
   StoreWrite -->|"HTTPS POST uploadType=media"| Bucket
 
@@ -64,13 +67,13 @@ flowchart LR
 
 | System | Hosting / Provider | Auth / Secret Names | Guardrails / Notes | Purpose |
 | :--- | :--- | :--- | :--- | :--- |
-| `fractanomics-back-cert` / `fractanomics-back-prod` | Google Cloud Run Service (`europe-west1`, `python:3.12-slim` non-root container) | Public `--allow-unauthenticated`; SA `BACK_RUNTIME_SERVICE_ACCOUNT` (`roles/storage.objectViewer`); env vars `APP_ENV`, `CORS_ORIGINS`, `HISTORY_GCS_BUCKET`, `HISTORY_GCS_PREFIX`, `HISTORY_LOCAL_DIR`, `HISTORY_CACHE_TTL_SECONDS`, `HISTORY_STALE_AFTER_SECONDS`, `QUOTE_TTL_SECONDS`, `STALE_MAX_AGE_SECONDS`, `LOG_LEVEL` | Scales to zero (`--min-instances=0`), max instances (`3` cert / `5` prod), `GZipMiddleware` before `CORSMiddleware`, zero upstream calls on chart requests | Serves `/api/v1/markets` live quotes and `/api/v1/markets/{symbol}/candles` (`1D`–`3Y`) |
-| `fractanomics-back-sync-cert` / `fractanomics-back-sync-prod` | Google Cloud Run Job (`europe-west1`, same immutable image, `python -m app.sync`) | SA `SYNC_RUNNER_SERVICE_ACCOUNT` (`roles/storage.objectUser` + `roles/run.invoker`); env vars `APP_ENV`, `HISTORY_GCS_BUCKET`, `HISTORY_GCS_PREFIX`, `SYNC_HTTP_TIMEOUT_SECONDS` | `300s` task timeout, `2` retries, sequential symbol sync, pre-1962 zero-OHL sanitization, UTC-midnight normalization, coarse-snapshot self-heal | Performs one-time `period1`/`period2` full `1D` backfill and daily incremental merges into GCS |
+| `fractanomics-back-cert` / `fractanomics-back-prod` | Google Cloud Run Service (`europe-west1`, `python:3.12-slim` non-root container) | Public `--allow-unauthenticated`; SA `BACK_RUNTIME_SERVICE_ACCOUNT` (`roles/storage.objectViewer`); env vars `APP_ENV`, `CORS_ORIGINS`, `HISTORY_GCS_BUCKET`, `HISTORY_GCS_PREFIX`, `HISTORY_LOCAL_DIR`, `HISTORY_CACHE_TTL_SECONDS`, `HISTORY_STALE_AFTER_SECONDS`, `QUOTE_TTL_SECONDS`, `STALE_MAX_AGE_SECONDS`, `LOG_LEVEL` | Scales to zero (`--min-instances=0`), max instances (`3` cert / `5` prod), `GZipMiddleware` before `CORSMiddleware`, zero upstream calls on chart requests, read-time flag enrichment for `schema_version < 2` | Serves `/api/v1/markets` live quotes and `/api/v1/markets/{symbol}/candles` (`1D`–`3Y`, including `Candle.flags`) |
+| `fractanomics-back-sync-cert` / `fractanomics-back-sync-prod` | Google Cloud Run Job (`europe-west1`, same immutable image, `python -m app.sync`) | SA `SYNC_RUNNER_SERVICE_ACCOUNT` (`roles/storage.objectUser` + `roles/run.invoker`); env vars `APP_ENV`, `HISTORY_GCS_BUCKET`, `HISTORY_GCS_PREFIX`, `SYNC_HTTP_TIMEOUT_SECONDS` | `300s` task timeout, `2` retries, sequential symbol sync, closed-bar enforcement, pre-1962 zero-OHL sanitization, `synthetic_ohlc` / `roll_suspect` flagging, stitch-boundary tail gap escalation (`>2d` 7-day crypto, `>7d` 5-day markets), `schema_version=2` & coarse-snapshot self-heal | Performs one-time `period1`/`period2` full `1D` backfill, self-healing gap recovery, and daily incremental merges into GCS |
 | `fractanomics-sync-cert-daily` / `fractanomics-sync-prod-daily` | Google Cloud Scheduler (`europe-west1`) | OAuth2 token generated as `SYNC_RUNNER_SERVICE_ACCOUNT` | Runs daily at `15 0 * * *` (`UTC`) against Cloud Run Jobs `:run` API | Triggers daily `1D` history refresh automatically |
-| `fractanomics-market-data-<project>` | Google Cloud Storage (`europe-west1`) | IAM via GCE Metadata Server (`metadata.google.internal` token cache; optional local `GCS_ACCESS_TOKEN` or `HISTORY_LOCAL_DIR`) | Uniform bucket-level access + public-access-prevention; isolated `cert/` and `prod/` prefixes; pure async `httpx` JSON API client (`/download/storage/v1/b/...`, ~350 KB `.json.gz` for `^GSPC`) | Persists canonical full-history `1D` OHLCV snapshots across cold starts |
-| In-Memory `TtlStaleCache` & Derived Cache | Process memory inside Cloud Run container | None | Per-key `asyncio.Lock` single-flight; `30s` quote TTL, `600s` GCS snapshot TTL, `24h` stale-on-error window, `36h` snapshot age warning threshold | Eliminates repeated GCS reads and enables sub-millisecond `1D`–`3Y` resampling |
-| Yahoo Finance v8 Chart API | External public HTTP API (`query1.finance.yahoo.com`, `query2.finance.yahoo.com`, `fc.yahoo.com`) | None (keyless public endpoint) | `Mozilla/5.0` UA + `query1` -> `query2` failover + `fc.yahoo.com` cookie/crumb retry on `401`/`429`; `1d` via explicit `period1`/`period2` (full) or `range=1mo` (incremental) | Watchlist quotes (`^GSPC`, `^NDX`, `GC=F`, `SI=F`, fallback `BTC-USD`) and full daily sync history |
-| Binance Public REST API | External public HTTP API (`api.binance.com`) | None (keyless public endpoint) | `europe-west1` avoids US IP restrictions; automatic Yahoo `BTC-USD` failover on HTTP != 200/timeout | Live `BTCUSD` (`BTCUSDT`) watchlist quote and 35-day daily tail reconciliation |
+| `fractanomics-market-data-<project>` | Google Cloud Storage (`europe-west1`) | IAM via GCE Metadata Server (`metadata.google.internal` token cache; optional local `GCS_ACCESS_TOKEN` or `HISTORY_LOCAL_DIR`) | Uniform bucket-level access + public-access-prevention; isolated `cert/` and `prod/` prefixes; pure async `httpx` JSON API client (`/download/storage/v1/b/...`, `schema_version=2` snapshots) | Persists canonical full-history `1D` OHLCV snapshots and bar-quality flags across cold starts |
+| In-Memory `TtlStaleCache` & Derived Cache | Process memory inside Cloud Run container | None | Per-key `asyncio.Lock` single-flight; `30s` quote TTL, `600s` GCS snapshot TTL, `24h` stale-on-error window, `36h` snapshot age warning threshold; derived cache keyed by `(symbol, interval, schema_version, synced_at, count, last_time)` | Eliminates repeated GCS reads and enables sub-millisecond `1D`–`3Y` resampling |
+| Yahoo Finance v8 Chart API | External public HTTP API (`query1.finance.yahoo.com`, `query2.finance.yahoo.com`, `fc.yahoo.com`) | None (keyless public endpoint) | `Mozilla/5.0` UA + `query1` -> `query2` failover + `fc.yahoo.com` cookie/crumb retry on `401`/`429`; `1d` via explicit `period1`/`period2` (full) or `range=1mo` (incremental); excludes unclosed sessions via `currentTradingPeriod.regular` or UTC-day fallback; tags `synthetic_ohlc` | Watchlist quotes (`^GSPC`, `^NDX`, `GC=F`, `SI=F`, fallback `BTC-USD`) and full closed-bar daily sync history |
+| Binance Public REST API | External public HTTP API (`api.binance.com`) | None (keyless public endpoint) | `europe-west1` avoids US IP restrictions; automatic Yahoo `BTC-USD` failover on HTTP != 200/timeout; filters unclosed klines (`closeTime row[6] >= now`) and reads USDT quote volume (`row[7]`) matching Yahoo USD scale | Live `BTCUSD` (`BTCUSDT`) watchlist quote and closed-bar 35-day daily tail reconciliation |
 
 ### Functionality → System Call Matrix
 
@@ -78,8 +81,8 @@ flowchart LR
 | :--- | :--- | :--- | :--- | :--- |
 | Service health & smoke probe | `health` / `api_health` ([`app/main.py`](../app/main.py)) | FastAPI process | `GET /health` or `GET /api/v1/health` (Cloud Run, CI smoke tests, Nginx probe) | Confirms container readiness and active environment (`local`, `cert`, `prod`) |
 | Core watchlist quote summary | `list_markets` -> `MarketService.get_markets_summary` ([`app/services/market_service.py`](../app/services/market_service.py)) | `TtlStaleCache` -> Binance & Yahoo Finance APIs | `GET /api/v1/markets` (initial terminal load & 60s watchlist refresh) | Returns live normalized price, change, and `%` change for all 5 instruments concurrently |
-| Full-history OHLCV chart series (`1D`–`3Y`) | `get_market_candles` -> `MarketService.get_candles` ([`app/services/market_service.py`](../app/services/market_service.py)) | `TtlStaleCache` -> `GcsCandleStore` / `LocalFileCandleStore` + `resample_daily_candles` | `GET /api/v1/markets/{symbol}/candles?interval=...` (default `1D`) | Serves compressed `1D` or calendar-resampled `1W`/`2W`/`1M`/`2M`/`3M`/`1Y`/`2Y`/`3Y` candles with zero upstream calls |
-| Daily history backfill & incremental sync | `sync_all_instruments` ([`app/sync.py`](../app/sync.py)) | `YahooFinanceProvider` + `BinanceProvider` -> `GcsCandleStore` | Cloud Scheduler (`00:15 UTC` daily), post-deploy workflow step, or `python -m app.sync` | Backfills full `period1`/`period2` inception `1D` history on first run (or coarse snapshot repair) and merges daily updates thereafter |
+| Full-history OHLCV chart series (`1D`–`3Y`) | `get_market_candles` -> `MarketService.get_candles` ([`app/services/market_service.py`](../app/services/market_service.py)) | `TtlStaleCache` -> `GcsCandleStore` / `LocalFileCandleStore` + `annotate_daily_candles` (if v1) + `resample_daily_candles` | `GET /api/v1/markets/{symbol}/candles?interval=...` (default `1D`) | Serves compressed `1D` or calendar-resampled `1W`–`3Y` candles with propagated `flags` (`synthetic_ohlc`, `roll_suspect`) and zero upstream calls |
+| Daily history backfill, gap recovery & sync | `sync_all_instruments` ([`app/sync.py`](../app/sync.py)) | `YahooFinanceProvider` + `BinanceProvider` + `quality.py` -> `GcsCandleStore` (`schema_version=2`) | Cloud Scheduler (`00:15 UTC` daily), post-deploy workflow step, or `python -m app.sync` | Backfills full `1D` history on first run, `schema_version < 2`, coarse snapshots, or stitch-boundary gaps; enforces closed bars, quote volume, and quality flags |
 | BTCUSD live failover & history continuity | `MarketService._load_quote` & `sync_instrument` ([`app/sync.py`](../app/sync.py)) | `BinanceProvider` <-> `YahooFinanceProvider` (`BTC-USD`) | Whenever Binance returns HTTP != 200, HTTP 451 geo-block, or timeout | Preserves live `BTCUSD` quotes and 2014–present daily history seamlessly |
 
 ## View 2 — Delivery & Dev/AI Automation Infrastructure

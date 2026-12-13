@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
+
+AssetClass = Literal["equity_index", "continuous_futures", "crypto_spot"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,6 +18,8 @@ class InstrumentSpec:
     primary_symbol: str
     history_provider: str
     history_symbol: str
+    asset_class: AssetClass = "equity_index"
+    trading_days_per_week: Literal[5, 7] = 5
     fallback_provider: str | None = None
     fallback_symbol: str | None = None
     history_tail_provider: str | None = None
@@ -31,6 +36,8 @@ CORE_INSTRUMENTS: tuple[InstrumentSpec, ...] = (
         primary_symbol="^GSPC",
         history_provider="yahoo",
         history_symbol="^GSPC",
+        asset_class="equity_index",
+        trading_days_per_week=5,
     ),
     InstrumentSpec(
         symbol="US100",
@@ -41,6 +48,8 @@ CORE_INSTRUMENTS: tuple[InstrumentSpec, ...] = (
         primary_symbol="^NDX",
         history_provider="yahoo",
         history_symbol="^NDX",
+        asset_class="equity_index",
+        trading_days_per_week=5,
     ),
     InstrumentSpec(
         symbol="XAUUSD",
@@ -51,6 +60,8 @@ CORE_INSTRUMENTS: tuple[InstrumentSpec, ...] = (
         primary_symbol="GC=F",
         history_provider="yahoo",
         history_symbol="GC=F",
+        asset_class="continuous_futures",
+        trading_days_per_week=5,
     ),
     InstrumentSpec(
         symbol="XAGUSD",
@@ -61,6 +72,8 @@ CORE_INSTRUMENTS: tuple[InstrumentSpec, ...] = (
         primary_symbol="SI=F",
         history_provider="yahoo",
         history_symbol="SI=F",
+        asset_class="continuous_futures",
+        trading_days_per_week=5,
     ),
     InstrumentSpec(
         symbol="BTCUSD",
@@ -73,6 +86,8 @@ CORE_INSTRUMENTS: tuple[InstrumentSpec, ...] = (
         fallback_symbol="BTC-USD",
         history_provider="yahoo",
         history_symbol="BTC-USD",
+        asset_class="crypto_spot",
+        trading_days_per_week=7,
         history_tail_provider="binance",
         history_tail_symbol="BTCUSDT",
     ),

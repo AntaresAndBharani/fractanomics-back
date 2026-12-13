@@ -359,3 +359,48 @@ async def test_markets_stale_on_error_http() -> None:
         assert body["warning"] is not None
         assert len(body["instruments"]) == 5
         assert all(inst["stale"] is True for inst in body["instruments"])
+
+
+async def test_candles_read_time_annotates_legacy_v1_snapshot(tmp_path: Path) -> None:
+    store = LocalFileCandleStore(base_dir=tmp_path, prefix="test")
+    await store.save_daily(
+        DailyHistorySnapshot(
+            schema_version=1,
+            symbol="US500",
+            provider="yahoo",
+            upstream_symbol="^GSPC",
+            synced_at=datetime.now(UTC) - timedelta(hours=1),
+            candles=[
+                Candle(
+                    time=_ts(1955, 1, 3),
+                    open=35.5,
+                    high=35.5,
+                    low=35.5,
+                    close=35.5,
+                    volume=2_000_000.0,
+                ),
+                Candle(
+                    time=_ts(2026, 12, 10),
+                    open=6070.0,
+                    high=6095.0,
+                    low=6060.0,
+                    close=6084.5,
+                    volume=350.0,
+                ),
+            ],
+        )
+    )
+
+    app = create_app(
+        settings=Settings(app_env="test"),
+        http_client=_make_client(lambda _: httpx.Response(503)),
+        candle_store=store,
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        res = await client.get("/api/v1/markets/US500/candles?interval=1D")
+        assert res.status_code == 200
+        candles = res.json()["candles"]
+        assert candles[0]["flags"] == ["synthetic_ohlc"]
+        assert candles[1]["flags"] == []

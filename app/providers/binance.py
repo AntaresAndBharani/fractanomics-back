@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import math
+import time
+from collections.abc import Callable
 
 import httpx
 
@@ -35,9 +37,11 @@ class BinanceProvider:
         self,
         client: httpx.AsyncClient,
         base_url: str = "https://api.binance.com",
+        now_ms: Callable[[], int] | None = None,
     ) -> None:
         self._client = client
         self._base_url = base_url.rstrip("/")
+        self._now_ms = now_ms or (lambda: int(time.time() * 1000))
 
     async def fetch_quote(self, upstream_symbol: str) -> QuoteSnapshot:
         url = f"{self._base_url}/api/v3/ticker/24hr"
@@ -103,6 +107,7 @@ class BinanceProvider:
         if not isinstance(payload, list):
             raise ProviderError("Binance klines response is not a JSON array")
 
+        current_now_ms = self._now_ms()
         candles: list[Candle] = []
         last_open_time_ms: int | None = None
         for row in payload:
@@ -117,23 +122,44 @@ class BinanceProvider:
                 continue
             open_time_ms = int(open_time_raw)
             last_open_time_ms = open_time_ms
+
+            # Exclude the current unclosed daily bar so downstream signals see only settled closes.
+            close_time_raw = row[6] if len(row) > 6 else None
+            if (
+                close_time_raw is not None
+                and not isinstance(close_time_raw, bool)
+                and isinstance(close_time_raw, int | float | str)
+            ):
+                try:
+                    close_time_ms = int(float(close_time_raw))
+                except ValueError:
+                    close_time_ms = open_time_ms + _DAY_MS - 1
+                if close_time_ms >= current_now_ms:
+                    continue
+            elif open_time_ms + _DAY_MS > current_now_ms:
+                continue
+
             ts = open_time_ms // 1000
             try:
                 open_p = _parse_finite_float(row[1], "open")
                 high_p = _parse_finite_float(row[2], "high")
                 low_p = _parse_finite_float(row[3], "low")
                 close_p = _parse_finite_float(row[4], "close")
-                vol = _parse_finite_float(row[5], "volume")
+                # Prefer Binance quote-asset volume (row[7], USDT) to match Yahoo USD volume units.
+                vol_raw = row[7] if len(row) > 7 else row[5]
+                vol = _parse_finite_float(vol_raw, "quote_volume" if len(row) > 7 else "volume")
             except ProviderError:
                 continue
-            if close_p <= 0:
+            if open_p <= 0 or high_p <= 0 or low_p <= 0 or close_p <= 0:
                 continue
+            high_clean = max(high_p, open_p, close_p)
+            low_clean = min(low_p, open_p, close_p)
             candles.append(
                 Candle(
                     time=ts,
                     open=open_p,
-                    high=high_p,
-                    low=low_p,
+                    high=high_clean,
+                    low=low_clean,
                     close=close_p,
                     volume=vol if vol >= 0 else 0.0,
                 )

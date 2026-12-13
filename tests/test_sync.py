@@ -104,8 +104,34 @@ async def test_sync_full_backfill_sanitizes_pre1962_and_merges_btc_tail(tmp_path
             return httpx.Response(
                 200,
                 json=[
-                    [t_dec9, "95100", "96500", "94800", "96123", "31000"],
-                    [t_dec10, "96123", "97800", "95900", "97420.5", "28500"],
+                    [
+                        t_dec9,
+                        "95100",
+                        "96500",
+                        "94800",
+                        "96123",
+                        "31000",
+                        t_dec9 + 86_399_999,
+                        "2979813000.0",
+                        1000,
+                        "15000",
+                        "1440000000.0",
+                        "0",
+                    ],
+                    [
+                        t_dec10,
+                        "96123",
+                        "97800",
+                        "95900",
+                        "97420.5",
+                        "28500",
+                        t_dec10 + 86_399_999,
+                        "2776484250.0",
+                        1200,
+                        "14000",
+                        "1360000000.0",
+                        "0",
+                    ],
                 ],
             )
         return httpx.Response(404)
@@ -129,20 +155,25 @@ async def test_sync_full_backfill_sanitizes_pre1962_and_merges_btc_tail(tmp_path
 
     us500 = await store.load_daily("US500")
     assert us500 is not None
+    assert us500.schema_version == 2
     assert us500.upstream_symbol == "^GSPC"
     assert us500.candles[0].time == _ts(1927, 12, 30)
     assert us500.candles[0].open == 17.66
     assert us500.candles[0].high == 17.66
     assert us500.candles[0].low == 17.66
+    assert us500.candles[0].flags == ["synthetic_ohlc"]
+    assert us500.candles[1].flags == []
 
     btc = await store.load_daily("BTCUSD")
     assert btc is not None
     assert btc.provider == "yahoo+binance"
     assert [c.time for c in btc.candles] == [_ts(2014, 9, 17), _ts(2026, 12, 9), _ts(2026, 12, 10)]
-    # Binance tail overwrote Dec 9 and added Dec 10 while keeping 2014 Yahoo history
+    # Binance tail overwrote Dec 9 and added Dec 10 (USDT quote volume) keeping 2014 history
     assert btc.candles[0].close == 457.0
     assert btc.candles[1].close == 96123.0
+    assert btc.candles[1].volume == 2_979_813_000.0
     assert btc.candles[2].close == 97420.5
+    assert btc.candles[2].volume == 2_776_484_250.0
 
 
 async def test_sync_incremental_merge_and_binance_451_resilience(tmp_path: Path) -> None:
@@ -239,9 +270,25 @@ async def test_sync_consecutive_yahoo_outage_preserves_2014_btc_history(tmp_path
         if "finance.yahoo.com" in request.url.host:
             return httpx.Response(503)
         if request.url.host == "api.binance.com":
+            t_dec10 = _ts(2026, 12, 10) * 1000
             return httpx.Response(
                 200,
-                json=[[_ts(2026, 12, 10) * 1000, "96000", "97600", "95500", "97400", "150"]],
+                json=[
+                    [
+                        t_dec10,
+                        "96000",
+                        "97600",
+                        "95500",
+                        "97400",
+                        "150",
+                        t_dec10 + 86_399_999,
+                        "14550000.0",
+                        100,
+                        "75",
+                        "7275000.0",
+                        "0",
+                    ]
+                ],
             )
         return httpx.Response(500)
 
@@ -331,3 +378,109 @@ async def test_sync_coarse_snapshot_self_heals_to_full_daily_history(tmp_path: P
     assert results[0].candle_count == 3
     assert results[0].first_date == "1927-12-30"
     assert seen_params and "period1" in seen_params[0] and "range" not in seen_params[0]
+
+
+async def test_sync_v1_schema_and_tail_gap_escalate_to_full_backfill(tmp_path: Path) -> None:
+    store = LocalFileCandleStore(base_dir=tmp_path, prefix="cert")
+    # 1. Legacy schema_version=1 snapshot triggers automatic full self-heal
+    await store.save_daily(
+        DailyHistorySnapshot(
+            schema_version=1,
+            symbol="US100",
+            provider="yahoo",
+            upstream_symbol="^NDX",
+            synced_at=datetime(2026, 12, 10, 0, 15, 0, tzinfo=UTC),
+            candles=[
+                Candle(
+                    time=_ts(2026, 12, 9),
+                    open=21000.0,
+                    high=21100.0,
+                    low=20900.0,
+                    close=21050.0,
+                    volume=1_000_000.0,
+                )
+            ],
+        )
+    )
+    # 2. v2 snapshot with missing 15-day gap before 1mo incremental tail triggers gap escalation
+    await store.save_daily(
+        DailyHistorySnapshot(
+            schema_version=2,
+            symbol="XAUUSD",
+            provider="yahoo",
+            upstream_symbol="GC=F",
+            synced_at=datetime(2026, 11, 20, 0, 15, 0, tzinfo=UTC),
+            candles=[
+                Candle(
+                    time=_ts(2026, 11, 19),
+                    open=2600.0,
+                    high=2620.0,
+                    low=2590.0,
+                    close=2610.0,
+                    volume=1000.0,
+                )
+            ],
+        )
+    )
+
+    seen_calls: dict[str, list[dict[str, str]]] = {"^NDX": [], "GC=F": []}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "finance.yahoo.com" in request.url.host:
+            sym = request.url.path.rsplit("/", 1)[-1].replace("%3D", "=").replace("%5E", "^")
+            seen_calls[sym].append(dict(request.url.params))
+            if sym == "^NDX":
+                return httpx.Response(
+                    200,
+                    json=_yahoo_daily_payload(
+                        [_ts(1985, 10, 1), _ts(2026, 12, 11)],
+                        [110.0, 21400.0],
+                        [112.0, 21580.0],
+                        [109.0, 21350.0],
+                        [111.0, 21540.0],
+                        [1000.0, 5000.0],
+                    ),
+                )
+            if "range" in request.url.params:
+                return httpx.Response(
+                    200,
+                    json=_yahoo_daily_payload(
+                        [_ts(2026, 12, 10), _ts(2026, 12, 11)],
+                        [2700.0, 2710.0],
+                        [2720.0, 2730.0],
+                        [2690.0, 2700.0],
+                        [2710.0, 2720.0],
+                        [1000.0, 1200.0],
+                    ),
+                )
+            return httpx.Response(
+                200,
+                json=_yahoo_daily_payload(
+                    [_ts(2000, 8, 30), _ts(2026, 12, 10), _ts(2026, 12, 11)],
+                    [275.0, 2700.0, 2795.0],
+                    [277.0, 2720.0, 2810.0],
+                    [274.0, 2690.0, 2785.0],
+                    [276.0, 2710.0, 2805.0],
+                    [100.0, 1000.0, 1200.0],
+                ),
+            )
+        return httpx.Response(500)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        results, errors = await sync_all_instruments(
+            settings=Settings(app_env="test"),
+            http_client=client,
+            candle_store=store,
+            symbols=["US100", "XAUUSD"],
+        )
+
+    assert errors == []
+    assert [r.mode for r in results] == ["full", "full"]
+    assert len(seen_calls["^NDX"]) == 1 and "period1" in seen_calls["^NDX"][0]
+    # GC=F tried incremental 1mo first, noticed 21-day stitch gap, then ran full period1/period2
+    assert len(seen_calls["GC=F"]) == 2
+    assert "range" in seen_calls["GC=F"][0]
+    assert "period1" in seen_calls["GC=F"][1]
+    xau = await store.load_daily("XAUUSD")
+    assert xau is not None
+    assert xau.candles[-1].flags == ["roll_suspect"]
