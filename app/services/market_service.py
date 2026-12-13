@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from app.cache import CacheResult, TtlStaleCache
 from app.instruments import CORE_INSTRUMENTS, InstrumentSpec, get_instrument
 from app.models import (
+    CURRENT_SCHEMA_VERSION,
     Candle,
     CandlesResponse,
     DailyHistorySnapshot,
@@ -16,6 +17,7 @@ from app.models import (
     MarketsResponse,
 )
 from app.providers.base import MarketDataProvider, ProviderError, QuoteSnapshot
+from app.providers.quality import annotate_daily_candles
 from app.providers.resample import resample_daily_candles
 from app.storage import CandleStore, CandleStoreError, NullCandleStore
 
@@ -43,6 +45,7 @@ class ResolvedQuote:
 
 @dataclass(frozen=True, slots=True)
 class _DerivedCacheEntry:
+    schema_version: int
     synced_at: datetime
     count: int
     last_time: int
@@ -178,24 +181,31 @@ class MarketService:
 
     def _get_resampled(
         self,
-        symbol: str,
+        spec: InstrumentSpec,
         interval: Interval,
         snapshot: DailyHistorySnapshot,
     ) -> list[Candle]:
-        cache_key = (symbol, interval)
+        cache_key = (spec.symbol, interval)
         count = len(snapshot.candles)
         last_time = snapshot.candles[-1].time
         cached = self._derived_cache.get(cache_key)
         if (
             cached is not None
+            and cached.schema_version == snapshot.schema_version
             and cached.synced_at == snapshot.synced_at
             and cached.count == count
             and cached.last_time == last_time
         ):
             return cached.candles
 
-        candles = resample_daily_candles(snapshot.candles, interval)
+        base_candles = (
+            annotate_daily_candles(snapshot.candles, asset_class=spec.asset_class)
+            if snapshot.schema_version < CURRENT_SCHEMA_VERSION
+            else snapshot.candles
+        )
+        candles = resample_daily_candles(base_candles, interval)
         self._derived_cache[cache_key] = _DerivedCacheEntry(
+            schema_version=snapshot.schema_version,
             synced_at=snapshot.synced_at,
             count=count,
             last_time=last_time,
@@ -218,7 +228,7 @@ class MarketService:
             raise UpstreamUnavailableError(str(exc)) from exc
 
         snapshot = result.value
-        candles = self._get_resampled(spec.symbol, interval, snapshot)
+        candles = self._get_resampled(spec, interval, snapshot)
 
         snapshot_age_seconds = max(0.0, (datetime.now(UTC) - snapshot.synced_at).total_seconds())
         snapshot_expired = snapshot_age_seconds > self._history_stale_after_seconds

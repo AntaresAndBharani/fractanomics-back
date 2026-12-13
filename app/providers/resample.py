@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from datetime import date, timedelta
 
 from app.models import Candle, Interval
+from app.providers.quality import canonical_flags
 
 _DAY_SECONDS = 86400
 _EPOCH_DATE = date(1970, 1, 1)
@@ -41,6 +42,7 @@ def normalize_daily_candles(candles: Sequence[Candle]) -> list[Candle]:
             low=candle.low,
             close=candle.close,
             volume=candle.volume,
+            flags=canonical_flags(candle.flags),
         )
     return [deduped[ts] for ts in sorted(deduped)]
 
@@ -108,6 +110,7 @@ def resample_daily_candles(candles: Sequence[Candle], interval: Interval) -> lis
                 low=min(item.low for item in group),
                 close=group[-1].close,
                 volume=sum(item.volume for item in group),
+                flags=canonical_flags(flag for item in group for flag in item.flags),
             )
         )
     return aggregated

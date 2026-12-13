@@ -5,6 +5,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+CandleFlag = Literal["synthetic_ohlc", "roll_suspect"]
+CURRENT_SCHEMA_VERSION = 2
+
 Interval = Literal["1D", "1W", "2W", "1M", "2M", "3M", "1Y", "2Y", "3Y"]
 SUPPORTED_INTERVALS: tuple[Interval, ...] = (
     "1D",
@@ -28,12 +31,13 @@ class Candle(BaseModel):
     low: float
     close: float
     volume: float = 0.0
+    flags: list[CandleFlag] = Field(default_factory=list)
 
 
 class DailyHistorySnapshot(BaseModel):
     """Persisted canonical 1D full-history snapshot stored in GCS or local disk."""
 
-    schema_version: int = 1
+    schema_version: int = CURRENT_SCHEMA_VERSION
     symbol: str
     provider: str
     upstream_symbol: str

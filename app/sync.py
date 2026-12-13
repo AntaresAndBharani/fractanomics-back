@@ -11,10 +11,19 @@ import httpx
 
 from app.config import Settings
 from app.instruments import CORE_INSTRUMENTS, InstrumentSpec, get_instrument
-from app.models import Candle, DailyHistorySnapshot
+from app.models import CURRENT_SCHEMA_VERSION, Candle, DailyHistorySnapshot
 from app.providers.base import MarketDataProvider, ProviderError
 from app.providers.binance import BinanceProvider
-from app.providers.resample import epoch_to_utc_date, merge_daily_candles
+from app.providers.quality import (
+    annotate_daily_candles,
+    detect_tail_continuity_gap,
+    prune_unclosed_existing_candles,
+)
+from app.providers.resample import (
+    epoch_to_utc_date,
+    floor_utc_day,
+    merge_daily_candles,
+)
 from app.providers.yahoo import YahooFinanceProvider
 from app.storage import CandleStore, CandleStoreError, NullCandleStore, build_candle_store
 
@@ -47,6 +56,43 @@ class SyncResult:
     last_date: str
 
 
+async def _fetch_primary_or_fallback(
+    spec: InstrumentSpec,
+    providers: dict[str, MarketDataProvider],
+    *,
+    full_history: bool,
+) -> tuple[list[Candle], str, str]:
+    primary_provider = providers.get(spec.history_provider)
+    if primary_provider is None:
+        raise ProviderError(f"Primary history provider '{spec.history_provider}' is not registered")
+
+    try:
+        fetched = await primary_provider.fetch_daily_candles(
+            spec.history_symbol,
+            full_history=full_history,
+        )
+        return fetched, spec.history_provider, spec.history_symbol
+    except ProviderError as primary_exc:
+        if spec.history_tail_provider and spec.history_tail_symbol:
+            fallback_provider = providers.get(spec.history_tail_provider)
+            if fallback_provider is None:
+                raise primary_exc
+            logger.warning(
+                "Primary history feed failed for %s (%s): %s; trying fallback %s (%s)",
+                spec.symbol,
+                spec.history_symbol,
+                primary_exc,
+                spec.history_tail_provider,
+                spec.history_tail_symbol,
+            )
+            fetched = await fallback_provider.fetch_daily_candles(
+                spec.history_tail_symbol,
+                full_history=full_history,
+            )
+            return fetched, spec.history_tail_provider, spec.history_tail_symbol
+        raise
+
+
 async def sync_instrument(
     spec: InstrumentSpec,
     providers: dict[str, MarketDataProvider],
@@ -63,51 +109,52 @@ async def sync_instrument(
         force_full
         or existing is None
         or len(existing.candles) == 0
+        or existing.schema_version < CURRENT_SCHEMA_VERSION
         or existing.upstream_symbol != spec.history_symbol
         or _is_coarse_daily_snapshot(existing.candles)
     )
     mode = "full" if need_full else "incremental"
 
-    primary_provider = providers.get(spec.history_provider)
-    if primary_provider is None:
-        raise ProviderError(f"Primary history provider '{spec.history_provider}' is not registered")
-
-    resolved_provider = spec.history_provider
-    resolved_upstream = spec.history_symbol
-    fetched: list[Candle]
-
-    try:
-        fetched = await primary_provider.fetch_daily_candles(
-            spec.history_symbol,
-            full_history=need_full,
-        )
-    except ProviderError as primary_exc:
-        if spec.history_tail_provider and spec.history_tail_symbol:
-            fallback_provider = providers.get(spec.history_tail_provider)
-            if fallback_provider is None:
-                raise primary_exc
-            logger.warning(
-                "Primary history feed failed for %s (%s): %s; trying fallback %s (%s)",
-                spec.symbol,
-                spec.history_symbol,
-                primary_exc,
-                spec.history_tail_provider,
-                spec.history_tail_symbol,
-            )
-            fetched = await fallback_provider.fetch_daily_candles(
-                spec.history_tail_symbol,
-                full_history=need_full,
-            )
-            resolved_provider = spec.history_tail_provider
-            resolved_upstream = spec.history_tail_symbol
-        else:
-            raise
-
-    merged = (
-        merge_daily_candles(existing.candles, fetched)
-        if existing is not None and (not need_full or resolved_provider != spec.history_provider)
-        else fetched
+    fetched, resolved_provider, resolved_upstream = await _fetch_primary_or_fallback(
+        spec,
+        providers,
+        full_history=need_full,
     )
+
+    if not need_full and existing is not None:
+        has_gap, gap_days = detect_tail_continuity_gap(
+            existing.candles,
+            fetched,
+            trading_days_per_week=spec.trading_days_per_week,
+        )
+        if has_gap:
+            logger.warning(
+                "Detected %d-day tail continuity gap for %s; "
+                "escalating incremental sync to full backfill",
+                gap_days,
+                spec.symbol,
+            )
+            need_full = True
+            mode = "full"
+            fetched, resolved_provider, resolved_upstream = await _fetch_primary_or_fallback(
+                spec,
+                providers,
+                full_history=True,
+            )
+
+    now = datetime.now(UTC)
+    today_utc_epoch = floor_utc_day(int(now.timestamp()))
+
+    if existing is not None and (not need_full or resolved_provider != spec.history_provider):
+        cleaned_existing = prune_unclosed_existing_candles(
+            existing.candles,
+            fetched,
+            today_utc_epoch=today_utc_epoch,
+            trading_days_per_week=spec.trading_days_per_week,
+        )
+        merged = merge_daily_candles(cleaned_existing, fetched)
+    else:
+        merged = fetched
 
     if (
         spec.history_tail_provider
@@ -137,24 +184,26 @@ async def sync_instrument(
     if not merged:
         raise ProviderError(f"Upstream providers returned 0 daily candles for '{spec.symbol}'")
 
-    now = datetime.now(UTC)
+    annotated = annotate_daily_candles(merged, asset_class=spec.asset_class)
+
     snapshot = DailyHistorySnapshot(
+        schema_version=CURRENT_SCHEMA_VERSION,
         symbol=spec.symbol,
         provider=resolved_provider,
         upstream_symbol=resolved_upstream,
         synced_at=now,
-        candles=merged,
+        candles=annotated,
     )
     await store.save_daily(snapshot)
 
-    first_date = epoch_to_utc_date(merged[0].time).isoformat()
-    last_date = epoch_to_utc_date(merged[-1].time).isoformat()
+    first_date = epoch_to_utc_date(annotated[0].time).isoformat()
+    last_date = epoch_to_utc_date(annotated[-1].time).isoformat()
     return SyncResult(
         symbol=spec.symbol,
         provider=resolved_provider,
         upstream_symbol=resolved_upstream,
         mode=mode,
-        candle_count=len(merged),
+        candle_count=len(annotated),
         first_date=first_date,
         last_date=last_date,
     )

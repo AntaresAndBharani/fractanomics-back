@@ -192,3 +192,33 @@ def test_resample_all_higher_timeframes_and_in_progress_bar() -> None:
     ]
     assert y3[1].open == 114.0
     assert y3[1].close == 127.0
+
+
+def test_resample_preserves_and_unions_candle_flags() -> None:
+    candles = [
+        Candle(
+            time=_ts(1960, 1, 4),
+            open=59.9,
+            high=59.9,
+            low=59.9,
+            close=59.9,
+            volume=100.0,
+            flags=["synthetic_ohlc"],
+        ),
+        Candle(
+            time=_ts(1960, 1, 5),
+            open=60.0,
+            high=60.8,
+            low=59.7,
+            close=60.4,
+            volume=200.0,
+            flags=["roll_suspect"],
+        ),
+    ]
+    d1 = resample_daily_candles(candles, "1D")
+    assert d1[0].flags == ["synthetic_ohlc"]
+    assert d1[1].flags == ["roll_suspect"]
+
+    w1 = resample_daily_candles(candles, "1W")
+    assert len(w1) == 1
+    assert w1[0].flags == ["synthetic_ohlc", "roll_suspect"]
