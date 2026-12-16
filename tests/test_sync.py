@@ -144,14 +144,23 @@ async def test_sync_full_backfill_sanitizes_pre1962_and_merges_btc_tail(tmp_path
             candle_store=store,
         )
 
+    from app.instruments import CORE_INSTRUMENTS
+
+    expected_yahoo = {
+        spec.history_symbol for spec in CORE_INSTRUMENTS if spec.history_provider == "yahoo"
+    }
+    expected_binance_tails = sum(
+        1 for spec in CORE_INSTRUMENTS if spec.history_tail_provider == "binance"
+    )
     assert errors == []
-    assert len(results) == 5
+    assert len(results) == len(CORE_INSTRUMENTS)
     assert all(r.mode == "full" for r in results)
-    assert set(seen_yahoo_periods) == {"^GSPC", "^NDX", "GC=F", "SI=F", "BTC-USD"}
+    assert set(seen_yahoo_periods) == expected_yahoo
     for p1, p2 in seen_yahoo_periods.values():
         assert p1 == "-2208988800"
         assert int(p2) > 1_700_000_000
-    assert seen_binance_limits == ["35"]
+    assert len(seen_binance_limits) == expected_binance_tails
+    assert all(limit == "35" for limit in seen_binance_limits)
 
     us500 = await store.load_daily("US500")
     assert us500 is not None
@@ -484,3 +493,73 @@ async def test_sync_v1_schema_and_tail_gap_escalate_to_full_backfill(tmp_path: P
     xau = await store.load_daily("XAUUSD")
     assert xau is not None
     assert xau.candles[-1].flags == ["roll_suspect"]
+
+
+async def test_sync_etf_split_mismatch_escalates_to_full_backfill(tmp_path: Path) -> None:
+    store = LocalFileCandleStore(base_dir=tmp_path, prefix="cert")
+    await store.save_daily(
+        DailyHistorySnapshot(
+            schema_version=2,
+            symbol="UNG",
+            provider="yahoo",
+            upstream_symbol="UNG",
+            synced_at=datetime(2026, 12, 9, 0, 15, 0, tzinfo=UTC),
+            candles=[
+                Candle(time=_ts(2024, 1, 2), open=5.0, high=5.1, low=4.9, close=5.0, volume=100.0),
+                Candle(
+                    time=_ts(2026, 12, 8), open=10.0, high=10.2, low=9.8, close=10.0, volume=100.0
+                ),
+                Candle(
+                    time=_ts(2026, 12, 9), open=10.1, high=10.3, low=9.9, close=10.1, volume=100.0
+                ),
+            ],
+        )
+    )
+
+    seen_params: list[dict[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "finance.yahoo.com" in request.url.host:
+            seen_params.append(dict(request.url.params))
+            if "range" in request.url.params:
+                # 1:4 reverse split adjusted Dec 8 close from 10.0 -> 40.0
+                return httpx.Response(
+                    200,
+                    json=_yahoo_daily_payload(
+                        [_ts(2026, 12, 8), _ts(2026, 12, 10)],
+                        [39.5, 40.4],
+                        [40.5, 41.0],
+                        [39.0, 40.0],
+                        [40.0, 40.8],
+                        [1000.0, 1200.0],
+                    ),
+                )
+            return httpx.Response(
+                200,
+                json=_yahoo_daily_payload(
+                    [_ts(2024, 1, 2), _ts(2026, 12, 8), _ts(2026, 12, 10)],
+                    [20.0, 39.5, 40.4],
+                    [20.4, 40.5, 41.0],
+                    [19.6, 39.0, 40.0],
+                    [20.0, 40.0, 40.8],
+                    [100.0, 1000.0, 1200.0],
+                ),
+            )
+        return httpx.Response(500)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        results, errors = await sync_all_instruments(
+            settings=Settings(app_env="test"),
+            http_client=client,
+            candle_store=store,
+            symbols=["UNG"],
+        )
+
+    assert errors == []
+    assert results[0].mode == "full"
+    assert len(seen_params) == 2
+    assert "range" in seen_params[0]
+    assert "period1" in seen_params[1]
+    ung = await store.load_daily("UNG")
+    assert ung is not None
+    assert ung.candles[0].close == 20.0

@@ -191,12 +191,12 @@ async def test_portfolio_crud_cas_etag_and_hashed_storage(tmp_path: Path) -> Non
 @pytest.mark.parametrize(
     "bad_payload",
     [
-        # Unknown symbol
+        # Invalid symbol syntax
         _portfolio_payload(
             intervals=[
                 {
                     **_portfolio_payload()["intervals"][0],  # type: ignore[index]
-                    "symbol": "DOGEUSD",
+                    "symbol": "INVALID$SYMBOL",
                 }
             ]
         ),
@@ -437,3 +437,56 @@ async def test_portfolio_payload_size_limit_and_cors_preflight(tmp_path: Path) -
         )
         assert res_nan.status_code == 422
         assert res_nan.json()["detail"]["code"] == "INVALID_PORTFOLIO_PAYLOAD"
+
+
+async def test_portfolio_workspace_pinned_and_custom_instruments_roundtrip(tmp_path: Path) -> None:
+    store = LocalFilePortfolioStore(base_dir=tmp_path, prefix="test")
+    app = create_app(
+        settings=Settings(_env_file=None, app_env="test"),
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200))),
+        portfolio_store=store,
+    )
+    payload = {
+        **_portfolio_payload(
+            intervals=[
+                {
+                    **_portfolio_payload()["intervals"][0],  # type: ignore[index]
+                    "interval_id": "iv-argt-1",
+                    "symbol": "ARGT",
+                },
+                {
+                    **_portfolio_payload()["intervals"][0],  # type: ignore[index]
+                    "interval_id": "iv-ibex-1",
+                    "symbol": "IBEX35",
+                },
+            ]
+        ),
+        "pinned_symbols": ["US500", "IBEX35", "ARGT", "ibex35"],
+        "custom_instruments": [
+            {
+                "symbol": "ARGT",
+                "name": "Global X MSCI Argentina ETF",
+                "category": "ETF",
+                "group": "etfs",
+                "asset_class": "etf",
+                "currency": "USD",
+                "decimals": 2,
+                "provider": "yahoo",
+                "upstream_symbol": "ARGT",
+            }
+        ],
+    }
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        res = await client.put(
+            "/api/v1/portfolio",
+            headers={"X-Portfolio-Key": VALID_KEY, "If-Match": "0"},
+            json=payload,
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["portfolio"]["schema_version"] == 1
+        assert body["portfolio"]["pinned_symbols"] == ["US500", "IBEX35", "ARGT"]
+        assert body["portfolio"]["custom_instruments"][0]["symbol"] == "ARGT"
+        assert [i["symbol"] for i in body["portfolio"]["intervals"]] == ["ARGT", "IBEX35"]

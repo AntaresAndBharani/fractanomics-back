@@ -101,7 +101,9 @@ def detect_tail_continuity_gap(
     if not existing or not incoming:
         return False, 0
 
-    max_gap_days = 2 if trading_days_per_week == 7 else 7
+    # Allow 12-day gaps on 5d/wk markets so multi-day Asian exchange holidays
+    # (e.g., China Lunar New Year / National Day Golden Week) do not trigger false backfills.
+    max_gap_days = 2 if trading_days_per_week == 7 else 12
     last_existing_time = existing[-1].time
     max_observed_days = 0
 
@@ -116,3 +118,24 @@ def detect_tail_continuity_gap(
         max_observed_days = max(max_observed_days, step_days)
 
     return max_observed_days > max_gap_days, max_observed_days
+
+
+def detect_split_adjustment_mismatch(
+    existing: Sequence[Candle],
+    incoming: Sequence[Candle],
+    *,
+    rel_threshold: float = 0.01,
+) -> bool:
+    """Detect retroactive split/reverse-split rescaling across overlapping settled bars."""
+    if len(existing) < 2 or len(incoming) < 2:
+        return False
+
+    existing_by_time = {c.time: c.close for c in existing[:-1] if c.close > 0}
+    for candle in incoming[:-1]:
+        prev_close = existing_by_time.get(candle.time)
+        if prev_close is None or prev_close <= 0 or candle.close <= 0:
+            continue
+        rel_diff = abs(candle.close - prev_close) / prev_close
+        if rel_diff > rel_threshold:
+            return True
+    return False

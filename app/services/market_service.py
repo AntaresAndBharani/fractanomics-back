@@ -2,30 +2,56 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import OrderedDict
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from app.cache import CacheResult, TtlStaleCache
-from app.instruments import CORE_INSTRUMENTS, InstrumentSpec, get_instrument
+from app.instruments import (
+    CORE_INSTRUMENTS,
+    CatalogGroup,
+    InstrumentSpec,
+    find_curated_by_upstream,
+    get_instrument,
+    validate_dynamic_symbol,
+)
 from app.models import (
     CURRENT_SCHEMA_VERSION,
     Candle,
     CandlesResponse,
+    CatalogInstrument,
+    CatalogResponse,
     DailyHistorySnapshot,
     InstrumentSummary,
     Interval,
+    MarketSearchResponse,
     MarketsResponse,
+    SearchResultItem,
 )
 from app.providers.base import MarketDataProvider, ProviderError, QuoteSnapshot
-from app.providers.quality import annotate_daily_candles
-from app.providers.resample import resample_daily_candles
+from app.providers.binance import BinanceProvider
+from app.providers.quality import (
+    annotate_daily_candles,
+    detect_split_adjustment_mismatch,
+    detect_tail_continuity_gap,
+    prune_unclosed_existing_candles,
+)
+from app.providers.resample import (
+    floor_utc_day,
+    merge_daily_candles,
+    resample_daily_candles,
+)
+from app.providers.yahoo import UnsupportedInstrumentError, YahooFinanceProvider
 from app.storage import CandleStore, CandleStoreError, NullCandleStore
 
 logger = logging.getLogger(__name__)
 
+_BINANCE_CATALOG_TTL_SECONDS = 21_600  # 6 hours
+
 
 class SymbolNotFoundError(Exception):
-    """Raised when a requested instrument symbol is not in the catalog."""
+    """Raised when a requested instrument symbol is invalid or disallowed."""
 
 
 class UpstreamUnavailableError(Exception):
@@ -52,32 +78,116 @@ class _DerivedCacheEntry:
     candles: list[Candle]
 
 
+def _spec_to_catalog_item(spec: InstrumentSpec, *, curated: bool = True) -> CatalogInstrument:
+    return CatalogInstrument(
+        symbol=spec.symbol,
+        name=spec.name,
+        category=spec.category,
+        group=spec.group,
+        asset_class=spec.asset_class,
+        currency=spec.currency,
+        decimals=spec.decimals,
+        provider=spec.primary_provider,
+        upstream_symbol=spec.primary_symbol,
+        default_pinned=spec.default_pinned,
+        curated=curated,
+    )
+
+
+def _snapshot_to_spec(symbol: str, snapshot: DailyHistorySnapshot) -> InstrumentSpec | None:
+    if snapshot.name is None or snapshot.asset_class is None or snapshot.group is None:
+        return None
+    if snapshot.provider == "binance":
+        return InstrumentSpec(
+            symbol=symbol,
+            name=snapshot.name,
+            category=snapshot.category or "Crypto 24/7",
+            decimals=snapshot.decimals if snapshot.decimals is not None else 4,
+            primary_provider="binance",
+            primary_symbol=snapshot.upstream_symbol,
+            fallback_provider="yahoo",
+            fallback_symbol=f"{symbol[:-3]}-USD" if symbol.endswith("USD") else None,
+            history_provider="binance",
+            history_symbol=snapshot.upstream_symbol,
+            asset_class=snapshot.asset_class,
+            group=snapshot.group,
+            currency=snapshot.currency or "USD",
+            trading_days_per_week=snapshot.trading_days_per_week or 7,
+        )
+    return InstrumentSpec(
+        symbol=symbol,
+        name=snapshot.name,
+        category=snapshot.category or "Market",
+        decimals=snapshot.decimals if snapshot.decimals is not None else 2,
+        primary_provider=snapshot.provider,
+        primary_symbol=snapshot.upstream_symbol,
+        history_provider=snapshot.provider,
+        history_symbol=snapshot.upstream_symbol,
+        asset_class=snapshot.asset_class,
+        group=snapshot.group,
+        currency=snapshot.currency or "USD",
+        trading_days_per_week=snapshot.trading_days_per_week or 5,
+    )
+
+
 class MarketService:
-    """Orchestrates live watchlist quotes and GCS/local-backed 1D..3Y candle responses."""
+    """Orchestrates catalog metadata, scoped live quotes, search, and 1D..3Y candle responses."""
 
     def __init__(
         self,
         providers: dict[str, MarketDataProvider],
         candle_store: CandleStore | None = None,
-        quote_ttl_seconds: int = 30,
+        ondemand_candle_store: CandleStore | None = None,
+        quote_ttl_seconds: int = 60,
+        quote_concurrency: int = 12,
         history_cache_ttl_seconds: int = 600,
         history_stale_after_seconds: int = 129600,
         stale_max_age_seconds: int = 86400,
+        daily_cache_max_entries: int = 160,
+        derived_cache_max_entries: int = 320,
+        search_cache_ttl_seconds: int = 300,
+        ondemand_history_ttl_seconds: int = 86400,
+        ondemand_http_timeout_seconds: float = 15.0,
         quote_cache: TtlStaleCache[ResolvedQuote] | None = None,
         daily_cache: TtlStaleCache[DailyHistorySnapshot] | None = None,
     ) -> None:
         self._providers = providers
         self._candle_store: CandleStore = candle_store or NullCandleStore()
+        self._ondemand_candle_store: CandleStore = ondemand_candle_store or NullCandleStore()
         self._quote_ttl_seconds = quote_ttl_seconds
+        self._quote_semaphore = asyncio.Semaphore(max(1, quote_concurrency))
         self._history_cache_ttl_seconds = history_cache_ttl_seconds
         self._history_stale_after_seconds = history_stale_after_seconds
+        self._derived_cache_max_entries = max(1, derived_cache_max_entries)
+        self._search_cache_ttl_seconds = search_cache_ttl_seconds
+        self._ondemand_history_ttl_seconds = ondemand_history_ttl_seconds
+        self._ondemand_http_timeout_seconds = ondemand_http_timeout_seconds
         self._quote_cache = quote_cache or TtlStaleCache[ResolvedQuote](
-            stale_max_age_seconds=stale_max_age_seconds
+            stale_max_age_seconds=stale_max_age_seconds,
+            max_entries=512,
         )
         self._daily_cache = daily_cache or TtlStaleCache[DailyHistorySnapshot](
-            stale_max_age_seconds=stale_max_age_seconds
+            stale_max_age_seconds=stale_max_age_seconds,
+            max_entries=daily_cache_max_entries,
         )
-        self._derived_cache: dict[tuple[str, Interval], _DerivedCacheEntry] = {}
+        self._dynamic_spec_cache = TtlStaleCache[InstrumentSpec](
+            stale_max_age_seconds=stale_max_age_seconds,
+            max_entries=256,
+        )
+        self._search_cache = TtlStaleCache[list[SearchResultItem]](
+            stale_max_age_seconds=3600,
+            max_entries=128,
+        )
+        self._binance_pairs_cache = TtlStaleCache[dict[str, str]](
+            stale_max_age_seconds=86400,
+            max_entries=4,
+        )
+        self._derived_cache: OrderedDict[tuple[str, Interval], _DerivedCacheEntry] = OrderedDict()
+
+    def get_catalog(self) -> CatalogResponse:
+        """Return static curated catalog metadata with zero upstream calls."""
+        items = [_spec_to_catalog_item(spec, curated=True) for spec in CORE_INSTRUMENTS]
+        return CatalogResponse(count=len(items), instruments=items)
 
     def _provider_chain(self, spec: InstrumentSpec) -> list[tuple[str, str]]:
         chain: list[tuple[str, str]] = [(spec.primary_provider, spec.primary_symbol)]
@@ -85,15 +195,121 @@ class MarketService:
             chain.append((spec.fallback_provider, spec.fallback_symbol))
         return chain
 
-    async def _load_quote(self, spec: InstrumentSpec) -> ResolvedQuote:
+    async def _get_binance_usdt_map(self) -> dict[str, str]:
+        """Return map of BASE_ASSET -> BINANCE_USDT_SYMBOL from cached exchangeInfo."""
+        binance = self._providers.get("binance")
+        if not isinstance(binance, BinanceProvider):
+            return {}
+
+        async def _load() -> dict[str, str]:
+            pairs = await binance.fetch_spot_usdt_pairs()
+            return {base: sym for sym, base in pairs}
+
+        try:
+            res = await self._binance_pairs_cache.get_or_load(
+                key="binance:spot_usdt_map",
+                ttl_seconds=_BINANCE_CATALOG_TTL_SECONDS,
+                loader=_load,
+            )
+            return res.value
+        except ProviderError as exc:
+            logger.warning("Binance spot catalog lookup skipped: %s", exc)
+            return {}
+
+    async def _resolve_dynamic_spec(self, clean_symbol: str) -> InstrumentSpec:
+        """Resolve a non-curated symbol into an allowed InstrumentSpec."""
+
+        async def _load_spec() -> InstrumentSpec:
+            stored = await self._load_ondemand_stored_safe(clean_symbol)
+            if stored is not None:
+                rebuilt = _snapshot_to_spec(clean_symbol, stored)
+                if rebuilt is not None:
+                    return rebuilt
+
+            if clean_symbol.endswith("USD") and len(clean_symbol) > 3:
+                base = clean_symbol[:-3]
+                usdt_map = await self._get_binance_usdt_map()
+                binance_sym = usdt_map.get(base)
+                if binance_sym is not None:
+                    return InstrumentSpec(
+                        symbol=clean_symbol,
+                        name=f"{base} Spot",
+                        category="Crypto 24/7",
+                        decimals=4,
+                        primary_provider="binance",
+                        primary_symbol=binance_sym,
+                        fallback_provider="yahoo",
+                        fallback_symbol=f"{base}-USD",
+                        history_provider="binance",
+                        history_symbol=binance_sym,
+                        asset_class="crypto_spot",
+                        group="crypto",
+                        currency="USD",
+                        trading_days_per_week=7,
+                        history_tail_provider="yahoo",
+                        history_tail_symbol=f"{base}-USD",
+                    )
+
+            yahoo = self._providers.get("yahoo")
+            if isinstance(yahoo, YahooFinanceProvider):
+                meta = await yahoo.resolve_instrument_meta(
+                    clean_symbol,
+                    timeout_seconds=self._ondemand_http_timeout_seconds,
+                )
+                return InstrumentSpec(
+                    symbol=clean_symbol,
+                    name=meta.name,
+                    category=meta.category,
+                    decimals=meta.decimals,
+                    primary_provider="yahoo",
+                    primary_symbol=clean_symbol,
+                    history_provider="yahoo",
+                    history_symbol=clean_symbol,
+                    asset_class=meta.asset_class,
+                    group=meta.group,
+                    currency=meta.currency,
+                    trading_days_per_week=7 if meta.asset_class == "crypto_spot" else 5,
+                )
+
+            raise SymbolNotFoundError(f"Unsupported symbol '{clean_symbol}'.")
+
+        try:
+            res = await self._dynamic_spec_cache.get_or_load(
+                key=f"spec:{clean_symbol}",
+                ttl_seconds=self._ondemand_history_ttl_seconds,
+                loader=_load_spec,
+            )
+            return res.value
+        except UnsupportedInstrumentError as exc:
+            raise SymbolNotFoundError(str(exc)) from exc
+        except ProviderError as exc:
+            raise SymbolNotFoundError(f"Unable to resolve symbol '{clean_symbol}': {exc}") from exc
+
+    async def _load_quote(
+        self,
+        spec: InstrumentSpec,
+        prefetched_binance: dict[str, QuoteSnapshot] | None = None,
+    ) -> ResolvedQuote:
         errors: list[str] = []
         for provider_name, upstream_symbol in self._provider_chain(spec):
+            if (
+                provider_name == "binance"
+                and prefetched_binance is not None
+                and upstream_symbol in prefetched_binance
+            ):
+                return ResolvedQuote(
+                    provider="binance",
+                    upstream_symbol=upstream_symbol,
+                    snapshot=prefetched_binance[upstream_symbol],
+                )
+
             provider = self._providers.get(provider_name)
             if provider is None:
                 errors.append(f"{provider_name}: provider not registered")
                 continue
             try:
-                snapshot = await provider.fetch_quote(upstream_symbol)
+                async with self._quote_semaphore:
+                    snapshot = await provider.fetch_quote(upstream_symbol)
                 return ResolvedQuote(
                     provider=provider_name,
                     upstream_symbol=upstream_symbol,
@@ -119,15 +335,155 @@ class MarketService:
             )
         return snapshot
 
+    async def _load_ondemand_stored_safe(self, symbol: str) -> DailyHistorySnapshot | None:
+        try:
+            return await self._ondemand_candle_store.load_daily(symbol)
+        except CandleStoreError as exc:
+            logger.warning("On-demand candle read skipped for %s: %s", symbol, exc)
+            return None
+
+    async def _fetch_ondemand_history(self, spec: InstrumentSpec) -> list[Candle]:
+        primary = self._providers.get(spec.history_provider)
+        if primary is None:
+            raise ProviderError(f"Provider '{spec.history_provider}' is not registered")
+
+        async def _call_provider(
+            prov: MarketDataProvider,
+            up_sym: str,
+            *,
+            full: bool,
+        ) -> list[Candle]:
+            if isinstance(prov, YahooFinanceProvider | BinanceProvider):
+                return await prov.fetch_daily_candles(
+                    up_sym,
+                    full_history=full,
+                    timeout_seconds=self._ondemand_http_timeout_seconds,
+                )
+            return await prov.fetch_daily_candles(up_sym, full_history=full)
+
+        try:
+            return await _call_provider(primary, spec.history_symbol, full=True)
+        except ProviderError as primary_exc:
+            if spec.fallback_provider and spec.fallback_symbol:
+                fb = self._providers.get(spec.fallback_provider)
+                if fb is not None:
+                    logger.warning(
+                        "On-demand primary history failed for %s (%s): %s; trying fallback %s (%s)",
+                        spec.symbol,
+                        spec.history_symbol,
+                        primary_exc,
+                        spec.fallback_provider,
+                        spec.fallback_symbol,
+                    )
+                    return await _call_provider(fb, spec.fallback_symbol, full=True)
+            raise
+
+    async def _load_or_fetch_ondemand_snapshot(
+        self,
+        clean_symbol: str,
+    ) -> tuple[InstrumentSpec, DailyHistorySnapshot]:
+        existing = await self._load_ondemand_stored_safe(clean_symbol)
+        now = datetime.now(UTC)
+        if (
+            existing is not None
+            and existing.candles
+            and existing.schema_version >= CURRENT_SCHEMA_VERSION
+            and (now - existing.synced_at).total_seconds() < self._ondemand_history_ttl_seconds
+        ):
+            rebuilt = _snapshot_to_spec(clean_symbol, existing)
+            spec = rebuilt or await self._resolve_dynamic_spec(clean_symbol)
+            return spec, existing
+
+        spec = await self._resolve_dynamic_spec(clean_symbol)
+        fetched: list[Candle] | None = None
+        if (
+            existing is not None
+            and existing.candles
+            and existing.schema_version >= CURRENT_SCHEMA_VERSION
+            and existing.upstream_symbol == spec.history_symbol
+        ):
+            primary = self._providers.get(spec.history_provider)
+            if primary is not None:
+                try:
+                    if isinstance(primary, YahooFinanceProvider | BinanceProvider):
+                        inc = await primary.fetch_daily_candles(
+                            spec.history_symbol,
+                            full_history=False,
+                            timeout_seconds=self._ondemand_http_timeout_seconds,
+                        )
+                    else:
+                        inc = await primary.fetch_daily_candles(
+                            spec.history_symbol,
+                            full_history=False,
+                        )
+                    has_gap, _ = detect_tail_continuity_gap(
+                        existing.candles,
+                        inc,
+                        trading_days_per_week=spec.trading_days_per_week,
+                    )
+                    has_split = detect_split_adjustment_mismatch(existing.candles, inc)
+                    if not has_gap and not has_split:
+                        cleaned = prune_unclosed_existing_candles(
+                            existing.candles,
+                            inc,
+                            today_utc_epoch=floor_utc_day(int(now.timestamp())),
+                            trading_days_per_week=spec.trading_days_per_week,
+                        )
+                        fetched = merge_daily_candles(cleaned, inc)
+                except ProviderError:
+                    fetched = None
+
+        if fetched is None:
+            try:
+                fetched = await self._fetch_ondemand_history(spec)
+            except ProviderError as exc:
+                if existing is not None and existing.candles:
+                    return spec, existing
+                raise UpstreamUnavailableError(
+                    f"Unable to fetch on-demand 1D history for '{clean_symbol}': {exc}"
+                ) from exc
+
+        if not fetched:
+            if existing is not None and existing.candles:
+                return spec, existing
+            raise HistoryUnavailableError(
+                f"Upstream providers returned 0 daily candles for '{clean_symbol}'."
+            )
+
+        annotated = annotate_daily_candles(fetched, asset_class=spec.asset_class)
+        snapshot = DailyHistorySnapshot(
+            schema_version=CURRENT_SCHEMA_VERSION,
+            symbol=spec.symbol,
+            provider=spec.history_provider,
+            upstream_symbol=spec.history_symbol,
+            synced_at=now,
+            candles=annotated,
+            name=spec.name,
+            category=spec.category,
+            currency=spec.currency,
+            asset_class=spec.asset_class,
+            group=spec.group,
+            decimals=spec.decimals,
+            trading_days_per_week=spec.trading_days_per_week,
+        )
+        try:
+            await self._ondemand_candle_store.save_daily(snapshot)
+        except CandleStoreError as exc:
+            logger.warning("On-demand GCS cache write skipped for %s: %s", spec.symbol, exc)
+        return spec, snapshot
+
     async def _get_instrument_summary(
-        self, spec: InstrumentSpec
+        self,
+        spec: InstrumentSpec,
+        prefetched_binance: dict[str, QuoteSnapshot] | None = None,
     ) -> tuple[InstrumentSummary, str | None]:
         result: CacheResult[ResolvedQuote] = await self._quote_cache.get_or_load(
             key=f"quote:{spec.symbol}",
             ttl_seconds=self._quote_ttl_seconds,
-            loader=lambda: self._load_quote(spec),
+            loader=lambda: self._load_quote(spec, prefetched_binance=prefetched_binance),
         )
         resolved = result.value
+        currency = resolved.snapshot.currency or spec.currency
         summary = InstrumentSummary(
             symbol=spec.symbol,
             name=spec.name,
@@ -135,6 +491,10 @@ class MarketService:
             provider=resolved.provider,
             upstream_symbol=resolved.upstream_symbol,
             decimals=spec.decimals,
+            currency=currency,
+            group=spec.group,
+            asset_class=spec.asset_class,
+            default_pinned=spec.default_pinned,
             price=resolved.snapshot.price,
             change=resolved.snapshot.change,
             change_percent=resolved.snapshot.change_percent,
@@ -143,9 +503,58 @@ class MarketService:
         )
         return summary, result.warning
 
-    async def get_markets_summary(self) -> MarketsResponse:
+    async def get_markets_summary(
+        self,
+        symbols: Sequence[str] | None = None,
+    ) -> MarketsResponse:
+        target_specs: list[InstrumentSpec] = []
+        if symbols is None:
+            target_specs = list(CORE_INSTRUMENTS)
+        else:
+            seen: set[str] = set()
+            dynamic_candidates: list[str] = []
+            for raw in symbols:
+                try:
+                    clean = validate_dynamic_symbol(raw)
+                except ValueError:
+                    continue
+                if clean in seen:
+                    continue
+                seen.add(clean)
+                curated = get_instrument(clean)
+                if curated is not None:
+                    target_specs.append(curated)
+                else:
+                    dynamic_candidates.append(clean)
+
+            if dynamic_candidates:
+                resolved_dyn = await asyncio.gather(
+                    *(self._resolve_dynamic_spec(sym) for sym in dynamic_candidates),
+                    return_exceptions=True,
+                )
+                for item in resolved_dyn:
+                    if isinstance(item, InstrumentSpec):
+                        target_specs.append(item)
+
+        if not target_specs:
+            raise UpstreamUnavailableError("No valid instruments requested for market quotes.")
+
+        prefetched_binance: dict[str, QuoteSnapshot] = {}
+        binance = self._providers.get("binance")
+        binance_syms = [
+            spec.primary_symbol for spec in target_specs if spec.primary_provider == "binance"
+        ]
+        if isinstance(binance, BinanceProvider) and len(binance_syms) > 1:
+            try:
+                prefetched_binance = await binance.fetch_quotes_batch(binance_syms)
+            except ProviderError as exc:
+                logger.warning("Binance batch 24hr quote request failed: %s", exc)
+
         results = await asyncio.gather(
-            *(self._get_instrument_summary(spec) for spec in CORE_INSTRUMENTS),
+            *(
+                self._get_instrument_summary(spec, prefetched_binance=prefetched_binance)
+                for spec in target_specs
+            ),
             return_exceptions=True,
         )
 
@@ -153,7 +562,7 @@ class MarketService:
         warnings: list[str] = []
         any_stale = False
 
-        for spec, outcome in zip(CORE_INSTRUMENTS, results, strict=True):
+        for spec, outcome in zip(target_specs, results, strict=True):
             if isinstance(outcome, BaseException):
                 logger.error("Watchlist summary unavailable for %s: %s", spec.symbol, outcome)
                 any_stale = True
@@ -196,6 +605,7 @@ class MarketService:
             and cached.count == count
             and cached.last_time == last_time
         ):
+            self._derived_cache.move_to_end(cache_key)
             return cached.candles
 
         base_candles = (
@@ -211,23 +621,49 @@ class MarketService:
             last_time=last_time,
             candles=candles,
         )
+        self._derived_cache.move_to_end(cache_key)
+        while len(self._derived_cache) > self._derived_cache_max_entries:
+            self._derived_cache.popitem(last=False)
         return candles
 
     async def get_candles(self, symbol: str, interval: Interval) -> CandlesResponse:
-        spec = get_instrument(symbol)
-        if spec is None:
-            raise SymbolNotFoundError(f"Unsupported symbol '{symbol}'.")
-
         try:
-            result = await self._daily_cache.get_or_load(
-                key=f"daily:{spec.symbol}",
-                ttl_seconds=self._history_cache_ttl_seconds,
-                loader=lambda: self._load_daily_snapshot(spec),
-            )
-        except CandleStoreError as exc:
-            raise UpstreamUnavailableError(str(exc)) from exc
+            clean_symbol = validate_dynamic_symbol(symbol)
+        except ValueError as exc:
+            raise SymbolNotFoundError(str(exc)) from exc
 
-        snapshot = result.value
+        curated_spec = get_instrument(clean_symbol)
+        if curated_spec is not None:
+            spec = curated_spec
+            try:
+                result = await self._daily_cache.get_or_load(
+                    key=f"daily:{spec.symbol}",
+                    ttl_seconds=self._history_cache_ttl_seconds,
+                    loader=lambda: self._load_daily_snapshot(spec),
+                )
+            except CandleStoreError as exc:
+                raise UpstreamUnavailableError(str(exc)) from exc
+            snapshot = result.value
+        else:
+            spec_box: list[InstrumentSpec] = []
+
+            async def _load_ondemand() -> DailyHistorySnapshot:
+                resolved_spec, snap = await self._load_or_fetch_ondemand_snapshot(clean_symbol)
+                spec_box.append(resolved_spec)
+                return snap
+
+            result = await self._daily_cache.get_or_load(
+                key=f"ondemand:{clean_symbol}",
+                ttl_seconds=self._history_cache_ttl_seconds,
+                loader=_load_ondemand,
+            )
+            snapshot = result.value
+            if spec_box:
+                spec = spec_box[0]
+            else:
+                rebuilt = _snapshot_to_spec(clean_symbol, snapshot)
+                spec = rebuilt or await self._resolve_dynamic_spec(clean_symbol)
+
         candles = self._get_resampled(spec, interval, snapshot)
 
         snapshot_age_seconds = max(0.0, (datetime.now(UTC) - snapshot.synced_at).total_seconds())
@@ -250,8 +686,161 @@ class MarketService:
             provider=snapshot.provider,
             upstream_symbol=snapshot.upstream_symbol,
             decimals=spec.decimals,
+            currency=spec.currency,
             stale=stale,
             warning=warning,
             updated_at=snapshot.synced_at,
             candles=candles,
         )
+
+    async def search_markets(self, query: str, *, limit: int = 15) -> MarketSearchResponse:
+        """Search curated assets plus live Yahoo Finance & Binance SPOT USDT symbols."""
+        cleaned = query.strip()
+        bounded_limit = max(1, min(limit, 30))
+        if not cleaned:
+            return MarketSearchResponse(query="", results=[])
+
+        upper_q = cleaned.upper()
+        curated_ranked: list[tuple[int, SearchResultItem]] = []
+        seen_symbols: set[str] = set()
+
+        for spec in CORE_INSTRUMENTS:
+            sym_up = spec.symbol.upper()
+            up_up = spec.primary_symbol.upper()
+            name_up = spec.name.upper()
+            haystack = f"{sym_up} {up_up} {name_up} {spec.category} {spec.currency}".upper()
+            if upper_q in haystack:
+                if sym_up == upper_q or up_up == upper_q:
+                    rank = 0
+                elif sym_up.startswith(upper_q) or up_up.startswith(upper_q):
+                    rank = 1
+                elif upper_q in sym_up or upper_q in up_up:
+                    rank = 2
+                elif name_up.startswith(upper_q):
+                    rank = 3
+                else:
+                    rank = 4
+                curated_ranked.append(
+                    (
+                        rank,
+                        SearchResultItem(
+                            symbol=spec.symbol,
+                            name=spec.name,
+                            category=spec.category,
+                            group=spec.group,
+                            asset_class=spec.asset_class,
+                            currency=spec.currency,
+                            decimals=spec.decimals,
+                            provider=spec.primary_provider,
+                            upstream_symbol=spec.primary_symbol,
+                            curated=True,
+                        ),
+                    )
+                )
+                seen_symbols.add(spec.symbol)
+
+        curated_ranked.sort(key=lambda pair: pair[0])
+        curated_hits = [item for _, item in curated_ranked]
+
+        if len(cleaned) < 2:
+            return MarketSearchResponse(query=cleaned, results=curated_hits[:bounded_limit])
+
+        async def _load_live_hits() -> list[SearchResultItem]:
+            yahoo_hits: list[SearchResultItem] = []
+            binance_hits: list[SearchResultItem] = []
+
+            yahoo = self._providers.get("yahoo")
+            binance_map_task = self._get_binance_usdt_map()
+            yahoo_task = (
+                yahoo.search_instruments(cleaned, limit=bounded_limit)
+                if isinstance(yahoo, YahooFinanceProvider)
+                else asyncio.sleep(0, result=[])
+            )
+            usdt_map, raw_yahoo = await asyncio.gather(
+                binance_map_task, yahoo_task, return_exceptions=True
+            )
+
+            if isinstance(raw_yahoo, list):
+                for hit in raw_yahoo:
+                    curated_match = find_curated_by_upstream(hit.symbol)
+                    if curated_match is not None:
+                        continue
+                    group_map: dict[str, tuple[CatalogGroup, str]] = {
+                        "INDEX": ("indices", "Equity Index"),
+                        "FUTURE": ("commodities", "Commodity Futures"),
+                        "CRYPTOCURRENCY": ("crypto", "Crypto 24/7"),
+                        "ETF": ("etfs", "ETF"),
+                    }
+                    asset_map = {
+                        "INDEX": "equity_index",
+                        "FUTURE": "continuous_futures",
+                        "CRYPTOCURRENCY": "crypto_spot",
+                        "ETF": "etf",
+                    }
+                    grp, cat = group_map.get(hit.quote_type, ("etfs", "ETF"))
+                    ac = asset_map.get(hit.quote_type, "etf")
+                    if hit.quote_type == "ETF" and any(
+                        kw in f"{hit.name} {hit.symbol}".lower()
+                        for kw in ("bitcoin", "ethereum", "solana", "xrp", "crypto", "btc")
+                    ):
+                        grp = "crypto_etfs"
+                        cat = "Crypto ETF"
+                    yahoo_hits.append(
+                        SearchResultItem(
+                            symbol=hit.symbol,
+                            name=hit.name,
+                            category=cat,
+                            group=grp,
+                            asset_class=ac,  # type: ignore[arg-type]
+                            currency="USD",
+                            decimals=2,
+                            provider="yahoo",
+                            upstream_symbol=hit.symbol,
+                            exchange=hit.exchange,
+                            curated=False,
+                        )
+                    )
+
+            if isinstance(usdt_map, dict):
+                for base, b_sym in usdt_map.items():
+                    if upper_q not in base and upper_q not in b_sym:
+                        continue
+                    canonical = f"{base}USD"
+                    if get_instrument(canonical) is not None:
+                        continue
+                    binance_hits.append(
+                        SearchResultItem(
+                            symbol=canonical,
+                            name=f"{base} Spot",
+                            category="Crypto 24/7",
+                            group="crypto",
+                            asset_class="crypto_spot",
+                            currency="USD",
+                            decimals=4,
+                            provider="binance",
+                            upstream_symbol=b_sym,
+                            exchange="Binance",
+                            curated=False,
+                        )
+                    )
+                    if len(binance_hits) >= bounded_limit:
+                        break
+
+            return yahoo_hits + binance_hits
+
+        cache_res = await self._search_cache.get_or_load(
+            key=f"search:{upper_q}:{bounded_limit}",
+            ttl_seconds=self._search_cache_ttl_seconds,
+            loader=_load_live_hits,
+        )
+
+        combined = list(curated_hits)
+        for item in cache_res.value:
+            if item.symbol in seen_symbols:
+                continue
+            seen_symbols.add(item.symbol)
+            combined.append(item)
+            if len(combined) >= bounded_limit:
+                break
+
+        return MarketSearchResponse(query=cleaned, results=combined[:bounded_limit])

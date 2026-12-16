@@ -32,16 +32,24 @@ class Settings(BaseSettings):
     app_env: str = "local"
     cors_origins: Annotated[list[str], NoDecode] = ["*"]
     http_timeout_seconds: float = 8.0
-    quote_ttl_seconds: int = 30
+    quote_ttl_seconds: int = 60
+    quote_concurrency: int = 12
     stale_max_age_seconds: int = 86400
     yahoo_base_urls: Annotated[list[str], NoDecode] = [
         "https://query1.finance.yahoo.com",
         "https://query2.finance.yahoo.com",
     ]
-    binance_base_url: str = "https://api.binance.com"
+    binance_base_url: str = ""
+    binance_base_urls: Annotated[list[str], NoDecode] = [
+        "https://api.binance.com",
+        "https://data-api.binance.vision",
+    ]
     history_gcs_bucket: str = ""
     history_gcs_prefix: str = "local"
     history_local_dir: str = ""
+    ondemand_gcs_prefix: str = ""
+    ondemand_history_ttl_seconds: int = 86400
+    ondemand_http_timeout_seconds: float = 15.0
     portfolio_gcs_bucket: str = ""
     portfolio_gcs_prefix: str = ""
     portfolio_local_dir: str = ""
@@ -49,13 +57,31 @@ class Settings(BaseSettings):
     gcs_access_token: str = ""
     history_cache_ttl_seconds: int = 600
     history_stale_after_seconds: int = 129600
+    daily_cache_max_entries: int = 160
+    derived_cache_max_entries: int = 320
+    search_cache_ttl_seconds: int = 300
     sync_http_timeout_seconds: float = 30.0
+    sync_concurrency: int = 6
     log_level: str = "INFO"
 
-    @field_validator("cors_origins", "yahoo_base_urls", mode="before")
+    @field_validator("cors_origins", "yahoo_base_urls", "binance_base_urls", mode="before")
     @classmethod
     def _validate_list_field(cls, value: str | list[str]) -> list[str]:
         return _parse_str_list(value)
+
+    @property
+    def effective_binance_base_urls(self) -> list[str]:
+        single = self.binance_base_url.strip()
+        if single:
+            return [single]
+        return self.binance_base_urls or [
+            "https://api.binance.com",
+            "https://data-api.binance.vision",
+        ]
+
+    @property
+    def effective_ondemand_gcs_prefix(self) -> str:
+        return self.ondemand_gcs_prefix.strip() or self.history_gcs_prefix.strip()
 
     @property
     def effective_portfolio_gcs_bucket(self) -> str:

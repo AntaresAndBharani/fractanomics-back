@@ -248,12 +248,19 @@ try {
                             age           = 14
                             matchesPrefix = @("pr-previews/")
                         }
+                    },
+                    @{
+                        action    = @{ type = "Delete" }
+                        condition = @{
+                            age           = 30
+                            matchesPrefix = @("cert/candles-ondemand/", "prod/candles-ondemand/")
+                        }
                     }
                 )
             }
         }
         $lifecycleFile = New-Utf8NoBomJsonFile -Data $lifecycleConfig
-        Write-Host "==> [GCP] Applying 14-day pr-previews/ lifecycle rule to 'gs://$HistoryBucket'..."
+        Write-Host "==> [GCP] Applying 14-day pr-previews/ and 30-day candles-ondemand/ lifecycle rules to 'gs://$HistoryBucket'..."
         Invoke-External -Command "gcloud" -Arguments @(
             "storage", "buckets", "update", "gs://$HistoryBucket",
             "--lifecycle-file=$lifecycleFile",
@@ -309,14 +316,14 @@ try {
             "--project=$Project"
         ) -QuietOutput | Out-Null
 
-        $portfolioPrefixCond = "resource.name.startsWith('projects/_/buckets/$HistoryBucket/objects/cert/portfolios/') || resource.name.startsWith('projects/_/buckets/$HistoryBucket/objects/prod/portfolios/') || resource.name.startsWith('projects/_/buckets/$HistoryBucket/objects/pr-previews/')"
+        $portfolioPrefixCond = "resource.name.startsWith('projects/_/buckets/$HistoryBucket/objects/cert/portfolios/') || resource.name.startsWith('projects/_/buckets/$HistoryBucket/objects/prod/portfolios/') || resource.name.startsWith('projects/_/buckets/$HistoryBucket/objects/cert/candles-ondemand/') || resource.name.startsWith('projects/_/buckets/$HistoryBucket/objects/prod/candles-ondemand/') || resource.name.startsWith('projects/_/buckets/$HistoryBucket/objects/pr-previews/')"
         $portfolioIamFlagsFile = New-Utf8NoBomJsonFile -Data @{
             "--member"    = "serviceAccount:$RuntimeSaEmail"
             "--role"      = "roles/storage.objectUser"
             "--condition" = "expression=$portfolioPrefixCond,title=fractanomics_portfolio_prefixes"
             "--project"   = $Project
         }
-        Write-Host "    Granting conditional roles/storage.objectUser on portfolio prefixes to $RuntimeSaEmail..."
+        Write-Host "    Granting conditional roles/storage.objectUser on portfolio and on-demand prefixes to $RuntimeSaEmail..."
         Invoke-External -Command "gcloud" -Arguments @(
             "storage", "buckets", "add-iam-policy-binding", "gs://$HistoryBucket",
             "--flags-file=$portfolioIamFlagsFile"

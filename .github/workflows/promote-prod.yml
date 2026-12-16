@@ -105,7 +105,7 @@ jobs:
             --platform=managed
             --allow-unauthenticated
             --port=8080
-            --memory=512Mi
+            --memory=1Gi
             --cpu=1
             --min-instances=0
             --max-instances=5
@@ -179,9 +179,9 @@ jobs:
             --project="${{ vars.GCP_PROJECT_ID }}"
             --command=python
             --args="-m,app.sync"
-            --task-timeout=300s
+            --task-timeout=900s
             --max-retries=2
-            --memory=512Mi
+            --memory=1Gi
             --cpu=1
             --set-env-vars="$ENV_VARS"
           )

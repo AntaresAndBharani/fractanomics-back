@@ -83,7 +83,7 @@ jobs:
           docker push "${IMAGE_BASE}:${TAG}"
           IMAGE_REF="$(docker inspect --format='{{index .RepoDigests 0}}' "${IMAGE_BASE}:${TAG}")"
 
-          ENV_VARS="APP_ENV=cert,PORTFOLIO_GCS_PREFIX=pr-previews/${TAG}"
+          ENV_VARS="APP_ENV=cert,PORTFOLIO_GCS_PREFIX=pr-previews/${TAG},ONDEMAND_GCS_PREFIX=pr-previews/${TAG}"
           if [ -n "${{ vars.HISTORY_GCS_BUCKET }}" ]; then
             ENV_VARS="${ENV_VARS},HISTORY_GCS_BUCKET=${{ vars.HISTORY_GCS_BUCKET }},HISTORY_GCS_PREFIX=cert"
           fi
@@ -97,7 +97,7 @@ jobs:
             --no-traffic
             --tag="$TAG"
             --port=8080
-            --memory=512Mi
+            --memory=1Gi
             --cpu=1
             --min-instances=0
             --max-instances=2

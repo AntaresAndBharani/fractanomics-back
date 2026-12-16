@@ -3,9 +3,9 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.instruments import get_instrument
+from app.instruments import AssetClass, CatalogGroup, validate_dynamic_symbol
 
 CandleFlag = Literal["synthetic_ohlc", "roll_suspect"]
 CURRENT_SCHEMA_VERSION = 2
@@ -46,6 +46,60 @@ class DailyHistorySnapshot(BaseModel):
     upstream_symbol: str
     synced_at: datetime
     candles: list[Candle]
+    # Optional self-describing metadata (populated on dynamic on-demand snapshots).
+    name: str | None = None
+    category: str | None = None
+    currency: str | None = None
+    asset_class: AssetClass | None = None
+    group: CatalogGroup | None = None
+    decimals: int | None = None
+    trading_days_per_week: Literal[5, 7] | None = None
+
+
+class CatalogInstrument(BaseModel):
+    """Static or dynamic instrument metadata returned by GET /api/v1/markets/catalog."""
+
+    symbol: str
+    name: str
+    category: str
+    group: CatalogGroup
+    asset_class: AssetClass
+    currency: str = "USD"
+    decimals: int = 2
+    provider: str
+    upstream_symbol: str
+    default_pinned: bool = False
+    curated: bool = True
+
+
+class CatalogResponse(BaseModel):
+    """Response payload for GET /api/v1/markets/catalog."""
+
+    count: int
+    instruments: list[CatalogInstrument]
+
+
+class SearchResultItem(BaseModel):
+    """Eligible instrument discovery item returned by GET /api/v1/markets/search."""
+
+    symbol: str
+    name: str
+    category: str
+    group: CatalogGroup
+    asset_class: AssetClass
+    currency: str = "USD"
+    decimals: int = 2
+    provider: str
+    upstream_symbol: str
+    exchange: str | None = None
+    curated: bool = False
+
+
+class MarketSearchResponse(BaseModel):
+    """Response payload for GET /api/v1/markets/search."""
+
+    query: str
+    results: list[SearchResultItem]
 
 
 class InstrumentSummary(BaseModel):
@@ -57,6 +111,10 @@ class InstrumentSummary(BaseModel):
     provider: str
     upstream_symbol: str
     decimals: int
+    currency: str = "USD"
+    group: CatalogGroup = "indices"
+    asset_class: AssetClass = "equity_index"
+    default_pinned: bool = False
     price: float
     change: float
     change_percent: float
@@ -83,6 +141,7 @@ class CandlesResponse(BaseModel):
     provider: str
     upstream_symbol: str
     decimals: int
+    currency: str = "USD"
     stale: bool = False
     warning: str | None = None
     updated_at: datetime
@@ -116,7 +175,7 @@ class PortfolioInterval(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
 
     interval_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
-    symbol: str = Field(min_length=1, max_length=20)
+    symbol: str = Field(min_length=1, max_length=24)
     strategy_id: Literal["norm200_1s"] = "norm200_1s"
     strategy_params: PortfolioStrategyParams
     added_at: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
@@ -128,10 +187,7 @@ class PortfolioInterval(BaseModel):
 
     @model_validator(mode="after")
     def _validate_interval(self) -> PortfolioInterval:
-        normalized = self.symbol.strip().upper()
-        if get_instrument(normalized) is None:
-            raise ValueError(f"Unsupported portfolio symbol '{self.symbol}'.")
-        self.symbol = normalized
+        self.symbol = validate_dynamic_symbol(self.symbol)
 
         try:
             added_date = date.fromisoformat(self.added_at)
@@ -156,6 +212,27 @@ class PortfolioInterval(BaseModel):
         return self
 
 
+class CustomPortfolioInstrument(BaseModel):
+    """Persisted metadata for user-added on-demand assets synced in workspace."""
+
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
+
+    symbol: str = Field(min_length=1, max_length=24)
+    name: str = Field(min_length=1, max_length=120)
+    category: str = Field(min_length=1, max_length=64)
+    group: CatalogGroup = "etfs"
+    asset_class: AssetClass = "etf"
+    currency: str = Field(default="USD", min_length=1, max_length=12)
+    decimals: int = Field(default=2, ge=0, le=8)
+    provider: str = Field(default="yahoo", min_length=1, max_length=32)
+    upstream_symbol: str = Field(min_length=1, max_length=32)
+
+    @field_validator("symbol")
+    @classmethod
+    def _clean_symbol(cls, value: str) -> str:
+        return validate_dynamic_symbol(value)
+
+
 class PortfolioDocument(BaseModel):
     """Canonical workspace portfolio document persisted per hashed workspace key."""
 
@@ -164,6 +241,22 @@ class PortfolioDocument(BaseModel):
     schema_version: int = Field(default=PORTFOLIO_SCHEMA_VERSION, ge=1, le=1)
     updated_at: datetime
     intervals: list[PortfolioInterval] = Field(default_factory=list, max_length=500)
+    pinned_symbols: list[str] = Field(default_factory=list, max_length=200)
+    custom_instruments: list[CustomPortfolioInstrument] = Field(
+        default_factory=list, max_length=200
+    )
+
+    @field_validator("pinned_symbols")
+    @classmethod
+    def _validate_pinned_symbols(cls, values: list[str]) -> list[str]:
+        seen: set[str] = set()
+        deduped: list[str] = []
+        for raw in values:
+            sym = validate_dynamic_symbol(raw)
+            if sym not in seen:
+                seen.add(sym)
+                deduped.append(sym)
+        return deduped
 
     @model_validator(mode="after")
     def _validate_intervals(self) -> PortfolioDocument:
@@ -201,6 +294,14 @@ class PortfolioDocument(BaseModel):
                         f"ACTIVE interval for '{sym}' ({active[0].added_at}) overlaps "
                         f"prior closed interval ending {last_closed.removed_at}."
                     )
+
+        seen_custom: set[str] = set()
+        deduped_custom: list[CustomPortfolioInstrument] = []
+        for custom in self.custom_instruments:
+            if custom.symbol not in seen_custom:
+                seen_custom.add(custom.symbol)
+                deduped_custom.append(custom)
+        self.custom_instruments = deduped_custom
 
         return self
 
