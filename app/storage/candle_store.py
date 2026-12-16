@@ -13,6 +13,7 @@ from urllib.parse import quote
 import httpx
 
 from app.config import Settings
+from app.instruments import validate_dynamic_symbol
 from app.models import DailyHistorySnapshot
 from app.storage.gcs_auth import (
     DEFAULT_METADATA_TOKEN_URL,
@@ -42,12 +43,13 @@ def _normalize_prefix(prefix: str) -> str:
     return prefix.strip().strip("/")
 
 
-def _object_key(prefix: str, symbol: str) -> str:
-    clean_symbol = symbol.strip().upper()
+def _object_key(prefix: str, symbol: str, folder: str = "candles/1D") -> str:
+    clean_symbol = validate_dynamic_symbol(symbol)
     clean_prefix = _normalize_prefix(prefix)
+    clean_folder = folder.strip().strip("/") or "candles/1D"
     if clean_prefix:
-        return f"{clean_prefix}/candles/1D/{clean_symbol}.json.gz"
-    return f"candles/1D/{clean_symbol}.json.gz"
+        return f"{clean_prefix}/{clean_folder}/{clean_symbol}.json.gz"
+    return f"{clean_folder}/{clean_symbol}.json.gz"
 
 
 def _decode_gzip_json(raw_bytes: bytes) -> DailyHistorySnapshot:
@@ -86,12 +88,22 @@ class NullCandleStore:
 class LocalFileCandleStore:
     """Local filesystem store using atomic gzipped JSON files for offline development."""
 
-    def __init__(self, base_dir: str | Path, prefix: str = "local") -> None:
+    def __init__(
+        self,
+        base_dir: str | Path,
+        prefix: str = "local",
+        folder: str = "candles/1D",
+    ) -> None:
         self._base_dir = Path(base_dir)
         self._prefix = prefix
+        self._folder = folder
 
     def _path_for(self, symbol: str) -> Path:
-        return self._base_dir / _object_key(self._prefix, symbol)
+        try:
+            key = _object_key(self._prefix, symbol, self._folder)
+        except ValueError as exc:
+            raise CandleStoreError(str(exc)) from exc
+        return self._base_dir / key
 
     def _read_sync(self, path: Path) -> DailyHistorySnapshot | None:
         if not path.exists():
@@ -138,6 +150,7 @@ class GcsCandleStore:
         storage_base_url: str = _DEFAULT_STORAGE_BASE_URL,
         clock: Callable[[], float] | None = None,
         token_provider: GcsTokenProvider | None = None,
+        folder: str = "candles/1D",
     ) -> None:
         clean_bucket = bucket.strip()
         if not clean_bucket:
@@ -145,6 +158,7 @@ class GcsCandleStore:
         self._client = client
         self._bucket = clean_bucket
         self._prefix = prefix
+        self._folder = folder
         self._storage_base_url = storage_base_url.rstrip("/")
         self._token_provider = token_provider or GcsTokenProvider(
             client=client,
@@ -179,14 +193,20 @@ class GcsCandleStore:
         except GcsTokenError as exc:
             raise CandleStoreError(str(exc)) from exc
 
+    def _safe_key(self, symbol: str) -> str:
+        try:
+            return _object_key(self._prefix, symbol, self._folder)
+        except ValueError as exc:
+            raise CandleStoreError(str(exc)) from exc
+
     def _download_url(self, symbol: str) -> str:
         bucket_enc = quote(self._bucket, safe="")
-        obj_enc = quote(_object_key(self._prefix, symbol), safe="")
+        obj_enc = quote(self._safe_key(symbol), safe="")
         return f"{self._storage_base_url}/download/storage/v1/b/{bucket_enc}/o/{obj_enc}?alt=media"
 
     def _upload_url(self, symbol: str) -> str:
         bucket_enc = quote(self._bucket, safe="")
-        obj_enc = quote(_object_key(self._prefix, symbol), safe="")
+        obj_enc = quote(self._safe_key(symbol), safe="")
         return (
             f"{self._storage_base_url}/upload/storage/v1/b/{bucket_enc}/o"
             f"?uploadType=media&name={obj_enc}"
@@ -214,7 +234,7 @@ class GcsCandleStore:
                 "GCS 404 loading '%s' (bucket=%s, key=%s, final_url=%s, body=%s)",
                 symbol,
                 self._bucket,
-                _object_key(self._prefix, symbol),
+                self._safe_key(symbol),
                 str(response.url),
                 snippet,
             )
@@ -271,10 +291,36 @@ def build_candle_store(
             prefix=settings.history_gcs_prefix,
             access_token=settings.gcs_access_token,
             token_provider=token_provider,
+            folder="candles/1D",
         )
     if settings.history_local_dir.strip():
         return LocalFileCandleStore(
             base_dir=settings.history_local_dir,
             prefix=settings.history_gcs_prefix,
+            folder="candles/1D",
+        )
+    return NullCandleStore()
+
+
+def build_ondemand_candle_store(
+    settings: Settings,
+    client: httpx.AsyncClient,
+    token_provider: GcsTokenProvider | None = None,
+) -> CandleStore:
+    """Instantiate the isolated persistent 1D cache for user-searched on-demand instruments."""
+    if settings.history_gcs_bucket.strip():
+        return GcsCandleStore(
+            client=client,
+            bucket=settings.history_gcs_bucket,
+            prefix=settings.effective_ondemand_gcs_prefix,
+            access_token=settings.gcs_access_token,
+            token_provider=token_provider,
+            folder="candles-ondemand/1D",
+        )
+    if settings.history_local_dir.strip():
+        return LocalFileCandleStore(
+            base_dir=settings.history_local_dir,
+            prefix=settings.effective_ondemand_gcs_prefix,
+            folder="candles-ondemand/1D",
         )
     return NullCandleStore()

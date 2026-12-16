@@ -197,19 +197,27 @@ def test_detect_tail_continuity_gap_and_prune_unclosed_existing() -> None:
         Candle(time=_ts(1933, 3, 15), open=6.0, high=6.0, low=6.0, close=6.0),
         Candle(time=_ts(2026, 11, 20), open=100.0, high=101.0, low=99.0, close=100.5),
     ]
-    # Normal 3-day weekend / 4-day holiday stitch (5 days <= 7): ok
+    # Normal weekend / holiday stitch (5 days <= 12): ok
     ok_tail = [Candle(time=_ts(2026, 11, 25), open=101.0, high=102.0, low=100.0, close=101.5)]
     has_gap, gap_days = detect_tail_continuity_gap(existing_5d, ok_tail, trading_days_per_week=5)
     assert has_gap is False
     assert gap_days == 5
 
-    # Missed 12-day gap at stitch boundary: triggers escalation
-    gappy_tail = [Candle(time=_ts(2026, 12, 2), open=101.0, high=102.0, low=100.0, close=101.5)]
+    # 10-day China Golden Week / Lunar New Year holiday gap (10 <= 12): ok
+    holiday_tail = [Candle(time=_ts(2026, 11, 30), open=101.0, high=102.0, low=100.0, close=101.5)]
+    has_holiday_gap, holiday_days = detect_tail_continuity_gap(
+        existing_5d, holiday_tail, trading_days_per_week=5
+    )
+    assert has_holiday_gap is False
+    assert holiday_days == 10
+
+    # Missed 14-day gap at stitch boundary (> 12): triggers escalation
+    gappy_tail = [Candle(time=_ts(2026, 12, 4), open=101.0, high=102.0, low=100.0, close=101.5)]
     has_gap2, gap_days2 = detect_tail_continuity_gap(
         existing_5d, gappy_tail, trading_days_per_week=5
     )
     assert has_gap2 is True
-    assert gap_days2 == 12
+    assert gap_days2 == 14
 
     # 24/7 crypto: 3-day stitch gap > 2 days triggers
     crypto_existing = [
@@ -239,3 +247,61 @@ def test_detect_tail_continuity_gap_and_prune_unclosed_existing() -> None:
     )
     assert [c.time for c in cleaned] == [_ts(2026, 12, 12)]
     assert int(today.timestamp()) >= today_epoch
+
+
+def test_etf_exempt_from_roll_suspect_and_split_mismatch_detector() -> None:
+    from app.providers.quality import detect_split_adjustment_mismatch
+
+    candles = [
+        Candle(time=_ts(2026, 1, 5), open=100.0, high=101.0, low=99.0, close=100.0),
+        Candle(time=_ts(2026, 1, 6), open=112.0, high=113.0, low=111.0, close=112.5),
+        Candle(time=_ts(2026, 1, 7), open=113.0, high=114.0, low=112.0, close=113.5),
+    ]
+    etf_annotated = annotate_daily_candles(candles, asset_class="etf")
+    assert all(c.flags == [] for c in etf_annotated)
+
+    split_incoming = [
+        Candle(time=_ts(2026, 1, 6), open=28.0, high=28.5, low=27.8, close=28.125),
+        Candle(time=_ts(2026, 1, 7), open=28.2, high=28.7, low=28.0, close=28.4),
+    ]
+    assert detect_split_adjustment_mismatch(candles, split_incoming) is True
+    assert detect_split_adjustment_mismatch(candles, candles[1:]) is False
+
+
+async def test_yahoo_maps_east_of_utc_sessions_to_local_exchange_dates() -> None:
+    # Sydney Monday 2026-12-14 10:00 AEDT (UTC+11) == 2026-12-13 23:00 UTC!
+    sydney_open_utc = _ts(2026, 12, 13, 23 * 3600)
+    payload = {
+        "chart": {
+            "result": [
+                {
+                    "meta": {
+                        "instrumentType": "INDEX",
+                        "exchangeTimezoneName": "Australia/Sydney",
+                        "gmtoffset": 39600,
+                        "regularMarketPrice": 8721.8,
+                    },
+                    "timestamp": [sydney_open_utc],
+                    "indicators": {
+                        "quote": [
+                            {
+                                "open": [8700.0],
+                                "high": [8750.0],
+                                "low": [8690.0],
+                                "close": [8721.8],
+                                "volume": [500000.0],
+                            }
+                        ]
+                    },
+                }
+            ],
+            "error": None,
+        }
+    }
+    later_ts = float(_ts(2026, 12, 15, 12 * 3600))
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json=payload))
+    ) as client:
+        provider = YahooFinanceProvider(client=client, clock=lambda: later_ts)
+        bars = await provider.fetch_daily_candles("^AXJO", full_history=False)
+    assert [c.time for c in bars] == [_ts(2026, 12, 14)]

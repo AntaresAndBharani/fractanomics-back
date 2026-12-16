@@ -284,13 +284,20 @@ JSON
           "age": 14,
           "matchesPrefix": ["pr-previews/"]
         }
+      },
+      {
+        "action": { "type": "Delete" },
+        "condition": {
+          "age": 30,
+          "matchesPrefix": ["cert/candles-ondemand/", "prod/candles-ondemand/"]
+        }
       }
     ]
   }
 }
 JSON
   LIFECYCLE_PATH="$(native_path "$LIFECYCLE_FILE")"
-  echo "==> [GCP] Applying 14-day pr-previews/ lifecycle rule to 'gs://${HISTORY_BUCKET}'..."
+  echo "==> [GCP] Applying 14-day pr-previews/ and 30-day candles-ondemand/ lifecycle rules to 'gs://${HISTORY_BUCKET}'..."
   run gcloud storage buckets update "gs://${HISTORY_BUCKET}" \
     --lifecycle-file="$LIFECYCLE_PATH" \
     --project="$GCP_PROJECT_ID"
@@ -330,7 +337,7 @@ JSON
     --condition=None \
     --project="$GCP_PROJECT_ID" >/dev/null
 
-  PORTFOLIO_PREFIX_COND="resource.name.startsWith('projects/_/buckets/${HISTORY_BUCKET}/objects/cert/portfolios/') || resource.name.startsWith('projects/_/buckets/${HISTORY_BUCKET}/objects/prod/portfolios/') || resource.name.startsWith('projects/_/buckets/${HISTORY_BUCKET}/objects/pr-previews/')"
+  PORTFOLIO_PREFIX_COND="resource.name.startsWith('projects/_/buckets/${HISTORY_BUCKET}/objects/cert/portfolios/') || resource.name.startsWith('projects/_/buckets/${HISTORY_BUCKET}/objects/prod/portfolios/') || resource.name.startsWith('projects/_/buckets/${HISTORY_BUCKET}/objects/cert/candles-ondemand/') || resource.name.startsWith('projects/_/buckets/${HISTORY_BUCKET}/objects/prod/candles-ondemand/') || resource.name.startsWith('projects/_/buckets/${HISTORY_BUCKET}/objects/pr-previews/')"
   PORTFOLIO_IAM_FLAGS_FILE="$(mktemp)"
   cat >"$PORTFOLIO_IAM_FLAGS_FILE" <<JSON
 {
@@ -341,7 +348,7 @@ JSON
 }
 JSON
   PORTFOLIO_IAM_FLAGS_PATH="$(native_path "$PORTFOLIO_IAM_FLAGS_FILE")"
-  echo "    Granting conditional roles/storage.objectUser on portfolio prefixes to ${RUNTIME_SA_EMAIL}..."
+  echo "    Granting conditional roles/storage.objectUser on portfolio and on-demand prefixes to ${RUNTIME_SA_EMAIL}..."
   run gcloud storage buckets add-iam-policy-binding "gs://${HISTORY_BUCKET}" \
     --flags-file="$PORTFOLIO_IAM_FLAGS_PATH" >/dev/null
 

@@ -4,13 +4,17 @@ import asyncio
 import math
 import time
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from urllib.parse import quote
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 
+from app.instruments import AssetClass, CatalogGroup, validate_dynamic_symbol
 from app.models import Candle, CandleFlag
 from app.providers.base import ProviderError, QuoteSnapshot
-from app.providers.resample import floor_utc_day, normalize_daily_candles
+from app.providers.resample import floor_utc_day, normalize_daily_candles, utc_date_to_epoch
 
 _USER_AGENT = "Mozilla/5.0"
 _BROWSER_USER_AGENT = (
@@ -20,6 +24,31 @@ _BROWSER_USER_AGENT = (
 # Yahoo Finance silently downgrades interval=1d&range=max to quarterly/monthly bars.
 # Explicit period1/period2 preserves true 1d granularity back to 1927 (^GSPC).
 _FULL_HISTORY_PERIOD1 = -2208988800  # 1900-01-01T00:00:00Z
+_ALLOWED_YAHOO_QUOTE_TYPES = frozenset({"INDEX", "ETF", "FUTURE", "CRYPTOCURRENCY"})
+
+
+class UnsupportedInstrumentError(ProviderError):
+    """Raised when a dynamic ticker resolves to a disallowed instrument type (e.g. EQUITY/FX)."""
+
+
+@dataclass(frozen=True, slots=True)
+class YahooSearchHit:
+    symbol: str
+    name: str
+    quote_type: str
+    exchange: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class YahooResolvedMeta:
+    symbol: str
+    name: str
+    instrument_type: str
+    currency: str
+    decimals: int
+    asset_class: AssetClass
+    group: CatalogGroup
+    category: str
 
 
 def _to_finite_float(value: object) -> float | None:
@@ -48,6 +77,59 @@ def _extract_regular_trading_period(meta: dict[str, object]) -> tuple[int | None
     return int(start_f), int(end_f)
 
 
+def _resolve_exchange_tz(meta: dict[str, object]) -> tzinfo:
+    """Resolve exchange timezone so east-of-UTC daily sessions map to local exchange dates."""
+    if str(meta.get("instrumentType") or "").upper() == "CRYPTOCURRENCY":
+        return UTC
+    tz_name = meta.get("exchangeTimezoneName")
+    if isinstance(tz_name, str) and tz_name.strip():
+        try:
+            return ZoneInfo(tz_name.strip())
+        except ZoneInfoNotFoundError:
+            pass
+    gmtoffset = _to_finite_float(meta.get("gmtoffset"))
+    if gmtoffset is not None:
+        return timezone(timedelta(seconds=int(gmtoffset)))
+    return UTC
+
+
+def _infer_decimals(price: float | None) -> int:
+    if price is None or price <= 0:
+        return 2
+    if price >= 10:
+        return 2
+    if price >= 1:
+        return 3
+    if price >= 0.05:
+        return 4
+    return 6
+
+
+def _classify_yahoo_instrument(
+    instrument_type: str,
+    name: str,
+    symbol: str,
+) -> tuple[AssetClass, CatalogGroup, str]:
+    upper_type = instrument_type.strip().upper()
+    if upper_type == "INDEX":
+        return "equity_index", "indices", "Equity Index"
+    if upper_type == "FUTURE":
+        return "continuous_futures", "commodities", "Commodity Futures"
+    if upper_type == "CRYPTOCURRENCY":
+        return "crypto_spot", "crypto", "Crypto 24/7"
+    if upper_type == "ETF":
+        lowered = f"{name} {symbol}".lower()
+        if any(
+            kw in lowered
+            for kw in ("bitcoin", "ethereum", "solana", "xrp", "crypto", "btc", "eth ")
+        ):
+            return "etf", "crypto_etfs", "Crypto ETF"
+        return "etf", "etfs", "ETF"
+    raise UnsupportedInstrumentError(
+        f"Instrument type '{instrument_type or 'UNKNOWN'}' is not permitted for '{symbol}'."
+    )
+
+
 def _parse_yahoo_chart(
     payload: object,
     *,
@@ -72,7 +154,9 @@ def _parse_yahoo_chart(
     meta: dict[str, object] = meta_raw if isinstance(meta_raw, dict) else {}
     reg_start, reg_end = _extract_regular_trading_period(meta)
     effective_now = now_ts if now_ts is not None else time.time()
+    exchange_tz = _resolve_exchange_tz(meta)
     today_utc_epoch = floor_utc_day(int(effective_now))
+    today_local_date = datetime.fromtimestamp(effective_now, tz=exchange_tz).date()
 
     timestamps_raw = result.get("timestamp")
     timestamps: Sequence[object] = timestamps_raw if isinstance(timestamps_raw, list) else []
@@ -107,14 +191,16 @@ def _parse_yahoo_chart(
         ):
             continue
         ts = int(ts_raw)
+        local_date = datetime.fromtimestamp(ts, tz=exchange_tz).date()
+        canonical_ts = utc_date_to_epoch(local_date) if sanitize_daily else ts
 
         if drop_unclosed_daily:
             if reg_start is not None and reg_end is not None:
                 if (effective_now < reg_end and ts >= reg_start) or (
-                    floor_utc_day(ts) > today_utc_epoch
+                    local_date > today_local_date and floor_utc_day(ts) > today_utc_epoch
                 ):
                     continue
-            elif floor_utc_day(ts) >= today_utc_epoch:
+            elif local_date >= today_local_date:
                 continue
 
         o = _to_finite_float(open_seq[idx])
@@ -145,8 +231,8 @@ def _parse_yahoo_chart(
 
         v_raw = vol_seq[idx] if idx < len(vol_seq) else 0.0
         v = _to_finite_float(v_raw)
-        deduped[ts] = Candle(
-            time=ts,
+        deduped[canonical_ts] = Candle(
+            time=canonical_ts,
             open=o_clean,
             high=h_clean,
             low=l_clean,
@@ -160,7 +246,7 @@ def _parse_yahoo_chart(
 
 
 class YahooFinanceProvider:
-    """Async market data provider backed by Yahoo Finance v8 chart API."""
+    """Async market data provider backed by Yahoo Finance v8 chart & v1 search APIs."""
 
     name = "yahoo"
 
@@ -228,6 +314,7 @@ class YahooFinanceProvider:
         period2: int | None = None,
         sanitize_daily: bool = False,
         drop_unclosed_daily: bool = False,
+        timeout_seconds: float | None = None,
     ) -> tuple[dict[str, object] | None, list[Candle] | None, bool, list[str]]:
         errors: list[str] = []
         saw_auth_or_rate_limit = False
@@ -250,7 +337,12 @@ class YahooFinanceProvider:
         for base_url in self._base_urls:
             url = f"{base_url}/v8/finance/chart/{encoded_symbol}"
             try:
-                response = await self._client.get(url, params=params, headers=headers)
+                if timeout_seconds is not None:
+                    response = await self._client.get(
+                        url, params=params, headers=headers, timeout=timeout_seconds
+                    )
+                else:
+                    response = await self._client.get(url, params=params, headers=headers)
             except httpx.HTTPError as exc:
                 errors.append(f"{base_url}: {exc}")
                 continue
@@ -286,6 +378,7 @@ class YahooFinanceProvider:
         period2: int | None = None,
         sanitize_daily: bool = False,
         drop_unclosed_daily: bool = False,
+        timeout_seconds: float | None = None,
     ) -> tuple[dict[str, object], list[Candle]]:
         encoded = quote(upstream_symbol, safe="")
         initial_crumb = self._crumb
@@ -298,6 +391,7 @@ class YahooFinanceProvider:
             period2=period2,
             sanitize_daily=sanitize_daily,
             drop_unclosed_daily=drop_unclosed_daily,
+            timeout_seconds=timeout_seconds,
         )
         if meta is not None and candles is not None:
             return meta, candles
@@ -314,6 +408,7 @@ class YahooFinanceProvider:
                     period2=period2,
                     sanitize_daily=sanitize_daily,
                     drop_unclosed_daily=drop_unclosed_daily,
+                    timeout_seconds=timeout_seconds,
                 )
                 if meta is not None and candles is not None:
                     return meta, candles
@@ -341,15 +436,157 @@ class YahooFinanceProvider:
         if prev_close is None or prev_close <= 0:
             prev_close = price
 
+        raw_currency = meta.get("currency")
+        currency = (
+            raw_currency.strip().upper()
+            if isinstance(raw_currency, str) and raw_currency.strip()
+            else None
+        )
         change = price - prev_close
         change_percent = (change / prev_close) * 100.0 if prev_close > 0 else 0.0
-        return QuoteSnapshot(price=price, change=change, change_percent=change_percent)
+        return QuoteSnapshot(
+            price=price,
+            change=change,
+            change_percent=change_percent,
+            currency=currency,
+        )
+
+    async def resolve_instrument_meta(
+        self,
+        upstream_symbol: str,
+        *,
+        timeout_seconds: float | None = None,
+    ) -> YahooResolvedMeta:
+        """Fetch chart metadata for an on-demand Yahoo symbol and verify allowed asset class."""
+        meta, candles = await self._request_chart(
+            upstream_symbol,
+            "1d",
+            "5d",
+            timeout_seconds=timeout_seconds,
+        )
+        instrument_type = str(meta.get("instrumentType") or "").strip().upper()
+        if instrument_type not in _ALLOWED_YAHOO_QUOTE_TYPES:
+            msg_type = instrument_type or "UNKNOWN"
+            raise UnsupportedInstrumentError(
+                f"Yahoo symbol '{upstream_symbol}' has unsupported type '{msg_type}'."
+            )
+        raw_sym = str(meta.get("symbol") or upstream_symbol).strip().upper()
+        try:
+            clean_sym = validate_dynamic_symbol(raw_sym)
+        except ValueError:
+            clean_sym = validate_dynamic_symbol(upstream_symbol)
+
+        long_name = meta.get("longName") or meta.get("shortName") or clean_sym
+        name = str(long_name).strip()[:120] or clean_sym
+        raw_ccy = meta.get("currency")
+        currency = (
+            raw_ccy.strip().upper() if isinstance(raw_ccy, str) and raw_ccy.strip() else "USD"
+        )
+        price = _to_finite_float(meta.get("regularMarketPrice")) or (
+            candles[-1].close if candles else None
+        )
+        decimals = _infer_decimals(price)
+        asset_class, group, category = _classify_yahoo_instrument(instrument_type, name, clean_sym)
+        return YahooResolvedMeta(
+            symbol=clean_sym,
+            name=name,
+            instrument_type=instrument_type,
+            currency=currency,
+            decimals=decimals,
+            asset_class=asset_class,
+            group=group,
+            category=category,
+        )
+
+    async def search_instruments(
+        self,
+        query: str,
+        *,
+        limit: int = 15,
+    ) -> list[YahooSearchHit]:
+        """Search Yahoo Finance filtered strictly to Index, ETF, Future, and Cryptocurrency."""
+        cleaned_q = query.strip()
+        if not cleaned_q:
+            return []
+
+        params = {
+            "q": cleaned_q,
+            "quotesCount": str(max(25, limit * 2)),
+            "newsCount": "0",
+            "enableFuzzyQuery": "false",
+        }
+        headers = {"User-Agent": _USER_AGENT, "Accept": "application/json"}
+        errors: list[str] = []
+        payload: object | None = None
+        for base_url in self._base_urls:
+            try:
+                response = await self._client.get(
+                    f"{base_url}/v1/finance/search",
+                    params=params,
+                    headers=headers,
+                )
+            except httpx.HTTPError as exc:
+                errors.append(f"{base_url}: {exc}")
+                continue
+            if response.status_code != 200:
+                errors.append(f"{base_url}: HTTP {response.status_code}")
+                continue
+            try:
+                payload = response.json()
+                break
+            except ValueError as exc:
+                errors.append(f"{base_url}: {exc}")
+                continue
+
+        if not isinstance(payload, dict):
+            raise ProviderError(f"Yahoo Finance search failed ({'; '.join(errors)})")
+
+        quotes = payload.get("quotes")
+        if not isinstance(quotes, list):
+            return []
+
+        hits: list[YahooSearchHit] = []
+        seen: set[str] = set()
+        for item in quotes:
+            if not isinstance(item, dict):
+                continue
+            q_type = str(item.get("quoteType") or "").strip().upper()
+            if q_type not in _ALLOWED_YAHOO_QUOTE_TYPES:
+                continue
+            raw_sym = item.get("symbol")
+            if not isinstance(raw_sym, str):
+                continue
+            try:
+                sym = validate_dynamic_symbol(raw_sym)
+            except ValueError:
+                continue
+            if sym in seen:
+                continue
+            seen.add(sym)
+            raw_name = item.get("longname") or item.get("shortname") or sym
+            name = str(raw_name).strip()[:120] or sym
+            exch_raw = item.get("exchDisp") or item.get("exchange")
+            exchange = (
+                str(exch_raw).strip() if isinstance(exch_raw, str) and exch_raw.strip() else None
+            )
+            hits.append(
+                YahooSearchHit(
+                    symbol=sym,
+                    name=name,
+                    quote_type=q_type,
+                    exchange=exchange,
+                )
+            )
+            if len(hits) >= limit:
+                break
+        return hits
 
     async def fetch_daily_candles(
         self,
         upstream_symbol: str,
         *,
         full_history: bool = False,
+        timeout_seconds: float | None = None,
     ) -> list[Candle]:
         if full_history:
             _, candles = await self._request_chart(
@@ -359,6 +596,7 @@ class YahooFinanceProvider:
                 period2=int(self._clock()),
                 sanitize_daily=True,
                 drop_unclosed_daily=True,
+                timeout_seconds=timeout_seconds,
             )
         else:
             _, candles = await self._request_chart(
@@ -367,5 +605,6 @@ class YahooFinanceProvider:
                 yahoo_range="1mo",
                 sanitize_daily=True,
                 drop_unclosed_daily=True,
+                timeout_seconds=timeout_seconds,
             )
         return normalize_daily_candles(candles)

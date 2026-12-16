@@ -89,3 +89,28 @@ async def test_stale_fallback_within_window_and_error_past_window() -> None:
     clock.advance(70)
     with pytest.raises(RuntimeError, match="rate limited"):
         await cache.get_or_load("k", ttl_seconds=30, loader=loader)
+
+
+async def test_lru_max_entries_eviction_and_lock_cleanup() -> None:
+    clock = FakeClock()
+    cache = TtlStaleCache[str](stale_max_age_seconds=300, clock=clock, max_entries=2)
+    loads: list[str] = []
+
+    async def load(key: str) -> str:
+        loads.append(key)
+        return f"val-{key}"
+
+    await cache.get_or_load("a", ttl_seconds=60, loader=lambda: load("a"))
+    await cache.get_or_load("b", ttl_seconds=60, loader=lambda: load("b"))
+    # Touch "a" so "b" becomes least recently used
+    await cache.get_or_load("a", ttl_seconds=60, loader=lambda: load("a"))
+    await cache.get_or_load("c", ttl_seconds=60, loader=lambda: load("c"))
+
+    assert loads == ["a", "b", "c"]
+    # "a" and "c" remain cached; "b" was evicted
+    await cache.get_or_load("a", ttl_seconds=60, loader=lambda: load("a"))
+    await cache.get_or_load("c", ttl_seconds=60, loader=lambda: load("c"))
+    assert loads == ["a", "b", "c"]
+
+    await cache.get_or_load("b", ttl_seconds=60, loader=lambda: load("b"))
+    assert loads == ["a", "b", "c", "b"]

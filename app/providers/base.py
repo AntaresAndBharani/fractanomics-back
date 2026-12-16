@@ -17,6 +17,7 @@ class QuoteSnapshot:
     price: float
     change: float
     change_percent: float
+    currency: str | None = None
 
 
 class MarketDataProvider(Protocol):

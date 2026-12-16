@@ -5,6 +5,7 @@ from app.storage.candle_store import (
     LocalFileCandleStore,
     NullCandleStore,
     build_candle_store,
+    build_ondemand_candle_store,
 )
 from app.storage.gcs_auth import GcsTokenError, GcsTokenProvider
 from app.storage.portfolio_store import (
@@ -34,5 +35,6 @@ __all__ = [
     "PortfolioStoreError",
     "StoredPortfolio",
     "build_candle_store",
+    "build_ondemand_candle_store",
     "build_portfolio_store",
 ]

@@ -15,8 +15,10 @@ from pydantic import ValidationError
 from app.config import Settings
 from app.models import (
     CandlesResponse,
+    CatalogResponse,
     HealthResponse,
     Interval,
+    MarketSearchResponse,
     MarketsResponse,
     PortfolioDocument,
     PortfolioEnvelopeResponse,
@@ -45,6 +47,7 @@ from app.storage import (
     PortfolioStore,
     PortfolioStoreError,
     build_candle_store,
+    build_ondemand_candle_store,
     build_portfolio_store,
 )
 
@@ -67,6 +70,7 @@ def create_app(
     settings: Settings | None = None,
     http_client: httpx.AsyncClient | None = None,
     candle_store: CandleStore | None = None,
+    ondemand_candle_store: CandleStore | None = None,
     portfolio_store: PortfolioStore | None = None,
 ) -> FastAPI:
     """Create and configure the Fractanomics FastAPI application."""
@@ -84,16 +88,24 @@ def create_app(
 
     providers: dict[str, MarketDataProvider] = {
         "yahoo": YahooFinanceProvider(client=client, base_urls=cfg.yahoo_base_urls),
-        "binance": BinanceProvider(client=client, base_url=cfg.binance_base_url),
+        "binance": BinanceProvider(client=client, base_urls=cfg.effective_binance_base_urls),
     }
     token_provider = GcsTokenProvider(client=client, access_token=cfg.gcs_access_token)
     store = candle_store or build_candle_store(cfg, client, token_provider=token_provider)
+    ondemand_store = ondemand_candle_store or (
+        candle_store
+        if candle_store is not None
+        else build_ondemand_candle_store(cfg, client, token_provider=token_provider)
+    )
     pf_store = portfolio_store or build_portfolio_store(cfg, client, token_provider=token_provider)
     logger.info(
-        "Initialized stores: candle=%s (bucket=%s, prefix=%s), portfolio=%s (bucket=%s, prefix=%s)",
+        "Initialized stores: candle=%s (bucket=%s, prefix=%s), "
+        "ondemand=%s (prefix=%s), portfolio=%s (bucket=%s, prefix=%s)",
         type(store).__name__,
         cfg.history_gcs_bucket or "<none>",
         cfg.history_gcs_prefix,
+        type(ondemand_store).__name__,
+        cfg.effective_ondemand_gcs_prefix,
         type(pf_store).__name__,
         cfg.effective_portfolio_gcs_bucket or "<none>",
         cfg.effective_portfolio_gcs_prefix,
@@ -101,10 +113,17 @@ def create_app(
     market_service = MarketService(
         providers=providers,
         candle_store=store,
+        ondemand_candle_store=ondemand_store,
         quote_ttl_seconds=cfg.quote_ttl_seconds,
+        quote_concurrency=cfg.quote_concurrency,
         history_cache_ttl_seconds=cfg.history_cache_ttl_seconds,
         history_stale_after_seconds=cfg.history_stale_after_seconds,
         stale_max_age_seconds=cfg.stale_max_age_seconds,
+        daily_cache_max_entries=cfg.daily_cache_max_entries,
+        derived_cache_max_entries=cfg.derived_cache_max_entries,
+        search_cache_ttl_seconds=cfg.search_cache_ttl_seconds,
+        ondemand_history_ttl_seconds=cfg.ondemand_history_ttl_seconds,
+        ondemand_http_timeout_seconds=cfg.ondemand_http_timeout_seconds,
     )
     portfolio_service = PortfolioService(store=pf_store)
 
@@ -118,10 +137,10 @@ def create_app(
 
     app = FastAPI(
         title="Fractanomics Market Data API",
-        version="0.3.0",
+        version="0.4.0",
         description=(
-            "FastAPI market-data and workspace portfolio service with GCS persistence "
-            "and calendar resampling."
+            "FastAPI market-data and workspace portfolio service with GCS persistence, "
+            "calendar resampling, and keyless asset discovery."
         ),
         lifespan=lifespan,
     )
@@ -154,10 +173,31 @@ def create_app(
     async def api_health() -> HealthResponse:
         return _health_payload()
 
+    @app.get("/api/v1/markets/catalog", response_model=CatalogResponse, tags=["markets"])
+    async def get_markets_catalog() -> CatalogResponse:
+        return market_service.get_catalog()
+
+    @app.get("/api/v1/markets/search", response_model=MarketSearchResponse, tags=["markets"])
+    async def search_markets(
+        q: Annotated[str, Query(min_length=1, max_length=64, description="Search query")],
+        limit: Annotated[int, Query(ge=1, le=30, description="Max results")] = 15,
+    ) -> MarketSearchResponse:
+        return await market_service.search_markets(q, limit=limit)
+
     @app.get("/api/v1/markets", response_model=MarketsResponse, tags=["markets"])
-    async def list_markets() -> MarketsResponse:
+    async def list_markets(
+        symbols: Annotated[
+            str | None,
+            Query(description="Optional comma-separated symbols to quote"),
+        ] = None,
+    ) -> MarketsResponse:
+        parsed_symbols = (
+            [part.strip() for part in symbols.split(",") if part.strip()]
+            if symbols is not None
+            else None
+        )
         try:
-            return await market_service.get_markets_summary()
+            return await market_service.get_markets_summary(symbols=parsed_symbols)
         except UpstreamUnavailableError as exc:
             raise HTTPException(
                 status_code=503,

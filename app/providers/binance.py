@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import json
 import math
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 import httpx
 
@@ -14,6 +15,30 @@ _DAY_MS = 86_400_000
 _MAX_BINANCE_PAGES = 20
 _BINANCE_PAGE_LIMIT = 1000
 _INCREMENTAL_DAILY_LIMIT = 35
+_BATCH_QUOTE_CHUNK_SIZE = 100
+_EXCLUDED_STABLE_BASES = frozenset(
+    {
+        "AEUR",
+        "AUD",
+        "BRL",
+        "BUSD",
+        "DAI",
+        "EUR",
+        "EURI",
+        "FDUSD",
+        "GBP",
+        "PAX",
+        "PYUSD",
+        "RLUSD",
+        "TRY",
+        "TUSD",
+        "USD1",
+        "USDC",
+        "USDE",
+        "USDP",
+        "USDT",
+    }
+)
 
 
 def _parse_finite_float(value: object, field_name: str) -> float:
@@ -28,50 +53,154 @@ def _parse_finite_float(value: object, field_name: str) -> float:
     return parsed
 
 
+def _parse_quote_item(payload: object, expected_symbol: str | None = None) -> QuoteSnapshot:
+    if not isinstance(payload, dict):
+        raise ProviderError("Binance 24hr ticker item is not a JSON object")
+    sym = payload.get("symbol")
+    if expected_symbol is not None and isinstance(sym, str) and sym.upper() != expected_symbol:
+        raise ProviderError(f"Binance ticker symbol mismatch: {sym} != {expected_symbol}")
+
+    price = _parse_finite_float(payload.get("lastPrice"), "lastPrice")
+    change = _parse_finite_float(payload.get("priceChange"), "priceChange")
+    change_percent = _parse_finite_float(payload.get("priceChangePercent"), "priceChangePercent")
+    if price <= 0:
+        raise ProviderError(f"Binance returned non-positive price for '{sym or expected_symbol}'")
+    return QuoteSnapshot(
+        price=price,
+        change=change,
+        change_percent=change_percent,
+        currency="USD",
+    )
+
+
 class BinanceProvider:
-    """Async market data provider backed by Binance public REST API."""
+    """Async market data provider backed by Binance public REST API with mirror failover."""
 
     name = "binance"
 
     def __init__(
         self,
         client: httpx.AsyncClient,
-        base_url: str = "https://api.binance.com",
+        base_url: str | None = None,
+        base_urls: Sequence[str] | None = None,
         now_ms: Callable[[], int] | None = None,
     ) -> None:
         self._client = client
-        self._base_url = base_url.rstrip("/")
+        if base_urls is not None:
+            resolved = [url.rstrip("/") for url in base_urls if url.strip()]
+        elif base_url is not None and base_url.strip():
+            resolved = [base_url.rstrip("/")]
+        else:
+            resolved = ["https://api.binance.com", "https://data-api.binance.vision"]
+        if not resolved:
+            raise ValueError("At least one Binance base URL is required")
+        self._base_urls = resolved
         self._now_ms = now_ms or (lambda: int(time.time() * 1000))
 
+    async def _get_json(
+        self,
+        path: str,
+        *,
+        params: dict[str, str | int] | None = None,
+        timeout_seconds: float | None = None,
+    ) -> object:
+        errors: list[str] = []
+        for base_url in self._base_urls:
+            url = f"{base_url}{path}"
+            try:
+                if timeout_seconds is not None:
+                    response = await self._client.get(url, params=params, timeout=timeout_seconds)
+                else:
+                    response = await self._client.get(url, params=params)
+            except httpx.HTTPError as exc:
+                errors.append(f"{base_url}: {exc}")
+                continue
+
+            if response.status_code != 200:
+                errors.append(f"{base_url}: HTTP {response.status_code}")
+                continue
+
+            try:
+                return response.json()
+            except ValueError as exc:
+                errors.append(f"{base_url}: invalid JSON ({exc})")
+                continue
+
+        raise ProviderError(f"Binance request failed for '{path}' ({'; '.join(errors)})")
+
     async def fetch_quote(self, upstream_symbol: str) -> QuoteSnapshot:
-        url = f"{self._base_url}/api/v3/ticker/24hr"
-        try:
-            response = await self._client.get(url, params={"symbol": upstream_symbol})
-        except httpx.HTTPError as exc:
-            raise ProviderError(f"Binance HTTP error for '{upstream_symbol}': {exc}") from exc
+        clean = upstream_symbol.strip().upper()
+        payload = await self._get_json("/api/v3/ticker/24hr", params={"symbol": clean})
+        return _parse_quote_item(payload, expected_symbol=clean)
 
-        if response.status_code != 200:
-            raise ProviderError(
-                f"Binance returned HTTP {response.status_code} for '{upstream_symbol}'"
+    async def fetch_quotes_batch(
+        self,
+        upstream_symbols: Sequence[str],
+    ) -> dict[str, QuoteSnapshot]:
+        """Fetch multiple 24hr ticker quotes in minimal HTTP requests."""
+        ordered = [s.strip().upper() for s in upstream_symbols if s.strip()]
+        if not ordered:
+            return {}
+
+        out: dict[str, QuoteSnapshot] = {}
+        for idx in range(0, len(ordered), _BATCH_QUOTE_CHUNK_SIZE):
+            chunk = ordered[idx : idx + _BATCH_QUOTE_CHUNK_SIZE]
+            if len(chunk) == 1:
+                sym = chunk[0]
+                out[sym] = await self.fetch_quote(sym)
+                continue
+
+            encoded_list = json.dumps(chunk, separators=(",", ":"))
+            payload = await self._get_json(
+                "/api/v3/ticker/24hr",
+                params={"symbols": encoded_list},
             )
+            if not isinstance(payload, list):
+                raise ProviderError("Binance batch 24hr ticker response is not a JSON array")
 
-        try:
-            payload: object = response.json()
-        except ValueError as exc:
-            raise ProviderError("Binance returned invalid JSON for 24hr ticker") from exc
+            for item in payload:
+                if not isinstance(item, dict):
+                    continue
+                sym_raw = item.get("symbol")
+                if not isinstance(sym_raw, str):
+                    continue
+                sym = sym_raw.strip().upper()
+                try:
+                    out[sym] = _parse_quote_item(item, expected_symbol=sym)
+                except ProviderError:
+                    continue
+        return out
 
+    async def fetch_spot_usdt_pairs(self) -> list[tuple[str, str]]:
+        """Return active Binance SPOT USDT pairs as (binance_symbol, base_asset)."""
+        payload = await self._get_json("/api/v3/exchangeInfo", params={"permissions": "SPOT"})
         if not isinstance(payload, dict):
-            raise ProviderError("Binance 24hr ticker response is not a JSON object")
+            raise ProviderError("Binance exchangeInfo response is not a JSON object")
+        raw_symbols = payload.get("symbols")
+        if not isinstance(raw_symbols, list):
+            raise ProviderError("Binance exchangeInfo missing 'symbols' array")
 
-        price = _parse_finite_float(payload.get("lastPrice"), "lastPrice")
-        change = _parse_finite_float(payload.get("priceChange"), "priceChange")
-        change_percent = _parse_finite_float(
-            payload.get("priceChangePercent"), "priceChangePercent"
-        )
-        if price <= 0:
-            raise ProviderError(f"Binance returned non-positive price for '{upstream_symbol}'")
-
-        return QuoteSnapshot(price=price, change=change, change_percent=change_percent)
+        pairs: list[tuple[str, str]] = []
+        seen: set[str] = set()
+        for item in raw_symbols:
+            if not isinstance(item, dict):
+                continue
+            if item.get("status") != "TRADING":
+                continue
+            if item.get("quoteAsset") != "USDT":
+                continue
+            base_raw = item.get("baseAsset")
+            sym_raw = item.get("symbol")
+            if not isinstance(base_raw, str) or not isinstance(sym_raw, str):
+                continue
+            base = base_raw.strip().upper()
+            sym = sym_raw.strip().upper()
+            if not base or not sym or base in _EXCLUDED_STABLE_BASES or sym in seen:
+                continue
+            seen.add(sym)
+            pairs.append((sym, base))
+        pairs.sort(key=lambda pair: pair[1])
+        return pairs
 
     async def _fetch_daily_page(
         self,
@@ -79,8 +208,8 @@ class BinanceProvider:
         *,
         limit: int,
         start_time_ms: int | None = None,
+        timeout_seconds: float | None = None,
     ) -> tuple[list[Candle], int | None, int]:
-        url = f"{self._base_url}/api/v3/klines"
         params: dict[str, str | int] = {
             "symbol": upstream_symbol,
             "interval": "1d",
@@ -89,21 +218,11 @@ class BinanceProvider:
         if start_time_ms is not None:
             params["startTime"] = start_time_ms
 
-        try:
-            response = await self._client.get(url, params=params)
-        except httpx.HTTPError as exc:
-            raise ProviderError(f"Binance HTTP error for '{upstream_symbol}': {exc}") from exc
-
-        if response.status_code != 200:
-            raise ProviderError(
-                f"Binance returned HTTP {response.status_code} for '{upstream_symbol}'"
-            )
-
-        try:
-            payload: object = response.json()
-        except ValueError as exc:
-            raise ProviderError("Binance returned invalid JSON for klines") from exc
-
+        payload = await self._get_json(
+            "/api/v3/klines",
+            params=params,
+            timeout_seconds=timeout_seconds,
+        )
         if not isinstance(payload, list):
             raise ProviderError("Binance klines response is not a JSON array")
 
@@ -171,11 +290,13 @@ class BinanceProvider:
         upstream_symbol: str,
         *,
         full_history: bool = False,
+        timeout_seconds: float | None = None,
     ) -> list[Candle]:
         if not full_history:
             candles, _, _ = await self._fetch_daily_page(
                 upstream_symbol,
                 limit=_INCREMENTAL_DAILY_LIMIT,
+                timeout_seconds=timeout_seconds,
             )
             return normalize_daily_candles(candles)
 
@@ -186,6 +307,7 @@ class BinanceProvider:
                 upstream_symbol,
                 limit=_BINANCE_PAGE_LIMIT,
                 start_time_ms=cursor_ms,
+                timeout_seconds=timeout_seconds,
             )
             all_candles.extend(page)
             if raw_count < _BINANCE_PAGE_LIMIT or last_open_time_ms is None:

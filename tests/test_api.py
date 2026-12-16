@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import gzip
+import json
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -8,6 +9,7 @@ from pathlib import Path
 import httpx
 
 from app.config import Settings
+from app.instruments import CORE_INSTRUMENTS
 from app.main import create_app
 from app.models import SUPPORTED_INTERVALS, Candle, DailyHistorySnapshot
 from app.providers.resample import utc_date_to_epoch
@@ -22,6 +24,11 @@ def _yahoo_chart_payload(
     price: float,
     prev_close: float,
     timestamps: list[int],
+    *,
+    instrument_type: str = "INDEX",
+    currency: str = "USD",
+    symbol: str = "^GSPC",
+    long_name: str | None = None,
 ) -> dict[str, object]:
     opens = [price - 5.0 + idx for idx in range(len(timestamps))]
     highs = [price + 4.0 + idx for idx in range(len(timestamps))]
@@ -29,15 +36,22 @@ def _yahoo_chart_payload(
     closes = [price - 1.0 + idx for idx in range(len(timestamps))]
     volumes: list[float] = [1000.0 + idx * 100 for idx in range(len(timestamps))]
 
+    meta: dict[str, object] = {
+        "symbol": symbol,
+        "instrumentType": instrument_type,
+        "currency": currency,
+        "regularMarketPrice": price,
+        "previousClose": prev_close,
+        "chartPreviousClose": prev_close - 10.0,
+    }
+    if long_name:
+        meta["longName"] = long_name
+
     return {
         "chart": {
             "result": [
                 {
-                    "meta": {
-                        "regularMarketPrice": price,
-                        "previousClose": prev_close,
-                        "chartPreviousClose": prev_close - 10.0,
-                    },
+                    "meta": meta,
                     "timestamp": timestamps,
                     "indicators": {
                         "quote": [
@@ -63,7 +77,7 @@ def _make_client(handler: Callable[[httpx.Request], httpx.Response]) -> httpx.As
 
 async def test_health_endpoints() -> None:
     app = create_app(
-        settings=Settings(app_env="test"),
+        settings=Settings(_env_file=None, app_env="test"),
         http_client=_make_client(lambda _: httpx.Response(200, json={})),
     )
     async with httpx.AsyncClient(
@@ -78,12 +92,72 @@ async def test_health_endpoints() -> None:
             assert body["environment"] == "test"
 
 
+async def test_catalog_108_instruments_and_binance_batch_failover() -> None:
+    binance_hosts: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v3/ticker/24hr":
+            binance_hosts.append(request.url.host)
+            if request.url.host == "api.binance.com":
+                return httpx.Response(451, json={"msg": "Geo blocked"})
+            symbols_raw = request.url.params.get("symbols")
+            assert symbols_raw is not None
+            requested_syms = json.loads(symbols_raw)
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "symbol": sym,
+                        "lastPrice": "123.45",
+                        "priceChange": "3.45",
+                        "priceChangePercent": "2.87",
+                    }
+                    for sym in requested_syms
+                ],
+            )
+        if "finance.yahoo.com" in request.url.host:
+            return httpx.Response(
+                200,
+                json=_yahoo_chart_payload(100.0, 99.0, [1796860800, 1796947200]),
+            )
+        return httpx.Response(404)
+
+    app = create_app(
+        settings=Settings(_env_file=None, app_env="test"),
+        http_client=_make_client(handler),
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        cat_res = await client.get("/api/v1/markets/catalog")
+        assert cat_res.status_code == 200
+        cat_body = cat_res.json()
+        assert cat_body["count"] == len(CORE_INSTRUMENTS) == 108
+        ibex = next(i for i in cat_body["instruments"] if i["symbol"] == "IBEX35")
+        assert ibex["currency"] == "EUR"
+        assert ibex["group"] == "indices"
+        natgas = next(i for i in cat_body["instruments"] if i["symbol"] == "NATGAS")
+        assert natgas["asset_class"] == "continuous_futures"
+        assert natgas["group"] == "commodities"
+        ibit = next(i for i in cat_body["instruments"] if i["symbol"] == "IBIT")
+        assert ibit["group"] == "crypto_etfs"
+        assert ibit["asset_class"] == "etf"
+
+        mk_res = await client.get("/api/v1/markets")
+        assert mk_res.status_code == 200
+        mk_body = mk_res.json()
+        assert mk_body["stale"] is False
+        assert len(mk_body["instruments"]) == 108
+        # Binance batch tried primary then failed over cleanly to data-api.binance.vision
+        assert binance_hosts == ["api.binance.com", "data-api.binance.vision"]
+
+
 async def test_markets_summary_core_5_indices_and_binance_primary() -> None:
     yahoo_prices = {
-        "^GSPC": (6084.5, 6053.3),
-        "^NDX": (21540.25, 21351.85),
-        "GC=F": (2710.0, 2700.0),
-        "SI=F": (31.85, 32.10),
+        "^GSPC": (6084.5, 6053.3, "USD"),
+        "^NDX": (21540.25, 21351.85, "USD"),
+        "GC=F": (2710.0, 2700.0, "USD"),
+        "SI=F": (31.85, 32.10, "USD"),
     }
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -99,18 +173,23 @@ async def test_markets_summary_core_5_indices_and_binance_primary() -> None:
             )
         if "finance.yahoo.com" in request.url.host:
             sym = request.url.path.rsplit("/", 1)[-1].replace("%5E", "^").replace("%3D", "=")
-            price, prev = yahoo_prices[sym]
+            price, prev, ccy = yahoo_prices[sym]
             return httpx.Response(
                 200,
-                json=_yahoo_chart_payload(price, prev, [1796860800, 1796947200]),
+                json=_yahoo_chart_payload(
+                    price, prev, [1796860800, 1796947200], currency=ccy, symbol=sym
+                ),
             )
         return httpx.Response(404)
 
-    app = create_app(settings=Settings(app_env="test"), http_client=_make_client(handler))
+    app = create_app(
+        settings=Settings(_env_file=None, app_env="test"),
+        http_client=_make_client(handler),
+    )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
     ) as client:
-        res = await client.get("/api/v1/markets")
+        res = await client.get("/api/v1/markets?symbols=US500,US100,XAUUSD,XAGUSD,BTCUSD")
         assert res.status_code == 200
         data = res.json()
         assert data["stale"] is False
@@ -122,6 +201,7 @@ async def test_markets_summary_core_5_indices_and_binance_primary() -> None:
             "BTCUSD",
         ]
         assert data["instruments"][0]["upstream_symbol"] == "^GSPC"
+        assert data["instruments"][0]["currency"] == "USD"
         assert data["instruments"][1]["upstream_symbol"] == "^NDX"
         btc = data["instruments"][-1]
         assert btc["provider"] == "binance"
@@ -133,7 +213,7 @@ async def test_binance_fallback_and_yahoo_crumb_retry_on_quotes() -> None:
     seen_crumb_paths: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.host == "api.binance.com":
+        if request.url.host in ("api.binance.com", "data-api.binance.vision"):
             return httpx.Response(451, json={"msg": "Restricted location"})
         if request.url.host == "fc.yahoo.com":
             seen_crumb_paths.append("fc.yahoo.com")
@@ -150,11 +230,14 @@ async def test_binance_fallback_and_yahoo_crumb_retry_on_quotes() -> None:
             return httpx.Response(429)
         return httpx.Response(500)
 
-    app = create_app(settings=Settings(app_env="test"), http_client=_make_client(handler))
+    app = create_app(
+        settings=Settings(_env_file=None, app_env="test"),
+        http_client=_make_client(handler),
+    )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
     ) as client:
-        markets = await client.get("/api/v1/markets")
+        markets = await client.get("/api/v1/markets?symbols=BTCUSD")
         assert markets.status_code == 200
         btc = next(i for i in markets.json()["instruments"] if i["symbol"] == "BTCUSD")
         assert btc["provider"] == "yahoo"
@@ -208,6 +291,7 @@ async def test_candles_strictly_served_from_gcs_store_for_all_9_intervals() -> N
             "query1.finance.yahoo.com",
             "query2.finance.yahoo.com",
             "api.binance.com",
+            "data-api.binance.vision",
         ):
             upstream_calls.append(str(request.url))
             return httpx.Response(500)
@@ -221,6 +305,7 @@ async def test_candles_strictly_served_from_gcs_store_for_all_9_intervals() -> N
 
     app = create_app(
         settings=Settings(
+            _env_file=None,
             app_env="cert",
             history_gcs_bucket="fractanomics-market-data-test",
             history_gcs_prefix="cert",
@@ -236,6 +321,7 @@ async def test_candles_strictly_served_from_gcs_store_for_all_9_intervals() -> N
         default_body = default_res.json()
         assert default_body["interval"] == "1D"
         assert default_body["upstream_symbol"] == "^GSPC"
+        assert default_body["currency"] == "USD"
         assert default_body["stale"] is False
         assert len(default_body["candles"]) == 4
 
@@ -281,6 +367,7 @@ async def test_candles_errors_stale_snapshot_and_gzip_cors(tmp_path: Path) -> No
 
     app = create_app(
         settings=Settings(
+            _env_file=None,
             app_env="test",
             cors_origins=["https://terminal.example.com"],
             history_stale_after_seconds=129600,
@@ -291,11 +378,11 @@ async def test_candles_errors_stale_snapshot_and_gzip_cors(tmp_path: Path) -> No
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
     ) as client:
-        # Unknown symbol -> 404
-        not_found = await client.get("/api/v1/markets/DOGEUSD/candles?interval=1D")
+        # Invalid/unknown symbol -> 404
+        not_found = await client.get("/api/v1/markets/INVALID$SYMBOL/candles?interval=1D")
         assert not_found.status_code == 404
 
-        # Missing snapshot -> 503 HISTORY_UNAVAILABLE
+        # Missing snapshot for curated symbol -> 503 HISTORY_UNAVAILABLE
         missing = await client.get("/api/v1/markets/US500/candles?interval=1D")
         assert missing.status_code == 503
         assert missing.json()["detail"]["code"] == "HISTORY_UNAVAILABLE"
@@ -322,11 +409,26 @@ async def test_markets_stale_on_error_http() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if fail_upstream:
             return httpx.Response(503)
-        if request.url.host == "api.binance.com" and request.url.path == "/api/v3/ticker/24hr":
+        if request.url.path == "/api/v3/ticker/24hr":
+            symbols_raw = request.url.params.get("symbols")
+            if symbols_raw:
+                syms = json.loads(symbols_raw)
+                return httpx.Response(
+                    200,
+                    json=[
+                        {
+                            "symbol": s,
+                            "lastPrice": "97000.00",
+                            "priceChange": "500.00",
+                            "priceChangePercent": "0.52",
+                        }
+                        for s in syms
+                    ],
+                )
             return httpx.Response(
                 200,
                 json={
-                    "symbol": "BTCUSDT",
+                    "symbol": request.url.params.get("symbol", "BTCUSDT"),
                     "lastPrice": "97000.00",
                     "priceChange": "500.00",
                     "priceChangePercent": "0.52",
@@ -340,7 +442,7 @@ async def test_markets_stale_on_error_http() -> None:
         return httpx.Response(500)
 
     app = create_app(
-        settings=Settings(app_env="test", quote_ttl_seconds=0),
+        settings=Settings(_env_file=None, app_env="test", quote_ttl_seconds=0),
         http_client=_make_client(handler),
     )
     async with httpx.AsyncClient(
@@ -349,7 +451,7 @@ async def test_markets_stale_on_error_http() -> None:
         first = await client.get("/api/v1/markets")
         assert first.status_code == 200
         assert first.json()["stale"] is False
-        assert len(first.json()["instruments"]) == 5
+        assert len(first.json()["instruments"]) == len(CORE_INSTRUMENTS)
 
         fail_upstream = True
         second = await client.get("/api/v1/markets")
@@ -357,7 +459,7 @@ async def test_markets_stale_on_error_http() -> None:
         body = second.json()
         assert body["stale"] is True
         assert body["warning"] is not None
-        assert len(body["instruments"]) == 5
+        assert len(body["instruments"]) == len(CORE_INSTRUMENTS)
         assert all(inst["stale"] is True for inst in body["instruments"])
 
 
@@ -392,7 +494,7 @@ async def test_candles_read_time_annotates_legacy_v1_snapshot(tmp_path: Path) ->
     )
 
     app = create_app(
-        settings=Settings(app_env="test"),
+        settings=Settings(_env_file=None, app_env="test"),
         http_client=_make_client(lambda _: httpx.Response(503)),
         candle_store=store,
     )
@@ -404,3 +506,144 @@ async def test_candles_read_time_annotates_legacy_v1_snapshot(tmp_path: Path) ->
         candles = res.json()["candles"]
         assert candles[0]["flags"] == ["synthetic_ohlc"]
         assert candles[1]["flags"] == []
+
+
+async def test_search_filtering_and_ondemand_lazy_cache_with_equity_block(tmp_path: Path) -> None:
+    curated_store = LocalFileCandleStore(base_dir=tmp_path, prefix="cert", folder="candles/1D")
+    ondemand_store = LocalFileCandleStore(
+        base_dir=tmp_path, prefix="cert", folder="candles-ondemand/1D"
+    )
+    yahoo_chart_calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/finance/search":
+            return httpx.Response(
+                200,
+                json={
+                    "quotes": [
+                        {
+                            "symbol": "AAPL",
+                            "shortname": "Apple Inc.",
+                            "quoteType": "EQUITY",
+                            "exchange": "NMS",
+                        },
+                        {
+                            "symbol": "EURUSD=X",
+                            "shortname": "EUR/USD",
+                            "quoteType": "CURRENCY",
+                            "exchange": "CCY",
+                        },
+                        {
+                            "symbol": "ARGT",
+                            "longname": "Global X MSCI Argentina ETF",
+                            "quoteType": "ETF",
+                            "exchDisp": "NYSE Arca",
+                        },
+                        {
+                            "symbol": "^IBEX",
+                            "shortname": "IBEX 35",
+                            "quoteType": "INDEX",
+                            "exchDisp": "MCE",
+                        },
+                    ]
+                },
+            )
+        if request.url.path == "/api/v3/exchangeInfo":
+            return httpx.Response(
+                200,
+                json={
+                    "symbols": [
+                        {
+                            "symbol": "ARGTUSDT",
+                            "baseAsset": "ARGT",
+                            "quoteAsset": "USDT",
+                            "status": "TRADING",
+                        },
+                        {
+                            "symbol": "PEPEUSDT",
+                            "baseAsset": "PEPE",
+                            "quoteAsset": "USDT",
+                            "status": "TRADING",
+                        },
+                        {
+                            "symbol": "USDCUSDT",
+                            "baseAsset": "USDC",
+                            "quoteAsset": "USDT",
+                            "status": "TRADING",
+                        },
+                    ]
+                },
+            )
+        if request.url.path.startswith("/v8/finance/chart/"):
+            sym = request.url.path.rsplit("/", 1)[-1]
+            yahoo_chart_calls.append(sym)
+            if sym == "AAPL":
+                return httpx.Response(
+                    200,
+                    json=_yahoo_chart_payload(
+                        230.0,
+                        228.0,
+                        [_ts(2026, 12, 10)],
+                        instrument_type="EQUITY",
+                        symbol="AAPL",
+                    ),
+                )
+            if sym == "SXR8.DE":
+                return httpx.Response(
+                    200,
+                    json=_yahoo_chart_payload(
+                        618.2,
+                        614.0,
+                        [_ts(2026, 12, 9), _ts(2026, 12, 10)],
+                        instrument_type="ETF",
+                        currency="EUR",
+                        symbol="SXR8.DE",
+                        long_name="iShares Core S&P 500 UCITS ETF EUR",
+                    ),
+                )
+        return httpx.Response(404)
+
+    app = create_app(
+        settings=Settings(_env_file=None, app_env="test"),
+        http_client=_make_client(handler),
+        candle_store=curated_store,
+        ondemand_candle_store=ondemand_store,
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        # 1. Search omits EQUITY (AAPL) and CURRENCY (EURUSD=X) & deduplicates ^IBEX -> IBEX35
+        search_res = await client.get("/api/v1/markets/search?q=ARGT")
+        assert search_res.status_code == 200
+        symbols = [item["symbol"] for item in search_res.json()["results"]]
+        assert "AAPL" not in symbols
+        assert "EURUSD=X" not in symbols
+        assert "ARGT" in symbols
+        assert "^IBEX" not in symbols
+
+        pepe_res = await client.get("/api/v1/markets/search?q=PEPE")
+        assert pepe_res.status_code == 200
+        assert any(
+            item["symbol"] == "PEPEUSD" and item["provider"] == "binance"
+            for item in pepe_res.json()["results"]
+        )
+
+        # 2. Direct EQUITY URL is blocked with 404 SYMBOL_NOT_FOUND
+        eq_res = await client.get("/api/v1/markets/AAPL/candles?interval=1D")
+        assert eq_res.status_code == 404
+
+        # 3. Valid on-demand ETF loads lazily, persists to store, and caches subsequent reads
+        etf_res = await client.get("/api/v1/markets/SXR8.DE/candles?interval=1D")
+        assert etf_res.status_code == 200
+        etf_body = etf_res.json()
+        assert etf_body["symbol"] == "SXR8.DE"
+        assert etf_body["currency"] == "EUR"
+        assert len(etf_body["candles"]) == 2
+        stored = await ondemand_store.load_daily("SXR8.DE")
+        assert stored is not None
+        assert stored.currency == "EUR"
+
+        calls_before_hit = len(yahoo_chart_calls)
+        etf_res_2 = await client.get("/api/v1/markets/SXR8.DE/candles?interval=1W")
+        assert etf_res_2.status_code == 200
+        assert len(yahoo_chart_calls) == calls_before_hit

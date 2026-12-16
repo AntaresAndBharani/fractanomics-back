@@ -10,12 +10,13 @@ from datetime import UTC, datetime
 import httpx
 
 from app.config import Settings
-from app.instruments import CORE_INSTRUMENTS, InstrumentSpec, get_instrument
+from app.instruments import CORE_5_SYMBOLS, CORE_INSTRUMENTS, InstrumentSpec, get_instrument
 from app.models import CURRENT_SCHEMA_VERSION, Candle, DailyHistorySnapshot
 from app.providers.base import MarketDataProvider, ProviderError
 from app.providers.binance import BinanceProvider
 from app.providers.quality import (
     annotate_daily_candles,
+    detect_split_adjustment_mismatch,
     detect_tail_continuity_gap,
     prune_unclosed_existing_candles,
 )
@@ -32,6 +33,7 @@ logger = logging.getLogger(__name__)
 _DAY_SECONDS = 86_400
 _COARSE_SNAPSHOT_MIN_BARS = 50
 _COARSE_SNAPSHOT_MAX_AVG_STEP_SECONDS = 7 * _DAY_SECONDS
+_NON_CORE_FAILURE_RATIO_LIMIT = 0.20
 
 
 def _is_coarse_daily_snapshot(candles: Sequence[Candle]) -> bool:
@@ -127,11 +129,16 @@ async def sync_instrument(
             fetched,
             trading_days_per_week=spec.trading_days_per_week,
         )
-        if has_gap:
+        has_split = detect_split_adjustment_mismatch(existing.candles, fetched)
+        if has_gap or has_split:
+            reason = (
+                f"{gap_days}-day tail continuity gap"
+                if has_gap
+                else "retroactive split/adjustment divergence"
+            )
             logger.warning(
-                "Detected %d-day tail continuity gap for %s; "
-                "escalating incremental sync to full backfill",
-                gap_days,
+                "Detected %s for %s; escalating incremental sync to full backfill",
+                reason,
                 spec.symbol,
             )
             need_full = True
@@ -209,6 +216,40 @@ async def sync_instrument(
     )
 
 
+async def _sync_with_retry(
+    spec: InstrumentSpec,
+    providers: dict[str, MarketDataProvider],
+    store: CandleStore,
+    *,
+    force_full: bool,
+    semaphore: asyncio.Semaphore,
+    retry_delay_seconds: float,
+) -> SyncResult:
+    async with semaphore:
+        try:
+            return await sync_instrument(
+                spec,
+                providers=providers,
+                store=store,
+                force_full=force_full,
+            )
+        except (ProviderError, CandleStoreError) as first_exc:
+            logger.warning(
+                "Sync attempt 1 failed for %s (%s); retrying once after %.1fs",
+                spec.symbol,
+                first_exc,
+                retry_delay_seconds,
+            )
+            if retry_delay_seconds > 0:
+                await asyncio.sleep(retry_delay_seconds)
+            return await sync_instrument(
+                spec,
+                providers=providers,
+                store=store,
+                force_full=force_full,
+            )
+
+
 async def sync_all_instruments(
     *,
     settings: Settings | None = None,
@@ -216,8 +257,9 @@ async def sync_all_instruments(
     candle_store: CandleStore | None = None,
     symbols: Sequence[str] | None = None,
     force_full: bool = False,
+    retry_delay_seconds: float = 1.0,
 ) -> tuple[list[SyncResult], list[str]]:
-    """Sync daily history sequentially across configured core instruments."""
+    """Sync daily history across configured core instruments with bounded concurrency."""
     cfg = settings or Settings()
     owns_client = http_client is None
     client = http_client or httpx.AsyncClient(
@@ -234,7 +276,7 @@ async def sync_all_instruments(
 
         providers: dict[str, MarketDataProvider] = {
             "yahoo": YahooFinanceProvider(client=client, base_urls=cfg.yahoo_base_urls),
-            "binance": BinanceProvider(client=client, base_url=cfg.binance_base_url),
+            "binance": BinanceProvider(client=client, base_urls=cfg.effective_binance_base_urls),
         }
 
         specs: list[InstrumentSpec] = []
@@ -247,17 +289,18 @@ async def sync_all_instruments(
         else:
             specs = list(CORE_INSTRUMENTS)
 
-        results: list[SyncResult] = []
-        errors: list[str] = []
-        for spec in specs:
+        semaphore = asyncio.Semaphore(max(1, cfg.sync_concurrency))
+
+        async def _run_one(spec: InstrumentSpec) -> SyncResult | str:
             try:
-                res = await sync_instrument(
+                res = await _sync_with_retry(
                     spec,
                     providers=providers,
                     store=store,
                     force_full=force_full,
+                    semaphore=semaphore,
+                    retry_delay_seconds=retry_delay_seconds,
                 )
-                results.append(res)
                 logger.info(
                     "Synced %s (%s via %s/%s): %d 1D candles [%s .. %s]",
                     res.symbol,
@@ -268,10 +311,21 @@ async def sync_all_instruments(
                     res.first_date,
                     res.last_date,
                 )
+                return res
             except (ProviderError, CandleStoreError) as exc:
                 msg = f"{spec.symbol}: {exc}"
-                errors.append(msg)
                 logger.error("Daily sync failed for %s", msg)
+                return msg
+
+        outcomes = await asyncio.gather(*(_run_one(spec) for spec in specs))
+
+        results: list[SyncResult] = []
+        errors: list[str] = []
+        for outcome in outcomes:
+            if isinstance(outcome, SyncResult):
+                results.append(outcome)
+            else:
+                errors.append(outcome)
         return results, errors
     finally:
         if owns_client:
@@ -322,7 +376,31 @@ def main(argv: Sequence[str] | None = None) -> int:
         len(results),
         len(errors),
     )
-    return 1 if errors else 0
+
+    if not errors:
+        return 0
+
+    if args.symbols:
+        return 1
+
+    failed_symbols = {err.split(":", 1)[0].strip() for err in errors}
+    core_failed = sorted(failed_symbols & set(CORE_5_SYMBOLS))
+    total = len(results) + len(errors)
+    failure_ratio = len(errors) / total if total > 0 else 1.0
+    if core_failed or not results or failure_ratio > _NON_CORE_FAILURE_RATIO_LIMIT:
+        logger.error(
+            "Daily sync exceeded failure policy (core_failed=%s, failure_ratio=%.2f)",
+            core_failed,
+            failure_ratio,
+        )
+        return 1
+
+    logger.warning(
+        "Completed full sync with %d isolated non-core ticker warning(s): %s",
+        len(errors),
+        "; ".join(errors),
+    )
+    return 0
 
 
 if __name__ == "__main__":  # pragma: no cover
