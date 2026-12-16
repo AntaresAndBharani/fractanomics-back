@@ -23,6 +23,7 @@ Supported calendar timeframes (derived dynamically from stored `1D` full history
 - `GET /health` & `GET /api/v1/health` — Readiness/liveness check (`status`, `service`, `environment`, `timestamp`)
 - `GET /api/v1/markets` — Live cached watchlist quote summary for all 5 instruments
 - `GET /api/v1/markets/{symbol}/candles?interval=1D` — Full-history OHLCV candles (`1D`–`3Y`, GZip compressed, served strictly from GCS/local `1D` snapshot without upstream calls)
+- `GET /api/v1/portfolio` & `PUT /api/v1/portfolio` — Workspace portfolio retrieval and CAS save (`X-Portfolio-Key` capability header + `If-Match` / `ETag`, stored under `{prefix}/portfolios/{sha256}.json`)
 - `GET /docs` — Interactive OpenAPI / Swagger UI
 
 ## Local Development & Verification
@@ -34,6 +35,7 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 
 # Populate local .data/ 1D history snapshots once (or incremental tail)
+# Portfolios also persist locally under .data/{prefix}/portfolios/
 HISTORY_LOCAL_DIR=.data python -m app.sync --full
 
 # Run local server

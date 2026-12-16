@@ -222,7 +222,7 @@ try {
             "--project=$Project"
         ) | Out-Null
 
-        Write-Host "==> [GCP] Ensuring GCS 1D history bucket 'gs://$HistoryBucket' in '$Region'..."
+        Write-Host "==> [GCP] Ensuring GCS 1D history & portfolio bucket 'gs://$HistoryBucket' in '$Region'..."
         $bucketExists = Test-ExternalExists -Command "gcloud" -Arguments @(
             "storage", "buckets", "describe", "gs://$HistoryBucket", "--project=$Project"
         )
@@ -238,6 +238,27 @@ try {
         else {
             Write-Host "    GCS bucket 'gs://$HistoryBucket' already exists."
         }
+
+        $lifecycleConfig = @{
+            lifecycle = @{
+                rule = @(
+                    @{
+                        action    = @{ type = "Delete" }
+                        condition = @{
+                            age           = 14
+                            matchesPrefix = @("pr-previews/")
+                        }
+                    }
+                )
+            }
+        }
+        $lifecycleFile = New-Utf8NoBomJsonFile -Data $lifecycleConfig
+        Write-Host "==> [GCP] Applying 14-day pr-previews/ lifecycle rule to 'gs://$HistoryBucket'..."
+        Invoke-External -Command "gcloud" -Arguments @(
+            "storage", "buckets", "update", "gs://$HistoryBucket",
+            "--lifecycle-file=$lifecycleFile",
+            "--project=$Project"
+        ) | Out-Null
 
         Write-Host "==> [GCP] Ensuring deployer service account '$SaEmail'..."
         $saExists = Test-ExternalExists -Command "gcloud" -Arguments @(
@@ -265,14 +286,14 @@ try {
             ) -QuietOutput | Out-Null
         }
 
-        Write-Host "==> [GCP] Ensuring backend read-only runtime service account '$RuntimeSaEmail'..."
+        Write-Host "==> [GCP] Ensuring backend runtime service account '$RuntimeSaEmail'..."
         $runtimeSaExists = Test-ExternalExists -Command "gcloud" -Arguments @(
             "iam", "service-accounts", "describe", $RuntimeSaEmail, "--project=$Project"
         )
         if (-not $runtimeSaExists) {
             Invoke-External -Command "gcloud" -Arguments @(
                 "iam", "service-accounts", "create", $RuntimeSaName,
-                "--display-name=Fractanomics Backend Read-Only Runtime",
+                "--display-name=Fractanomics Backend Runtime",
                 "--project=$Project"
             ) | Out-Null
         }
@@ -284,7 +305,21 @@ try {
             "storage", "buckets", "add-iam-policy-binding", "gs://$HistoryBucket",
             "--member=serviceAccount:$RuntimeSaEmail",
             "--role=roles/storage.objectViewer",
+            "--condition=None",
             "--project=$Project"
+        ) -QuietOutput | Out-Null
+
+        $portfolioPrefixCond = "resource.name.startsWith('projects/_/buckets/$HistoryBucket/objects/cert/portfolios/') || resource.name.startsWith('projects/_/buckets/$HistoryBucket/objects/prod/portfolios/') || resource.name.startsWith('projects/_/buckets/$HistoryBucket/objects/pr-previews/')"
+        $portfolioIamFlagsFile = New-Utf8NoBomJsonFile -Data @{
+            "--member"    = "serviceAccount:$RuntimeSaEmail"
+            "--role"      = "roles/storage.objectUser"
+            "--condition" = "expression=$portfolioPrefixCond,title=fractanomics_portfolio_prefixes"
+            "--project"   = $Project
+        }
+        Write-Host "    Granting conditional roles/storage.objectUser on portfolio prefixes to $RuntimeSaEmail..."
+        Invoke-External -Command "gcloud" -Arguments @(
+            "storage", "buckets", "add-iam-policy-binding", "gs://$HistoryBucket",
+            "--flags-file=$portfolioIamFlagsFile"
         ) -QuietOutput | Out-Null
 
         Write-Host "==> [GCP] Ensuring daily history sync service account '$SyncSaEmail'..."
@@ -306,6 +341,7 @@ try {
             "storage", "buckets", "add-iam-policy-binding", "gs://$HistoryBucket",
             "--member=serviceAccount:$SyncSaEmail",
             "--role=roles/storage.objectUser",
+            "--condition=None",
             "--project=$Project"
         ) -QuietOutput | Out-Null
         Write-Host "    Granting roles/run.invoker to $SyncSaEmail..."

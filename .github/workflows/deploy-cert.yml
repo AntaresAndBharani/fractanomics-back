@@ -73,7 +73,7 @@ jobs:
         run: |
           REGION="${{ vars.GCP_REGION || 'europe-west1' }}"
           IMAGE_REF="${{ steps.build.outputs.image_ref }}"
-          ENV_VARS="APP_ENV=cert"
+          ENV_VARS="APP_ENV=cert,PORTFOLIO_GCS_PREFIX=cert"
           if [ -n "${{ vars.HISTORY_GCS_BUCKET }}" ]; then
             ENV_VARS="${ENV_VARS},HISTORY_GCS_BUCKET=${{ vars.HISTORY_GCS_BUCKET }},HISTORY_GCS_PREFIX=cert"
           fi
@@ -125,17 +125,23 @@ jobs:
           echo "url=${SERVICE_URL}" >> "$GITHUB_OUTPUT"
           echo "revision=${TARGET_REV}" >> "$GITHUB_OUTPUT"
 
-      - name: Smoke test cert health endpoints
+      - name: Smoke test cert health and portfolio route
         run: |
           URL="${{ steps.deploy.outputs.url }}"
           for attempt in 1 2 3 4 5; do
             if curl -fsS "${URL}/health" | jq -e '.status == "ok" and .service == "fractanomics-back" and .environment == "cert"' >/dev/null \
               && curl -fsS "${URL}/api/v1/health" | jq -e '.status == "ok" and .service == "fractanomics-back" and .environment == "cert"' >/dev/null; then
-              exit 0
+              TMP_PORTFOLIO="$(mktemp)"
+              PORTFOLIO_CODE="$(curl -sS -o "$TMP_PORTFOLIO" -w '%{http_code}' "${URL}/api/v1/portfolio" || true)"
+              if [ "$PORTFOLIO_CODE" = "400" ] && jq -e '.detail.code == "INVALID_PORTFOLIO_KEY"' "$TMP_PORTFOLIO" >/dev/null 2>&1; then
+                rm -f "$TMP_PORTFOLIO"
+                exit 0
+              fi
+              rm -f "$TMP_PORTFOLIO"
             fi
             sleep 3
           done
-          echo "Cert health smoke test failed for ${URL}" >&2
+          echo "Cert health/portfolio smoke test failed for ${URL}" >&2
           exit 1
 
       - name: Deploy and run daily history sync job (cert)

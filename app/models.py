@@ -1,12 +1,15 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.instruments import get_instrument
 
 CandleFlag = Literal["synthetic_ohlc", "roll_suspect"]
 CURRENT_SCHEMA_VERSION = 2
+PORTFOLIO_SCHEMA_VERSION = 1
 
 Interval = Literal["1D", "1W", "2W", "1M", "2M", "3M", "1Y", "2Y", "3Y"]
 SUPPORTED_INTERVALS: tuple[Interval, ...] = (
@@ -93,3 +96,117 @@ class HealthResponse(BaseModel):
     service: str = "fractanomics-back"
     environment: str
     timestamp: datetime
+
+
+class PortfolioStrategyParams(BaseModel):
+    """Per-asset strategy snapshot persisted with a portfolio interval."""
+
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
+
+    allocation: float = Field(ge=10.0, le=10_000_000.0)
+    fee_pct: float = Field(ge=0.0, le=5.0)
+    sl_pct: float = Field(ge=1.0, le=99.0)
+    time_stop_bars: int = Field(ge=5, le=2500)
+    re_arm_depth: float = Field(ge=1.0, le=4.0)
+
+
+class PortfolioInterval(BaseModel):
+    """Time-bounded strategy-synced portfolio membership window."""
+
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
+
+    interval_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    symbol: str = Field(min_length=1, max_length=20)
+    strategy_id: Literal["norm200_1s"] = "norm200_1s"
+    strategy_params: PortfolioStrategyParams
+    added_at: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    removed_at: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    status: Literal["ACTIVE", "CLOSED"]
+    exit_price_override: float | None = Field(default=None, gt=0)
+    created_at: datetime
+    updated_at: datetime
+
+    @model_validator(mode="after")
+    def _validate_interval(self) -> PortfolioInterval:
+        normalized = self.symbol.strip().upper()
+        if get_instrument(normalized) is None:
+            raise ValueError(f"Unsupported portfolio symbol '{self.symbol}'.")
+        self.symbol = normalized
+
+        try:
+            added_date = date.fromisoformat(self.added_at)
+        except ValueError as exc:
+            raise ValueError(f"Invalid added_at calendar date '{self.added_at}'.") from exc
+
+        if self.status == "ACTIVE":
+            if self.removed_at is not None:
+                raise ValueError("ACTIVE interval must not set removed_at.")
+            if self.exit_price_override is not None:
+                raise ValueError("ACTIVE interval must not set exit_price_override.")
+        else:
+            if self.removed_at is None:
+                raise ValueError("CLOSED interval requires removed_at.")
+            try:
+                removed_date = date.fromisoformat(self.removed_at)
+            except ValueError as exc:
+                raise ValueError(f"Invalid removed_at calendar date '{self.removed_at}'.") from exc
+            if removed_date < added_date:
+                raise ValueError("removed_at must be on or after added_at.")
+
+        return self
+
+
+class PortfolioDocument(BaseModel):
+    """Canonical workspace portfolio document persisted per hashed workspace key."""
+
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
+
+    schema_version: int = Field(default=PORTFOLIO_SCHEMA_VERSION, ge=1, le=1)
+    updated_at: datetime
+    intervals: list[PortfolioInterval] = Field(default_factory=list, max_length=500)
+
+    @model_validator(mode="after")
+    def _validate_intervals(self) -> PortfolioDocument:
+        seen_ids: set[str] = set()
+        by_symbol: dict[str, list[PortfolioInterval]] = {}
+        for item in self.intervals:
+            if item.interval_id in seen_ids:
+                raise ValueError(f"Duplicate interval_id '{item.interval_id}'.")
+            seen_ids.add(item.interval_id)
+            by_symbol.setdefault(item.symbol, []).append(item)
+
+        for sym, items in by_symbol.items():
+            active = [item for item in items if item.status == "ACTIVE"]
+            if len(active) > 1:
+                raise ValueError(f"Symbol '{sym}' cannot have more than one ACTIVE interval.")
+
+            closed = sorted(
+                (item for item in items if item.status == "CLOSED"),
+                key=lambda item: (item.added_at, item.removed_at or ""),
+            )
+            for idx in range(1, len(closed)):
+                prev = closed[idx - 1]
+                curr = closed[idx]
+                assert prev.removed_at is not None
+                if prev.removed_at >= curr.added_at:
+                    raise ValueError(
+                        f"Overlapping closed intervals for '{sym}': "
+                        f"{prev.added_at}..{prev.removed_at} vs {curr.added_at}."
+                    )
+            if active and closed:
+                last_closed = closed[-1]
+                assert last_closed.removed_at is not None
+                if last_closed.removed_at >= active[0].added_at:
+                    raise ValueError(
+                        f"ACTIVE interval for '{sym}' ({active[0].added_at}) overlaps "
+                        f"prior closed interval ending {last_closed.removed_at}."
+                    )
+
+        return self
+
+
+class PortfolioEnvelopeResponse(BaseModel):
+    """API response envelope pairing portfolio data with its CAS version."""
+
+    version: str
+    portfolio: PortfolioDocument
