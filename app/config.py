@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     history_gcs_bucket: str = ""
     history_gcs_prefix: str = "local"
     history_local_dir: str = ""
+    portfolio_gcs_bucket: str = ""
+    portfolio_gcs_prefix: str = ""
+    portfolio_local_dir: str = ""
+    portfolio_max_bytes: int = 262_144
     gcs_access_token: str = ""
     history_cache_ttl_seconds: int = 600
     history_stale_after_seconds: int = 129600
@@ -52,3 +56,15 @@ class Settings(BaseSettings):
     @classmethod
     def _validate_list_field(cls, value: str | list[str]) -> list[str]:
         return _parse_str_list(value)
+
+    @property
+    def effective_portfolio_gcs_bucket(self) -> str:
+        return self.portfolio_gcs_bucket.strip() or self.history_gcs_bucket.strip()
+
+    @property
+    def effective_portfolio_gcs_prefix(self) -> str:
+        return self.portfolio_gcs_prefix.strip() or self.history_gcs_prefix.strip()
+
+    @property
+    def effective_portfolio_local_dir(self) -> str:
+        return self.portfolio_local_dir.strip() or self.history_local_dir.strip()

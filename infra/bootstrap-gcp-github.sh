@@ -181,9 +181,11 @@ if [[ "$DRY_RUN" == false ]]; then
 fi
 
 POLICY_FILE=""
+LIFECYCLE_FILE=""
+PORTFOLIO_IAM_FLAGS_FILE=""
 WIF_FLAGS_FILE=""
 cleanup() {
-  rm -f "${POLICY_FILE}" "${WIF_FLAGS_FILE}"
+  rm -f "${POLICY_FILE}" "${LIFECYCLE_FILE}" "${PORTFOLIO_IAM_FLAGS_FILE}" "${WIF_FLAGS_FILE}"
 }
 trap cleanup EXIT
 
@@ -259,7 +261,7 @@ JSON
     --no-dry-run \
     --project="$GCP_PROJECT_ID"
 
-  echo "==> [GCP] Ensuring GCS 1D history bucket 'gs://${HISTORY_BUCKET}' in '${GCP_REGION}'..."
+  echo "==> [GCP] Ensuring GCS 1D history & portfolio bucket 'gs://${HISTORY_BUCKET}' in '${GCP_REGION}'..."
   if [[ "$DRY_RUN" == true ]] || ! gcloud storage buckets describe "gs://${HISTORY_BUCKET}" \
     --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
     run gcloud storage buckets create "gs://${HISTORY_BUCKET}" \
@@ -270,6 +272,28 @@ JSON
   else
     echo "    GCS bucket 'gs://${HISTORY_BUCKET}' already exists."
   fi
+
+  LIFECYCLE_FILE="$(mktemp)"
+  cat >"$LIFECYCLE_FILE" <<'JSON'
+{
+  "lifecycle": {
+    "rule": [
+      {
+        "action": { "type": "Delete" },
+        "condition": {
+          "age": 14,
+          "matchesPrefix": ["pr-previews/"]
+        }
+      }
+    ]
+  }
+}
+JSON
+  LIFECYCLE_PATH="$(native_path "$LIFECYCLE_FILE")"
+  echo "==> [GCP] Applying 14-day pr-previews/ lifecycle rule to 'gs://${HISTORY_BUCKET}'..."
+  run gcloud storage buckets update "gs://${HISTORY_BUCKET}" \
+    --lifecycle-file="$LIFECYCLE_PATH" \
+    --project="$GCP_PROJECT_ID"
 
   echo "==> [GCP] Ensuring deployer service account '${SA_EMAIL}'..."
   if [[ "$DRY_RUN" == true ]] || ! gcloud iam service-accounts describe "$SA_EMAIL" \
@@ -290,11 +314,11 @@ JSON
       --quiet >/dev/null
   done
 
-  echo "==> [GCP] Ensuring backend read-only runtime service account '${RUNTIME_SA_EMAIL}'..."
+  echo "==> [GCP] Ensuring backend runtime service account '${RUNTIME_SA_EMAIL}'..."
   if [[ "$DRY_RUN" == true ]] || ! gcloud iam service-accounts describe "$RUNTIME_SA_EMAIL" \
     --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
     run gcloud iam service-accounts create "$RUNTIME_SA_NAME" \
-      --display-name="Fractanomics Backend Read-Only Runtime" \
+      --display-name="Fractanomics Backend Runtime" \
       --project="$GCP_PROJECT_ID"
   else
     echo "    Service account '${RUNTIME_SA_EMAIL}' already exists."
@@ -303,7 +327,23 @@ JSON
   run gcloud storage buckets add-iam-policy-binding "gs://${HISTORY_BUCKET}" \
     --member="serviceAccount:${RUNTIME_SA_EMAIL}" \
     --role="roles/storage.objectViewer" \
+    --condition=None \
     --project="$GCP_PROJECT_ID" >/dev/null
+
+  PORTFOLIO_PREFIX_COND="resource.name.startsWith('projects/_/buckets/${HISTORY_BUCKET}/objects/cert/portfolios/') || resource.name.startsWith('projects/_/buckets/${HISTORY_BUCKET}/objects/prod/portfolios/') || resource.name.startsWith('projects/_/buckets/${HISTORY_BUCKET}/objects/pr-previews/')"
+  PORTFOLIO_IAM_FLAGS_FILE="$(mktemp)"
+  cat >"$PORTFOLIO_IAM_FLAGS_FILE" <<JSON
+{
+  "--member": "serviceAccount:${RUNTIME_SA_EMAIL}",
+  "--role": "roles/storage.objectUser",
+  "--condition": "expression=${PORTFOLIO_PREFIX_COND},title=fractanomics_portfolio_prefixes",
+  "--project": "${GCP_PROJECT_ID}"
+}
+JSON
+  PORTFOLIO_IAM_FLAGS_PATH="$(native_path "$PORTFOLIO_IAM_FLAGS_FILE")"
+  echo "    Granting conditional roles/storage.objectUser on portfolio prefixes to ${RUNTIME_SA_EMAIL}..."
+  run gcloud storage buckets add-iam-policy-binding "gs://${HISTORY_BUCKET}" \
+    --flags-file="$PORTFOLIO_IAM_FLAGS_PATH" >/dev/null
 
   echo "==> [GCP] Ensuring daily history sync service account '${SYNC_SA_EMAIL}'..."
   if [[ "$DRY_RUN" == true ]] || ! gcloud iam service-accounts describe "$SYNC_SA_EMAIL" \
@@ -318,6 +358,7 @@ JSON
   run gcloud storage buckets add-iam-policy-binding "gs://${HISTORY_BUCKET}" \
     --member="serviceAccount:${SYNC_SA_EMAIL}" \
     --role="roles/storage.objectUser" \
+    --condition=None \
     --project="$GCP_PROJECT_ID" >/dev/null
   echo "    Granting roles/run.invoker to ${SYNC_SA_EMAIL}..."
   run gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \

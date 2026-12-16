@@ -83,7 +83,7 @@ jobs:
           docker push "${IMAGE_BASE}:${TAG}"
           IMAGE_REF="$(docker inspect --format='{{index .RepoDigests 0}}' "${IMAGE_BASE}:${TAG}")"
 
-          ENV_VARS="APP_ENV=cert"
+          ENV_VARS="APP_ENV=cert,PORTFOLIO_GCS_PREFIX=pr-previews/${TAG}"
           if [ -n "${{ vars.HISTORY_GCS_BUCKET }}" ]; then
             ENV_VARS="${ENV_VARS},HISTORY_GCS_BUCKET=${{ vars.HISTORY_GCS_BUCKET }},HISTORY_GCS_PREFIX=cert"
           fi
@@ -123,10 +123,13 @@ jobs:
           for attempt in 1 2 3 4 5; do
             if curl -fsS "${PREVIEW_URL}/health" | jq -e '.status == "ok" and .service == "fractanomics-back"' >/dev/null \
               && curl -fsS "${PREVIEW_URL}/api/v1/health" | jq -e '.status == "ok" and .service == "fractanomics-back"' >/dev/null; then
-              break
+              PORTFOLIO_CODE="$(curl -sS -o /dev/null -w '%{http_code}' "${PREVIEW_URL}/api/v1/portfolio" || true)"
+              if [ "$PORTFOLIO_CODE" = "400" ]; then
+                break
+              fi
             fi
             if [ "$attempt" -eq 5 ]; then
-              echo "Smoke test failed for ${PREVIEW_URL}/health" >&2
+              echo "Smoke test failed for ${PREVIEW_URL}" >&2
               exit 1
             fi
             sleep 3

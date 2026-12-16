@@ -54,10 +54,10 @@ Apply GCP + GitHub setup:
 - **GCP (`europe-west1` by default — Tier-1 free tier & Binance/Yahoo compatible):**
   - Enables `run`, `artifactregistry`, `storage`, `cloudscheduler`, `iam`, `iamcredentials`, and `cloudresourcemanager` APIs.
   - Creates Artifact Registry Docker repo `fractanomics` with automatic 14-day cleanup of untagged images and `pr-*` tags (keeping the 10 most recent versions).
-  - Creates GCS bucket `fractanomics-market-data-<project>` (`--uniform-bucket-level-access --public-access-prevention`) storing compressed `1D` full-history snapshots (`cert/candles/1D/*.json.gz` and `prod/candles/1D/*.json.gz`).
+  - Creates GCS bucket `fractanomics-market-data-<project>` (`--uniform-bucket-level-access --public-access-prevention`) with a 14-day delete lifecycle rule on `pr-previews/`, storing compressed `1D` full-history snapshots (`cert/candles/1D/*.json.gz`, `prod/candles/1D/*.json.gz`) and SHA-256 keyed workspace portfolios (`cert/portfolios/*.json`, `prod/portfolios/*.json`, `pr-previews/pr-*/portfolios/*.json`).
   - Creates three least-privilege service accounts:
     - `fractanomics-deployer@<PROJECT>.iam.gserviceaccount.com` (`roles/run.admin`, `roles/artifactregistry.writer`, `roles/iam.serviceAccountUser`, `roles/cloudscheduler.admin`).
-    - `fractanomics-back-runtime@<PROJECT>.iam.gserviceaccount.com` (`roles/storage.objectViewer` on the history bucket for read-only Cloud Run API serving).
+    - `fractanomics-back-runtime@<PROJECT>.iam.gserviceaccount.com` (`roles/storage.objectViewer` bucket-wide for candles + conditional `roles/storage.objectUser` restricted to `cert/portfolios/`, `prod/portfolios/`, and `pr-previews/`).
     - `fractanomics-sync-runner@<PROJECT>.iam.gserviceaccount.com` (`roles/storage.objectUser` on the history bucket + `roles/run.invoker` for Cloud Run Job & `00:15 UTC` Cloud Scheduler triggers).
   - Creates Workload Identity Pool `github-actions` + OIDC Provider `github-oidc` restricted via CEL attribute condition exclusively to `AntaresAndBharani/fractanomics-back` and `AntaresAndBharani/fractanomics-front`.
 - **GitHub (both repos):**

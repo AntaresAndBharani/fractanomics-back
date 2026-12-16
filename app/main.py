@@ -7,12 +7,20 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from pydantic import ValidationError
 
 from app.config import Settings
-from app.models import CandlesResponse, HealthResponse, Interval, MarketsResponse
+from app.models import (
+    CandlesResponse,
+    HealthResponse,
+    Interval,
+    MarketsResponse,
+    PortfolioDocument,
+    PortfolioEnvelopeResponse,
+)
 from app.providers.base import MarketDataProvider
 from app.providers.binance import BinanceProvider
 from app.providers.yahoo import YahooFinanceProvider
@@ -22,15 +30,44 @@ from app.services.market_service import (
     SymbolNotFoundError,
     UpstreamUnavailableError,
 )
-from app.storage import CandleStore, build_candle_store
+from app.services.portfolio_service import (
+    InvalidIfMatchError,
+    InvalidPortfolioKeyError,
+    PortfolioNotFoundError,
+    PortfolioService,
+    parse_if_match_version,
+    validate_and_hash_key,
+)
+from app.storage import (
+    CandleStore,
+    GcsTokenProvider,
+    PortfolioConflictError,
+    PortfolioStore,
+    PortfolioStoreError,
+    build_candle_store,
+    build_portfolio_store,
+)
 
 logger = logging.getLogger(__name__)
+
+
+def _require_portfolio_key_hash(
+    x_portfolio_key: Annotated[str | None, Header(alias="X-Portfolio-Key")] = None,
+) -> str:
+    try:
+        return validate_and_hash_key(x_portfolio_key)
+    except InvalidPortfolioKeyError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "INVALID_PORTFOLIO_KEY", "message": str(exc)},
+        ) from exc
 
 
 def create_app(
     settings: Settings | None = None,
     http_client: httpx.AsyncClient | None = None,
     candle_store: CandleStore | None = None,
+    portfolio_store: PortfolioStore | None = None,
 ) -> FastAPI:
     """Create and configure the Fractanomics FastAPI application."""
     cfg = settings or Settings()
@@ -49,12 +86,17 @@ def create_app(
         "yahoo": YahooFinanceProvider(client=client, base_urls=cfg.yahoo_base_urls),
         "binance": BinanceProvider(client=client, base_url=cfg.binance_base_url),
     }
-    store = candle_store or build_candle_store(cfg, client)
+    token_provider = GcsTokenProvider(client=client, access_token=cfg.gcs_access_token)
+    store = candle_store or build_candle_store(cfg, client, token_provider=token_provider)
+    pf_store = portfolio_store or build_portfolio_store(cfg, client, token_provider=token_provider)
     logger.info(
-        "Initialized candle store: %s (bucket=%s, prefix=%s)",
+        "Initialized stores: candle=%s (bucket=%s, prefix=%s), portfolio=%s (bucket=%s, prefix=%s)",
         type(store).__name__,
         cfg.history_gcs_bucket or "<none>",
         cfg.history_gcs_prefix,
+        type(pf_store).__name__,
+        cfg.effective_portfolio_gcs_bucket or "<none>",
+        cfg.effective_portfolio_gcs_prefix,
     )
     market_service = MarketService(
         providers=providers,
@@ -64,6 +106,7 @@ def create_app(
         history_stale_after_seconds=cfg.history_stale_after_seconds,
         stale_max_age_seconds=cfg.stale_max_age_seconds,
     )
+    portfolio_service = PortfolioService(store=pf_store)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -75,9 +118,10 @@ def create_app(
 
     app = FastAPI(
         title="Fractanomics Market Data API",
-        version="0.2.0",
+        version="0.3.0",
         description=(
-            "FastAPI market-data service with persistent 1D history and calendar resampling."
+            "FastAPI market-data and workspace portfolio service with GCS persistence "
+            "and calendar resampling."
         ),
         lifespan=lifespan,
     )
@@ -88,8 +132,10 @@ def create_app(
         CORSMiddleware,
         allow_origins=cfg.cors_origins,
         allow_credentials=False,
-        allow_methods=["GET", "OPTIONS"],
+        allow_methods=["GET", "PUT", "OPTIONS"],
         allow_headers=["*"],
+        expose_headers=["ETag"],
+        max_age=600,
     )
 
     def _health_payload() -> HealthResponse:
@@ -144,6 +190,124 @@ def create_app(
                 status_code=503,
                 detail={"code": "UPSTREAM_UNAVAILABLE", "message": str(exc)},
             ) from exc
+
+    @app.get(
+        "/api/v1/portfolio",
+        response_model=PortfolioEnvelopeResponse,
+        tags=["portfolio"],
+    )
+    async def get_portfolio(
+        response: Response,
+        key_hash: Annotated[str, Depends(_require_portfolio_key_hash)],
+    ) -> PortfolioEnvelopeResponse:
+        try:
+            stored = await portfolio_service.get_portfolio(key_hash)
+        except PortfolioNotFoundError as exc:
+            raise HTTPException(
+                status_code=404,
+                detail={"code": "PORTFOLIO_NOT_FOUND", "message": str(exc)},
+            ) from exc
+        except PortfolioStoreError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail={"code": "PORTFOLIO_STORAGE_UNAVAILABLE", "message": str(exc)},
+            ) from exc
+
+        response.headers["ETag"] = f'"{stored.version}"'
+        response.headers["Cache-Control"] = "no-store"
+        return PortfolioEnvelopeResponse(version=stored.version, portfolio=stored.document)
+
+    @app.put(
+        "/api/v1/portfolio",
+        response_model=PortfolioEnvelopeResponse,
+        tags=["portfolio"],
+    )
+    async def put_portfolio(
+        request: Request,
+        response: Response,
+        key_hash: Annotated[str, Depends(_require_portfolio_key_hash)],
+        if_match: Annotated[str | None, Header(alias="If-Match")] = None,
+    ) -> PortfolioEnvelopeResponse:
+        try:
+            expected_version = parse_if_match_version(if_match)
+        except InvalidIfMatchError as exc:
+            raise HTTPException(
+                status_code=400,
+                detail={"code": "INVALID_IF_MATCH", "message": str(exc)},
+            ) from exc
+
+        max_bytes = cfg.portfolio_max_bytes
+        content_length_raw = request.headers.get("content-length")
+        if content_length_raw is not None:
+            try:
+                content_length = int(content_length_raw)
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=400,
+                    detail={
+                        "code": "INVALID_CONTENT_LENGTH",
+                        "message": "Invalid Content-Length header.",
+                    },
+                ) from exc
+            if content_length < 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail={
+                        "code": "INVALID_CONTENT_LENGTH",
+                        "message": "Invalid Content-Length header.",
+                    },
+                )
+            if content_length > max_bytes:
+                raise HTTPException(
+                    status_code=413,
+                    detail={
+                        "code": "PAYLOAD_TOO_LARGE",
+                        "message": f"Portfolio payload exceeds maximum size of {max_bytes} bytes.",
+                    },
+                )
+
+        chunks: list[bytes] = []
+        total_bytes = 0
+        async for chunk in request.stream():
+            total_bytes += len(chunk)
+            if total_bytes > max_bytes:
+                raise HTTPException(
+                    status_code=413,
+                    detail={
+                        "code": "PAYLOAD_TOO_LARGE",
+                        "message": f"Portfolio payload exceeds maximum size of {max_bytes} bytes.",
+                    },
+                )
+            chunks.append(chunk)
+
+        try:
+            document = PortfolioDocument.model_validate_json(b"".join(chunks).decode("utf-8"))
+        except (UnicodeDecodeError, ValidationError) as exc:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "INVALID_PORTFOLIO_PAYLOAD", "message": str(exc)},
+            ) from exc
+
+        try:
+            stored = await portfolio_service.save_portfolio(
+                key_hash=key_hash,
+                document=document,
+                expected_version=expected_version,
+            )
+        except PortfolioConflictError as exc:
+            raise HTTPException(
+                status_code=409,
+                detail={"code": "PORTFOLIO_CONFLICT", "message": str(exc)},
+            ) from exc
+        except PortfolioStoreError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail={"code": "PORTFOLIO_STORAGE_UNAVAILABLE", "message": str(exc)},
+            ) from exc
+
+        response.headers["ETag"] = f'"{stored.version}"'
+        response.headers["Cache-Control"] = "no-store"
+        return PortfolioEnvelopeResponse(version=stored.version, portfolio=stored.document)
 
     return app
 

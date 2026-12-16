@@ -1,0 +1,439 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+import httpx
+import pytest
+
+from app.config import Settings
+from app.main import create_app
+from app.storage import LocalFilePortfolioStore, NullPortfolioStore
+
+VALID_KEY = "fk_test_9xP4mQ2vR8nK7wB1zL6cT3yH5dJ0sA4e"
+
+
+def _portfolio_payload(
+    *,
+    intervals: list[dict[str, object]] | None = None,
+) -> dict[str, object]:
+    now_iso = "2026-12-16T10:00:00Z"
+    default_intervals: list[dict[str, object]] = [
+        {
+            "interval_id": "iv-us500-1",
+            "symbol": "us500",
+            "strategy_id": "norm200_1s",
+            "strategy_params": {
+                "allocation": 1000.0,
+                "fee_pct": 0.05,
+                "sl_pct": 50.0,
+                "time_stop_bars": 252,
+                "re_arm_depth": 1.5,
+            },
+            "added_at": "2026-08-10",
+            "removed_at": None,
+            "status": "ACTIVE",
+            "exit_price_override": None,
+            "created_at": now_iso,
+            "updated_at": now_iso,
+        }
+    ]
+    return {
+        "schema_version": 1,
+        "updated_at": now_iso,
+        "intervals": default_intervals if intervals is None else intervals,
+    }
+
+
+def _make_client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, json={})))
+
+
+async def test_portfolio_key_validation_never_echoes_secret() -> None:
+    app = create_app(
+        settings=Settings(_env_file=None, app_env="test"),
+        http_client=_make_client(),
+        portfolio_store=NullPortfolioStore(),
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        # Missing key
+        res_missing = await client.get("/api/v1/portfolio")
+        assert res_missing.status_code == 400
+        assert res_missing.json()["detail"]["code"] == "INVALID_PORTFOLIO_KEY"
+
+        # Weak / low-entropy key
+        weak_key = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        res_weak = await client.get("/api/v1/portfolio", headers={"X-Portfolio-Key": weak_key})
+        assert res_weak.status_code == 400
+        assert res_weak.json()["detail"]["code"] == "INVALID_PORTFOLIO_KEY"
+        assert weak_key not in res_weak.text
+
+        # Whitespace or disallowed char key must NOT be echoed
+        bad_key = "short_secret_key_with$chars "
+        res_bad = await client.get("/api/v1/portfolio", headers={"X-Portfolio-Key": bad_key})
+        assert res_bad.status_code == 400
+        assert bad_key.strip() not in res_bad.text
+
+
+async def test_portfolio_null_store_returns_503() -> None:
+    app = create_app(
+        settings=Settings(_env_file=None, app_env="test"),
+        http_client=_make_client(),
+        portfolio_store=NullPortfolioStore(),
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        res = await client.get("/api/v1/portfolio", headers={"X-Portfolio-Key": VALID_KEY})
+        assert res.status_code == 503
+        assert res.json()["detail"]["code"] == "PORTFOLIO_STORAGE_UNAVAILABLE"
+
+
+async def test_portfolio_crud_cas_etag_and_hashed_storage(tmp_path: Path) -> None:
+    store = LocalFilePortfolioStore(base_dir=tmp_path, prefix="cert")
+    app = create_app(
+        settings=Settings(_env_file=None, app_env="test"),
+        http_client=_make_client(),
+        portfolio_store=store,
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        # 404 before initial PUT
+        res_get_missing = await client.get(
+            "/api/v1/portfolio", headers={"X-Portfolio-Key": VALID_KEY}
+        )
+        assert res_get_missing.status_code == 404
+        assert res_get_missing.json()["detail"]["code"] == "PORTFOLIO_NOT_FOUND"
+
+        # Missing If-Match on PUT -> 400
+        res_no_match = await client.put(
+            "/api/v1/portfolio",
+            headers={"X-Portfolio-Key": VALID_KEY},
+            json=_portfolio_payload(),
+        )
+        assert res_no_match.status_code == 400
+        assert res_no_match.json()["detail"]["code"] == "INVALID_IF_MATCH"
+
+        # Create with If-Match: 0 -> 200 + ETag "1" + Cache-Control: no-store
+        res_create = await client.put(
+            "/api/v1/portfolio",
+            headers={"X-Portfolio-Key": VALID_KEY, "If-Match": "0"},
+            json=_portfolio_payload(),
+        )
+        assert res_create.status_code == 200
+        assert res_create.headers.get("etag") == '"1"'
+        assert res_create.headers.get("cache-control") == "no-store"
+        body = res_create.json()
+        assert body["version"] == "1"
+        assert body["portfolio"]["intervals"][0]["symbol"] == "US500"
+
+        # Stored filename uses SHA-256 hex digest, never plaintext key
+        expected_hash = hashlib.sha256(VALID_KEY.encode("ascii")).hexdigest()
+        stored_file = tmp_path / "cert" / "portfolios" / f"{expected_hash}.json"
+        assert stored_file.exists()
+        assert VALID_KEY not in stored_file.read_text(encoding="utf-8")
+
+        # GET returns created portfolio + ETag
+        res_get = await client.get("/api/v1/portfolio", headers={"X-Portfolio-Key": VALID_KEY})
+        assert res_get.status_code == 200
+        assert res_get.headers.get("etag") == '"1"'
+        assert res_get.headers.get("cache-control") == "no-store"
+        assert res_get.json()["version"] == "1"
+
+        # Update with weak ETag W/"1" -> version 2
+        closed_payload = _portfolio_payload(
+            intervals=[
+                {
+                    **_portfolio_payload()["intervals"][0],  # type: ignore[index]
+                    "removed_at": "2026-12-16",
+                    "status": "CLOSED",
+                    "exit_price_override": 6893.46,
+                }
+            ]
+        )
+        res_update = await client.put(
+            "/api/v1/portfolio",
+            headers={"X-Portfolio-Key": VALID_KEY, "If-Match": 'W/"1"'},
+            json=closed_payload,
+        )
+        assert res_update.status_code == 200
+        assert res_update.headers.get("etag") == '"2"'
+        assert res_update.json()["version"] == "2"
+
+        # Malformed If-Match -> 400 (and direct unit check for non-ASCII digits)
+        res_bad_match = await client.put(
+            "/api/v1/portfolio",
+            headers={"X-Portfolio-Key": VALID_KEY, "If-Match": "abc"},
+            json=closed_payload,
+        )
+        assert res_bad_match.status_code == 400
+        assert res_bad_match.json()["detail"]["code"] == "INVALID_IF_MATCH"
+        from app.services.portfolio_service import InvalidIfMatchError, parse_if_match_version
+
+        with pytest.raises(InvalidIfMatchError):
+            parse_if_match_version("²")
+
+        # Stale If-Match: "1" -> 409 Conflict
+        res_conflict = await client.put(
+            "/api/v1/portfolio",
+            headers={"X-Portfolio-Key": VALID_KEY, "If-Match": "1"},
+            json=closed_payload,
+        )
+        assert res_conflict.status_code == 409
+        assert res_conflict.json()["detail"]["code"] == "PORTFOLIO_CONFLICT"
+
+
+@pytest.mark.parametrize(
+    "bad_payload",
+    [
+        # Unknown symbol
+        _portfolio_payload(
+            intervals=[
+                {
+                    **_portfolio_payload()["intervals"][0],  # type: ignore[index]
+                    "symbol": "DOGEUSD",
+                }
+            ]
+        ),
+        # Invalid calendar date
+        _portfolio_payload(
+            intervals=[
+                {
+                    **_portfolio_payload()["intervals"][0],  # type: ignore[index]
+                    "added_at": "2026-02-30",
+                }
+            ]
+        ),
+        # CLOSED missing removed_at
+        _portfolio_payload(
+            intervals=[
+                {
+                    **_portfolio_payload()["intervals"][0],  # type: ignore[index]
+                    "status": "CLOSED",
+                    "removed_at": None,
+                }
+            ]
+        ),
+        # ACTIVE with exit_price_override
+        _portfolio_payload(
+            intervals=[
+                {
+                    **_portfolio_payload()["intervals"][0],  # type: ignore[index]
+                    "exit_price_override": 6500.0,
+                }
+            ]
+        ),
+        # removed_at < added_at
+        _portfolio_payload(
+            intervals=[
+                {
+                    **_portfolio_payload()["intervals"][0],  # type: ignore[index]
+                    "status": "CLOSED",
+                    "added_at": "2026-10-01",
+                    "removed_at": "2026-09-01",
+                }
+            ]
+        ),
+        # Two ACTIVE intervals for same symbol
+        _portfolio_payload(
+            intervals=[
+                _portfolio_payload()["intervals"][0],  # type: ignore[index]
+                {
+                    **_portfolio_payload()["intervals"][0],  # type: ignore[index]
+                    "interval_id": "iv-us500-2",
+                    "added_at": "2026-09-01",
+                },
+            ]
+        ),
+        # Overlapping closed + active intervals
+        _portfolio_payload(
+            intervals=[
+                {
+                    **_portfolio_payload()["intervals"][0],  # type: ignore[index]
+                    "interval_id": "iv-closed",
+                    "status": "CLOSED",
+                    "added_at": "2026-06-01",
+                    "removed_at": "2026-08-10",
+                },
+                {
+                    **_portfolio_payload()["intervals"][0],  # type: ignore[index]
+                    "interval_id": "iv-active",
+                    "added_at": "2026-08-10",
+                },
+            ]
+        ),
+        # Overlapping closed + closed intervals
+        _portfolio_payload(
+            intervals=[
+                {
+                    **_portfolio_payload()["intervals"][0],  # type: ignore[index]
+                    "interval_id": "iv-c1",
+                    "status": "CLOSED",
+                    "added_at": "2026-06-01",
+                    "removed_at": "2026-07-01",
+                },
+                {
+                    **_portfolio_payload()["intervals"][0],  # type: ignore[index]
+                    "interval_id": "iv-c2",
+                    "status": "CLOSED",
+                    "added_at": "2026-07-01",
+                    "removed_at": "2026-08-01",
+                },
+            ]
+        ),
+        # Duplicate interval_id
+        _portfolio_payload(
+            intervals=[
+                {
+                    **_portfolio_payload()["intervals"][0],  # type: ignore[index]
+                    "interval_id": "iv-dup",
+                    "symbol": "US500",
+                },
+                {
+                    **_portfolio_payload()["intervals"][0],  # type: ignore[index]
+                    "interval_id": "iv-dup",
+                    "symbol": "US100",
+                },
+            ]
+        ),
+        # Extra forbidden field
+        {
+            **_portfolio_payload(),
+            "unexpected": True,
+        },
+    ],
+)
+async def test_portfolio_payload_invariant_rejections(
+    tmp_path: Path, bad_payload: dict[str, object]
+) -> None:
+    store = LocalFilePortfolioStore(base_dir=tmp_path, prefix="test")
+    app = create_app(
+        settings=Settings(_env_file=None, app_env="test"),
+        http_client=_make_client(),
+        portfolio_store=store,
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        res = await client.put(
+            "/api/v1/portfolio",
+            headers={"X-Portfolio-Key": VALID_KEY, "If-Match": "0"},
+            json=bad_payload,
+        )
+        assert res.status_code == 422
+        assert res.json()["detail"]["code"] == "INVALID_PORTFOLIO_PAYLOAD"
+
+
+async def test_portfolio_payload_size_limit_and_cors_preflight(tmp_path: Path) -> None:
+    store = LocalFilePortfolioStore(base_dir=tmp_path, prefix="test")
+    app = create_app(
+        settings=Settings(
+            _env_file=None,
+            app_env="test",
+            cors_origins=["http://localhost:5173"],
+            portfolio_max_bytes=512,
+        ),
+        http_client=_make_client(),
+        portfolio_store=store,
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        # CORS preflight allows PUT + X-Portfolio-Key + If-Match and exposes ETag
+        preflight = await client.options(
+            "/api/v1/portfolio",
+            headers={
+                "Origin": "http://localhost:5173",
+                "Access-Control-Request-Method": "PUT",
+                "Access-Control-Request-Headers": "X-Portfolio-Key, If-Match, Content-Type",
+            },
+        )
+        assert preflight.status_code == 200
+        assert "PUT" in preflight.headers.get("access-control-allow-methods", "")
+
+        # Actual cross-origin PUT includes Access-Control-Expose-Headers: ETag
+        cross_put = await client.put(
+            "/api/v1/portfolio",
+            headers={
+                "Origin": "http://localhost:5173",
+                "X-Portfolio-Key": VALID_KEY,
+                "If-Match": "0",
+            },
+            json=_portfolio_payload(intervals=[]),
+        )
+        assert cross_put.status_code == 200
+        assert "ETag" in cross_put.headers.get("access-control-expose-headers", "")
+
+        # Content-Length limit
+        oversized = json.dumps(
+            _portfolio_payload(
+                intervals=[
+                    {
+                        **_portfolio_payload()["intervals"][0],  # type: ignore[index]
+                        "interval_id": f"iv-{idx}",
+                        "added_at": f"2020-01-{idx + 10:02d}",
+                        "removed_at": f"2020-01-{idx + 10:02d}",
+                        "status": "CLOSED",
+                    }
+                    for idx in range(5)
+                ]
+            )
+        ).encode("utf-8")
+        assert len(oversized) > 512
+
+        res_cl = await client.put(
+            "/api/v1/portfolio",
+            headers={
+                "X-Portfolio-Key": VALID_KEY,
+                "If-Match": "0",
+                "Content-Type": "application/json",
+            },
+            content=oversized,
+        )
+        assert res_cl.status_code == 413
+        assert res_cl.json()["detail"]["code"] == "PAYLOAD_TOO_LARGE"
+
+        # Streaming chunked limit without Content-Length
+        async def chunk_stream() -> object:
+            for offset in range(0, len(oversized), 128):
+                yield oversized[offset : offset + 128]
+
+        res_stream = await client.put(
+            "/api/v1/portfolio",
+            headers={
+                "X-Portfolio-Key": VALID_KEY,
+                "If-Match": "0",
+                "Content-Type": "application/json",
+            },
+            content=chunk_stream(),  # type: ignore[arg-type]
+        )
+        assert res_stream.status_code == 413
+        assert res_stream.json()["detail"]["code"] == "PAYLOAD_TOO_LARGE"
+
+        # Reject NaN/Infinity floats
+        nan_bytes = json.dumps(
+            {
+                "schema_version": 1,
+                "updated_at": datetime(2026, 12, 16, tzinfo=UTC).isoformat(),
+                "intervals": [],
+            }
+        ).encode("utf-8")
+        assert len(nan_bytes) < 512
+        bad_nan = (
+            b'{"schema_version":1,"updated_at":"2026-12-16T00:00:00Z","intervals":[{"interval_id":"a",'
+            b'"symbol":"US500","strategy_id":"norm200_1s","strategy_params":{"allocation":NaN,'
+            b'"fee_pct":0,"sl_pct":50,"time_stop_bars":252,"re_arm_depth":1.5},"added_at":"2026-08-01",'
+            b'"status":"ACTIVE","created_at":"2026-12-16T00:00:00Z","updated_at":"2026-12-16T00:00:00Z"}]}'
+        )
+        res_nan = await client.put(
+            "/api/v1/portfolio",
+            headers={"X-Portfolio-Key": VALID_KEY, "If-Match": "0"},
+            content=bad_nan,
+        )
+        assert res_nan.status_code == 422
+        assert res_nan.json()["detail"]["code"] == "INVALID_PORTFOLIO_PAYLOAD"
