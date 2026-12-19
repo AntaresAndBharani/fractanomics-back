@@ -1,13 +1,30 @@
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
+from importlib import resources
 from typing import Literal
 
-AssetClass = Literal["equity_index", "continuous_futures", "crypto_spot", "etf"]
-CatalogGroup = Literal["indices", "commodities", "etfs", "crypto", "crypto_etfs"]
+AssetClass = Literal["equity_index", "continuous_futures", "crypto_spot", "etf", "equity"]
+CatalogGroup = Literal["indices", "commodities", "etfs", "crypto", "crypto_etfs", "stocks"]
 
 CORE_5_SYMBOLS: tuple[str, ...] = ("US500", "US100", "XAUUSD", "XAGUSD", "BTCUSD")
+
+CURATED_INDEX_ORDER: tuple[str, ...] = (
+    "US500",
+    "US100",
+    "US30",
+    "IBEX35",
+    "DAX40",
+    "FTSE100",
+    "HSI",
+    "HSCEI",
+    "HSTECH",
+    "CSI300",
+    "NIKKEI225",
+    "ASX200",
+)
 
 _DYNAMIC_SYMBOL_RE = re.compile(r"^[A-Z0-9^=._-]{1,24}$")
 
@@ -43,6 +60,8 @@ class InstrumentSpec:
     fallback_symbol: str | None = None
     history_tail_provider: str | None = None
     history_tail_symbol: str | None = None
+    indices: tuple[str, ...] = ()
+    country: str | None = None
 
 
 def _idx(
@@ -155,6 +174,34 @@ def _etf(
     )
 
 
+def _stock(
+    symbol: str,
+    name: str,
+    *,
+    currency: str,
+    country: str,
+    indices: tuple[str, ...],
+    decimals: int = 2,
+) -> InstrumentSpec:
+    return InstrumentSpec(
+        symbol=symbol,
+        name=name,
+        category=f"{country} Equity",
+        decimals=decimals,
+        primary_provider="yahoo",
+        primary_symbol=symbol,
+        history_provider="yahoo",
+        history_symbol=symbol,
+        asset_class="equity",
+        group="stocks",
+        currency=currency,
+        default_pinned=False,
+        trading_days_per_week=5,
+        indices=indices,
+        country=country,
+    )
+
+
 # Keep the Core 5 instruments first in canonical order for backward compatibility.
 CORE_INSTRUMENTS: tuple[InstrumentSpec, ...] = (
     # --- Core 5 Anchors ---
@@ -177,7 +224,7 @@ CORE_INSTRUMENTS: tuple[InstrumentSpec, ...] = (
         default_pinned=True,
     ),
     _crypto("BTCUSD", "Bitcoin Spot", "BTCUSDT", "BTC-USD", decimals=2, default_pinned=True),
-    # --- Global Indices (22 additional = 24 total) ---
+    # --- Global Indices (24 additional = 26 total) ---
     _idx("US30", "Dow Jones Industrial Average", "^DJI", "USD"),
     _idx("US2000", "Russell 2000 Index", "^RUT", "USD"),
     _idx("VIX", "CBOE Volatility Index", "^VIX", "USD"),
@@ -191,6 +238,8 @@ CORE_INSTRUMENTS: tuple[InstrumentSpec, ...] = (
     _idx("AEX", "AEX Index (Netherlands)", "^AEX", "EUR"),
     _idx("HSI", "Hang Seng Index (Hong Kong / China)", "^HSI", "HKD"),
     _idx("HSCEI", "Hang Seng China Enterprises Index", "^HSCE", "HKD"),
+    _idx("HSTECH", "Hang Seng TECH Index (Hong Kong)", "^HSTECH", "HKD"),
+    _idx("CSI300", "CSI 300 Index (China)", "000300.SS", "CNY"),
     _idx("SSEC", "Shanghai Composite Index (China)", "000001.SS", "CNY"),
     _idx("SZSE", "Shenzhen Component Index (China)", "399001.SZ", "CNY"),
     _idx("NIKKEI225", "Nikkei 225 Index (Japan)", "^N225", "JPY"),
@@ -311,20 +360,109 @@ CORE_INSTRUMENTS: tuple[InstrumentSpec, ...] = (
     ),
 )
 
-_BY_SYMBOL: dict[str, InstrumentSpec] = {item.symbol.upper(): item for item in CORE_INSTRUMENTS}
+
+def _load_curated_stocks() -> tuple[tuple[InstrumentSpec, ...], dict[str, str]]:
+    """Load and deduplicate curated index constituent stocks from packaged JSON files."""
+    core_symbols = {item.symbol.upper() for item in CORE_INSTRUMENTS}
+    data_dir = resources.files("app").joinpath("data", "constituents")
+
+    by_symbol: dict[str, dict[str, object]] = {}
+    index_countries: dict[str, str] = {}
+
+    for index_symbol in CURATED_INDEX_ORDER:
+        json_ref = data_dir.joinpath(f"{index_symbol}.json")
+        if not json_ref.is_file():
+            continue
+        payload: object = json.loads(json_ref.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError(f"Invalid constituent manifest for {index_symbol}: expected object")
+        country_raw = payload.get("country")
+        country = str(country_raw).strip() if isinstance(country_raw, str) else "Global"
+        index_countries[index_symbol] = country
+        raw_items = payload.get("constituents")
+        if not isinstance(raw_items, list):
+            raise ValueError(f"Invalid constituents list for {index_symbol}")
+
+        for entry in raw_items:
+            if not isinstance(entry, dict):
+                continue
+            raw_sym = entry.get("symbol")
+            if not isinstance(raw_sym, str):
+                continue
+            sym = validate_dynamic_symbol(raw_sym)
+            if sym in core_symbols:
+                raise ValueError(
+                    f"Curated stock symbol '{sym}' ({index_symbol}) collides with CORE_INSTRUMENTS"
+                )
+            existing = by_symbol.get(sym)
+            if existing is None:
+                raw_name = entry.get("name")
+                name = str(raw_name).strip()[:120] if isinstance(raw_name, str) else sym
+                raw_ccy = entry.get("currency")
+                currency = (
+                    str(raw_ccy).strip().upper()
+                    if isinstance(raw_ccy, str) and str(raw_ccy).strip()
+                    else "USD"
+                )
+                by_symbol[sym] = {
+                    "symbol": sym,
+                    "name": name or sym,
+                    "currency": currency,
+                    "country": country,
+                    "indices": [index_symbol],
+                }
+            else:
+                idx_list = existing["indices"]
+                assert isinstance(idx_list, list)
+                if index_symbol not in idx_list:
+                    idx_list.append(index_symbol)
+
+    stocks: list[InstrumentSpec] = []
+    for sym in sorted(by_symbol):
+        rec = by_symbol[sym]
+        idx_list = rec["indices"]
+        assert isinstance(idx_list, list)
+        stocks.append(
+            _stock(
+                sym,
+                str(rec["name"]),
+                currency=str(rec["currency"]),
+                country=str(rec["country"]),
+                indices=tuple(str(i) for i in idx_list),
+            )
+        )
+    return tuple(stocks), index_countries
+
+
+CURATED_STOCK_INSTRUMENTS, INDEX_COUNTRY_BY_SYMBOL = _load_curated_stocks()
+ALL_CURATED_INSTRUMENTS: tuple[InstrumentSpec, ...] = CORE_INSTRUMENTS + CURATED_STOCK_INSTRUMENTS
+
+_BY_SYMBOL: dict[str, InstrumentSpec] = {
+    item.symbol.upper(): item for item in ALL_CURATED_INSTRUMENTS
+}
 _BY_UPSTREAM: dict[str, InstrumentSpec] = {}
-for _item in CORE_INSTRUMENTS:
+for _item in ALL_CURATED_INSTRUMENTS:
     _BY_UPSTREAM.setdefault(_item.primary_symbol.upper(), _item)
     _BY_UPSTREAM.setdefault(_item.history_symbol.upper(), _item)
     if _item.fallback_symbol:
         _BY_UPSTREAM.setdefault(_item.fallback_symbol.upper(), _item)
 
+_BY_INDEX: dict[str, list[InstrumentSpec]] = {idx: [] for idx in CURATED_INDEX_ORDER}
+for _stock_item in CURATED_STOCK_INSTRUMENTS:
+    for _idx_sym in _stock_item.indices:
+        _BY_INDEX.setdefault(_idx_sym.upper(), []).append(_stock_item)
+
 
 def get_instrument(symbol: str) -> InstrumentSpec | None:
-    """Look up a supported curated instrument by canonical symbol (case-insensitive)."""
+    """Look up a supported curated instrument (core or stock) by canonical symbol."""
     return _BY_SYMBOL.get(symbol.strip().upper())
 
 
 def find_curated_by_upstream(upstream_symbol: str) -> InstrumentSpec | None:
     """Look up a curated instrument matching an upstream Yahoo or Binance ticker."""
     return _BY_UPSTREAM.get(upstream_symbol.strip().upper())
+
+
+def get_index_constituents(index_symbol: str) -> tuple[InstrumentSpec, ...]:
+    """Return curated constituent stocks belonging to `index_symbol`."""
+    return tuple(_BY_INDEX.get(index_symbol.strip().upper(), ()))

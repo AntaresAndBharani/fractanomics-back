@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 
 from app.config import Settings
-from app.instruments import CORE_INSTRUMENTS
+from app.instruments import ALL_CURATED_INSTRUMENTS, CORE_INSTRUMENTS
 from app.main import create_app
 from app.models import SUPPORTED_INTERVALS, Candle, DailyHistorySnapshot
 from app.providers.resample import utc_date_to_epoch
@@ -132,10 +132,21 @@ async def test_catalog_108_instruments_and_binance_batch_failover() -> None:
         cat_res = await client.get("/api/v1/markets/catalog")
         assert cat_res.status_code == 200
         cat_body = cat_res.json()
-        assert cat_body["count"] == len(CORE_INSTRUMENTS) == 108
+        assert len(CORE_INSTRUMENTS) == 110
+        assert cat_body["count"] == len(ALL_CURATED_INSTRUMENTS)
         ibex = next(i for i in cat_body["instruments"] if i["symbol"] == "IBEX35")
         assert ibex["currency"] == "EUR"
         assert ibex["group"] == "indices"
+        assert any(
+            i["symbol"] == "CSI300" and i["currency"] == "CNY" for i in cat_body["instruments"]
+        )
+        assert any(
+            i["symbol"] == "HSTECH" and i["currency"] == "HKD" for i in cat_body["instruments"]
+        )
+        aapl = next(i for i in cat_body["instruments"] if i["symbol"] == "AAPL")
+        assert aapl["group"] == "stocks"
+        assert aapl["asset_class"] == "equity"
+        assert "US500" in aapl["indices"]
         natgas = next(i for i in cat_body["instruments"] if i["symbol"] == "NATGAS")
         assert natgas["asset_class"] == "continuous_futures"
         assert natgas["group"] == "commodities"
@@ -143,11 +154,15 @@ async def test_catalog_108_instruments_and_binance_batch_failover() -> None:
         assert ibit["group"] == "crypto_etfs"
         assert ibit["asset_class"] == "etf"
 
+        ibex_stocks_res = await client.get("/api/v1/markets/catalog?group=stocks&index=IBEX35")
+        assert ibex_stocks_res.status_code == 200
+        assert ibex_stocks_res.json()["count"] >= 33
+
         mk_res = await client.get("/api/v1/markets")
         assert mk_res.status_code == 200
         mk_body = mk_res.json()
         assert mk_body["stale"] is False
-        assert len(mk_body["instruments"]) == 108
+        assert len(mk_body["instruments"]) == 110
         # Binance batch tried primary then failed over cleanly to data-api.binance.vision
         assert binance_hosts == ["api.binance.com", "data-api.binance.vision"]
 
@@ -508,7 +523,7 @@ async def test_candles_read_time_annotates_legacy_v1_snapshot(tmp_path: Path) ->
         assert candles[1]["flags"] == []
 
 
-async def test_search_filtering_and_ondemand_lazy_cache_with_equity_block(tmp_path: Path) -> None:
+async def test_search_filtering_and_ondemand_lazy_cache_with_equity_allowed(tmp_path: Path) -> None:
     curated_store = LocalFileCandleStore(base_dir=tmp_path, prefix="cert", folder="candles/1D")
     ondemand_store = LocalFileCandleStore(
         base_dir=tmp_path, prefix="cert", folder="candles-ondemand/1D"
@@ -522,10 +537,10 @@ async def test_search_filtering_and_ondemand_lazy_cache_with_equity_block(tmp_pa
                 json={
                     "quotes": [
                         {
-                            "symbol": "AAPL",
-                            "shortname": "Apple Inc.",
+                            "symbol": "MC.PA",
+                            "shortname": "LVMH Moet Hennessy",
                             "quoteType": "EQUITY",
-                            "exchange": "NMS",
+                            "exchange": "PAR",
                         },
                         {
                             "symbol": "EURUSD=X",
@@ -544,6 +559,12 @@ async def test_search_filtering_and_ondemand_lazy_cache_with_equity_block(tmp_pa
                             "shortname": "IBEX 35",
                             "quoteType": "INDEX",
                             "exchDisp": "MCE",
+                        },
+                        {
+                            "symbol": "AAPL",
+                            "shortname": "Apple Inc.",
+                            "quoteType": "EQUITY",
+                            "exchange": "NMS",
                         },
                     ]
                 },
@@ -577,13 +598,24 @@ async def test_search_filtering_and_ondemand_lazy_cache_with_equity_block(tmp_pa
         if request.url.path.startswith("/v8/finance/chart/"):
             sym = request.url.path.rsplit("/", 1)[-1]
             yahoo_chart_calls.append(sym)
+            if sym == "EURUSD%3DX" or sym == "EURUSD=X":
+                return httpx.Response(
+                    200,
+                    json=_yahoo_chart_payload(
+                        1.08,
+                        1.07,
+                        [_ts(2026, 12, 10)],
+                        instrument_type="CURRENCY",
+                        symbol="EURUSD=X",
+                    ),
+                )
             if sym == "AAPL":
                 return httpx.Response(
                     200,
                     json=_yahoo_chart_payload(
                         230.0,
                         228.0,
-                        [_ts(2026, 12, 10)],
+                        [_ts(2026, 12, 9), _ts(2026, 12, 10)],
                         instrument_type="EQUITY",
                         symbol="AAPL",
                     ),
@@ -612,14 +644,16 @@ async def test_search_filtering_and_ondemand_lazy_cache_with_equity_block(tmp_pa
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
     ) as client:
-        # 1. Search omits EQUITY (AAPL) and CURRENCY (EURUSD=X) & deduplicates ^IBEX -> IBEX35
+        # 1. Search allows non-curated EQUITY (MC.PA), omits CURRENCY (EURUSD=X),
+        #    and deduplicates curated ^IBEX and AAPL.
         search_res = await client.get("/api/v1/markets/search?q=ARGT")
         assert search_res.status_code == 200
         symbols = [item["symbol"] for item in search_res.json()["results"]]
-        assert "AAPL" not in symbols
+        assert "MC.PA" in symbols
         assert "EURUSD=X" not in symbols
         assert "ARGT" in symbols
         assert "^IBEX" not in symbols
+        assert "AAPL" not in symbols
 
         pepe_res = await client.get("/api/v1/markets/search?q=PEPE")
         assert pepe_res.status_code == 200
@@ -628,11 +662,20 @@ async def test_search_filtering_and_ondemand_lazy_cache_with_equity_block(tmp_pa
             for item in pepe_res.json()["results"]
         )
 
-        # 2. Direct EQUITY URL is blocked with 404 SYMBOL_NOT_FOUND
-        eq_res = await client.get("/api/v1/markets/AAPL/candles?interval=1D")
-        assert eq_res.status_code == 404
+        # 2. Disallowed CURRENCY direct URL is still blocked with 404 SYMBOL_NOT_FOUND
+        fx_res = await client.get("/api/v1/markets/EURUSD=X/candles?interval=1D")
+        assert fx_res.status_code == 404
 
-        # 3. Valid on-demand ETF loads lazily, persists to store, and caches subsequent reads
+        # 3. Curated stock (AAPL) not yet in candles/1D/ falls back seamlessly to on-demand
+        #    without calling 5d meta resolution (only 1 chart call for full 1D).
+        calls_before_aapl = len(yahoo_chart_calls)
+        aapl_res = await client.get("/api/v1/markets/AAPL/candles?interval=1D")
+        assert aapl_res.status_code == 200
+        assert len(aapl_res.json()["candles"]) == 2
+        assert len(yahoo_chart_calls) - calls_before_aapl == 1
+        assert await ondemand_store.load_daily("AAPL") is not None
+
+        # 4. Valid on-demand ETF loads lazily, persists to store, and caches subsequent reads
         etf_res = await client.get("/api/v1/markets/SXR8.DE/candles?interval=1D")
         assert etf_res.status_code == 200
         etf_body = etf_res.json()
@@ -647,3 +690,106 @@ async def test_search_filtering_and_ondemand_lazy_cache_with_equity_block(tmp_pa
         etf_res_2 = await client.get("/api/v1/markets/SXR8.DE/candles?interval=1W")
         assert etf_res_2.status_code == 200
         assert len(yahoo_chart_calls) == calls_before_hit
+
+
+async def test_gbp_pence_normalization_without_double_division() -> None:
+    from app.providers.yahoo import YahooFinanceProvider
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sym = request.url.path.rsplit("/", 1)[-1]
+        if sym == "AZN.L":
+            return httpx.Response(
+                200,
+                json={
+                    "chart": {
+                        "result": [
+                            {
+                                "meta": {
+                                    "symbol": "AZN.L",
+                                    "currency": "GBp",
+                                    "instrumentType": "EQUITY",
+                                    "regularMarketPrice": 11500.0,
+                                    "previousClose": 11400.0,
+                                    "longName": "AstraZeneca PLC",
+                                },
+                                "timestamp": [_ts(2026, 12, 9), _ts(2026, 12, 10)],
+                                "indicators": {
+                                    "quote": [
+                                        {
+                                            "open": [11350.0, 11420.0],
+                                            "high": [11450.0, 11520.0],
+                                            "low": [11300.0, 11400.0],
+                                            "close": [11400.0, 11500.0],
+                                            "volume": [1000000, 1200000],
+                                        }
+                                    ]
+                                },
+                            }
+                        ],
+                        "error": None,
+                    }
+                },
+            )
+        if sym == "FALLBACK.L":
+            # Missing regularMarketPrice/previousClose forces fallback to scaled candles.
+            return httpx.Response(
+                200,
+                json={
+                    "chart": {
+                        "result": [
+                            {
+                                "meta": {
+                                    "symbol": "FALLBACK.L",
+                                    "currency": "GBX",
+                                    "instrumentType": "EQUITY",
+                                },
+                                "timestamp": [_ts(2026, 12, 9), _ts(2026, 12, 10)],
+                                "indicators": {
+                                    "quote": [
+                                        {
+                                            "open": [500.0, 510.0],
+                                            "high": [510.0, 520.0],
+                                            "low": [490.0, 505.0],
+                                            "close": [500.0, 520.0],
+                                            "volume": [50000, 60000],
+                                        }
+                                    ]
+                                },
+                            }
+                        ],
+                        "error": None,
+                    }
+                },
+            )
+        if sym == "ZC%3DF" or sym == "ZC=F":
+            return httpx.Response(
+                200,
+                json=_yahoo_chart_payload(450.0, 445.0, [_ts(2026, 12, 10)], currency="USX"),
+            )
+        return httpx.Response(404)
+
+    async with _make_client(handler) as client:
+        provider = YahooFinanceProvider(client=client)
+        quote = await provider.fetch_quote("AZN.L")
+        assert quote.currency == "GBP"
+        assert quote.price == 115.0
+        assert quote.change == 1.0
+
+        candles = await provider.fetch_daily_candles("AZN.L", full_history=True)
+        assert candles[-1].close == 115.0
+        assert candles[-1].volume == 1200000
+
+        fb_quote = await provider.fetch_quote("FALLBACK.L")
+        assert fb_quote.currency == "GBP"
+        assert fb_quote.price == 5.20
+        assert abs(fb_quote.change - 0.20) < 1e-9
+
+        meta = await provider.resolve_instrument_meta("AZN.L")
+        assert meta.currency == "GBP"
+        assert meta.asset_class == "equity"
+        assert meta.group == "stocks"
+        assert meta.decimals == 2
+
+        corn = await provider.fetch_quote("ZC=F")
+        assert corn.currency == "USX"
+        assert corn.price == 450.0

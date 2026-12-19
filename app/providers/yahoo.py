@@ -24,11 +24,11 @@ _BROWSER_USER_AGENT = (
 # Yahoo Finance silently downgrades interval=1d&range=max to quarterly/monthly bars.
 # Explicit period1/period2 preserves true 1d granularity back to 1927 (^GSPC).
 _FULL_HISTORY_PERIOD1 = -2208988800  # 1900-01-01T00:00:00Z
-_ALLOWED_YAHOO_QUOTE_TYPES = frozenset({"INDEX", "ETF", "FUTURE", "CRYPTOCURRENCY"})
+_ALLOWED_YAHOO_QUOTE_TYPES = frozenset({"INDEX", "ETF", "FUTURE", "CRYPTOCURRENCY", "EQUITY"})
 
 
 class UnsupportedInstrumentError(ProviderError):
-    """Raised when a dynamic ticker resolves to a disallowed instrument type (e.g. EQUITY/FX)."""
+    """Raised when a dynamic ticker resolves to a disallowed instrument type (e.g. FX/FUND)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,6 +105,22 @@ def _infer_decimals(price: float | None) -> int:
     return 6
 
 
+def _normalize_yahoo_currency(raw_currency: object) -> tuple[str | None, float]:
+    """Normalize Yahoo Finance GBp/GBX pence quotes to GBP pounds without double-scaling.
+
+    Checks raw casing BEFORE uppercasing because Yahoo uses lowercase 'p' ('GBp') for pence
+    and uppercase 'P' ('GBP') for pounds. Never touches USX (used intentionally by CBOT futures).
+    """
+    if not isinstance(raw_currency, str):
+        return None, 1.0
+    stripped = raw_currency.strip()
+    if not stripped:
+        return None, 1.0
+    if stripped == "GBp" or stripped.upper() == "GBX":
+        return "GBP", 0.01
+    return stripped.upper(), 1.0
+
+
 def _classify_yahoo_instrument(
     instrument_type: str,
     name: str,
@@ -117,6 +133,8 @@ def _classify_yahoo_instrument(
         return "continuous_futures", "commodities", "Commodity Futures"
     if upper_type == "CRYPTOCURRENCY":
         return "crypto_spot", "crypto", "Crypto 24/7"
+    if upper_type == "EQUITY":
+        return "equity", "stocks", "Stock"
     if upper_type == "ETF":
         lowered = f"{name} {symbol}".lower()
         if any(
@@ -155,6 +173,7 @@ def _parse_yahoo_chart(
     reg_start, reg_end = _extract_regular_trading_period(meta)
     effective_now = now_ts if now_ts is not None else time.time()
     exchange_tz = _resolve_exchange_tz(meta)
+    _, price_scale = _normalize_yahoo_currency(meta.get("currency"))
     today_utc_epoch = floor_utc_day(int(effective_now))
     today_local_date = datetime.fromtimestamp(effective_now, tz=exchange_tz).date()
 
@@ -228,6 +247,12 @@ def _parse_yahoo_chart(
             if o is None or h is None or l_val is None or c is None:
                 continue
             o_clean, h_clean, l_clean = o, h, l_val
+
+        if price_scale != 1.0:
+            o_clean *= price_scale
+            h_clean *= price_scale
+            l_clean *= price_scale
+            c *= price_scale
 
         v_raw = vol_seq[idx] if idx < len(vol_seq) else 0.0
         v = _to_finite_float(v_raw)
@@ -418,30 +443,32 @@ class YahooFinanceProvider:
 
     async def fetch_quote(self, upstream_symbol: str) -> QuoteSnapshot:
         meta, candles = await self._request_chart(upstream_symbol, "1d", "5d")
+        currency, price_scale = _normalize_yahoo_currency(meta.get("currency"))
 
         price = _to_finite_float(meta.get("regularMarketPrice"))
-        if price is None or price <= 0:
-            if candles:
-                price = candles[-1].close
-            else:
-                raise ProviderError(f"Yahoo Finance quote missing price for '{upstream_symbol}'")
+        if price is not None and price > 0:
+            price *= price_scale
+        elif candles:
+            # candles are already scaled by _parse_yahoo_chart
+            price = candles[-1].close
+        else:
+            raise ProviderError(f"Yahoo Finance quote missing price for '{upstream_symbol}'")
 
         prev_close = _to_finite_float(meta.get("previousClose"))
-        if prev_close is None or prev_close <= 0:
-            if len(candles) >= 2:
-                prev_close = candles[-2].close
-            else:
-                prev_close = _to_finite_float(meta.get("chartPreviousClose"))
+        if prev_close is not None and prev_close > 0:
+            prev_close *= price_scale
+        elif len(candles) >= 2:
+            # candles are already scaled by _parse_yahoo_chart
+            prev_close = candles[-2].close
+        else:
+            chart_prev = _to_finite_float(meta.get("chartPreviousClose"))
+            prev_close = (
+                chart_prev * price_scale if chart_prev is not None and chart_prev > 0 else None
+            )
 
         if prev_close is None or prev_close <= 0:
             prev_close = price
 
-        raw_currency = meta.get("currency")
-        currency = (
-            raw_currency.strip().upper()
-            if isinstance(raw_currency, str) and raw_currency.strip()
-            else None
-        )
         change = price - prev_close
         change_percent = (change / prev_close) * 100.0 if prev_close > 0 else 0.0
         return QuoteSnapshot(
@@ -478,13 +505,14 @@ class YahooFinanceProvider:
 
         long_name = meta.get("longName") or meta.get("shortName") or clean_sym
         name = str(long_name).strip()[:120] or clean_sym
-        raw_ccy = meta.get("currency")
-        currency = (
-            raw_ccy.strip().upper() if isinstance(raw_ccy, str) and raw_ccy.strip() else "USD"
-        )
-        price = _to_finite_float(meta.get("regularMarketPrice")) or (
-            candles[-1].close if candles else None
-        )
+        norm_ccy, price_scale = _normalize_yahoo_currency(meta.get("currency"))
+        currency = norm_ccy or "USD"
+        meta_price = _to_finite_float(meta.get("regularMarketPrice"))
+        if meta_price is not None and meta_price > 0:
+            price: float | None = meta_price * price_scale
+        else:
+            # candles are already scaled by _parse_yahoo_chart
+            price = candles[-1].close if candles else None
         decimals = _infer_decimals(price)
         asset_class, group, category = _classify_yahoo_instrument(instrument_type, name, clean_sym)
         return YahooResolvedMeta(
@@ -504,7 +532,7 @@ class YahooFinanceProvider:
         *,
         limit: int = 15,
     ) -> list[YahooSearchHit]:
-        """Search Yahoo Finance filtered strictly to Index, ETF, Future, and Cryptocurrency."""
+        """Search Yahoo Finance filtered to Index, ETF, Future, Cryptocurrency, and Equity."""
         cleaned_q = query.strip()
         if not cleaned_q:
             return []

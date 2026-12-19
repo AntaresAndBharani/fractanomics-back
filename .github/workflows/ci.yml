@@ -56,3 +56,7 @@ jobs:
 
       - name: Build production Docker image
         run: docker build -t fractanomics-back:ci .
+
+      - name: Verify packaged constituents inside Docker image
+        run: |
+          docker run --rm fractanomics-back:ci python -c "from app.instruments import CORE_INSTRUMENTS, ALL_CURATED_INSTRUMENTS, get_instrument; assert len(CORE_INSTRUMENTS) == 110; assert len(ALL_CURATED_INSTRUMENTS) > 1200; assert get_instrument('CSI300') and get_instrument('HSTECH') and get_instrument('AAPL') and get_instrument('SAN.MC')"

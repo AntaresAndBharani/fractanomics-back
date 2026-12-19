@@ -3,14 +3,25 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import os
+import random
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Literal
 
 import httpx
 
 from app.config import Settings
-from app.instruments import CORE_5_SYMBOLS, CORE_INSTRUMENTS, InstrumentSpec, get_instrument
+from app.instruments import (
+    ALL_CURATED_INSTRUMENTS,
+    CORE_5_SYMBOLS,
+    CORE_INSTRUMENTS,
+    CURATED_STOCK_INSTRUMENTS,
+    InstrumentSpec,
+    get_index_constituents,
+    get_instrument,
+)
 from app.models import CURRENT_SCHEMA_VERSION, Candle, DailyHistorySnapshot
 from app.providers.base import MarketDataProvider, ProviderError
 from app.providers.binance import BinanceProvider
@@ -28,6 +39,7 @@ from app.providers.resample import (
 from app.providers.yahoo import YahooFinanceProvider
 from app.storage import CandleStore, CandleStoreError, NullCandleStore, build_candle_store
 
+SyncScope = Literal["core", "stocks", "all"]
 logger = logging.getLogger(__name__)
 
 _DAY_SECONDS = 86_400
@@ -224,30 +236,88 @@ async def _sync_with_retry(
     force_full: bool,
     semaphore: asyncio.Semaphore,
     retry_delay_seconds: float,
+    max_retries: int = 1,
+    request_delay_seconds: float = 0.0,
 ) -> SyncResult:
     async with semaphore:
-        try:
-            return await sync_instrument(
-                spec,
-                providers=providers,
-                store=store,
-                force_full=force_full,
-            )
-        except (ProviderError, CandleStoreError) as first_exc:
-            logger.warning(
-                "Sync attempt 1 failed for %s (%s); retrying once after %.1fs",
-                spec.symbol,
-                first_exc,
-                retry_delay_seconds,
-            )
-            if retry_delay_seconds > 0:
-                await asyncio.sleep(retry_delay_seconds)
-            return await sync_instrument(
-                spec,
-                providers=providers,
-                store=store,
-                force_full=force_full,
-            )
+        if request_delay_seconds > 0:
+            jitter = random.uniform(0.0, min(0.25, request_delay_seconds))
+            await asyncio.sleep(request_delay_seconds + jitter)
+
+        total_attempts = max(1, max_retries + 1)
+        last_exc: Exception | None = None
+        for attempt in range(total_attempts):
+            try:
+                return await sync_instrument(
+                    spec,
+                    providers=providers,
+                    store=store,
+                    force_full=force_full,
+                )
+            except (ProviderError, CandleStoreError) as exc:
+                last_exc = exc
+                if attempt + 1 >= total_attempts:
+                    raise
+                delay = retry_delay_seconds * (2**attempt)
+                if delay > 0:
+                    delay += random.uniform(0.0, min(0.5, delay * 0.25))
+                logger.warning(
+                    "Sync attempt %d/%d failed for %s (%s); retrying after %.1fs",
+                    attempt + 1,
+                    total_attempts,
+                    spec.symbol,
+                    exc,
+                    delay,
+                )
+                if delay > 0:
+                    await asyncio.sleep(delay)
+        assert last_exc is not None
+        raise last_exc
+
+
+def _resolve_target_specs(
+    *,
+    scope: SyncScope,
+    symbols: Sequence[str] | None,
+    indices: Sequence[str] | None,
+) -> list[InstrumentSpec]:
+    if symbols:
+        specs: list[InstrumentSpec] = []
+        for raw in symbols:
+            spec = get_instrument(raw)
+            if spec is None:
+                raise ValueError(f"Unsupported instrument symbol '{raw}'.")
+            specs.append(spec)
+        return specs
+
+    if indices:
+        seen: set[str] = set()
+        specs = []
+        for raw_idx in indices:
+            idx_specs = get_index_constituents(raw_idx)
+            if not idx_specs:
+                raise ValueError(f"No curated constituents found for index '{raw_idx}'.")
+            for spec in idx_specs:
+                if spec.symbol not in seen:
+                    seen.add(spec.symbol)
+                    specs.append(spec)
+        return specs
+
+    if scope == "stocks":
+        return list(CURATED_STOCK_INSTRUMENTS)
+    if scope == "all":
+        return list(ALL_CURATED_INSTRUMENTS)
+    return list(CORE_INSTRUMENTS)
+
+
+def _read_env_int(name: str, default: int) -> int:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError as exc:
+        raise ValueError(f"Invalid integer for environment variable '{name}': {raw!r}") from exc
 
 
 async def sync_all_instruments(
@@ -256,11 +326,32 @@ async def sync_all_instruments(
     http_client: httpx.AsyncClient | None = None,
     candle_store: CandleStore | None = None,
     symbols: Sequence[str] | None = None,
+    indices: Sequence[str] | None = None,
+    scope: SyncScope = "core",
+    shard_index: int = 0,
+    shard_count: int = 1,
     force_full: bool = False,
-    retry_delay_seconds: float = 1.0,
+    retry_delay_seconds: float | None = None,
+    max_retries: int | None = None,
+    request_delay_seconds: float | None = None,
 ) -> tuple[list[SyncResult], list[str]]:
-    """Sync daily history across configured core instruments with bounded concurrency."""
+    """Sync daily history across selected instruments with optional modulo sharding & pacing."""
+    if shard_count < 1:
+        raise ValueError(f"shard_count must be >= 1, got {shard_count}.")
+    if shard_index < 0 or shard_index >= shard_count:
+        raise ValueError(
+            f"shard_index must satisfy 0 <= shard_index < {shard_count}, got {shard_index}."
+        )
+
     cfg = settings or Settings()
+    effective_retry_delay = (
+        cfg.sync_retry_base_delay_seconds if retry_delay_seconds is None else retry_delay_seconds
+    )
+    effective_max_retries = cfg.sync_max_retries if max_retries is None else max_retries
+    effective_req_delay = (
+        cfg.sync_request_delay_seconds if request_delay_seconds is None else request_delay_seconds
+    )
+
     owns_client = http_client is None
     client = http_client or httpx.AsyncClient(
         timeout=httpx.Timeout(cfg.sync_http_timeout_seconds),
@@ -279,15 +370,23 @@ async def sync_all_instruments(
             "binance": BinanceProvider(client=client, base_urls=cfg.effective_binance_base_urls),
         }
 
-        specs: list[InstrumentSpec] = []
-        if symbols:
-            for raw in symbols:
-                spec = get_instrument(raw)
-                if spec is None:
-                    raise ValueError(f"Unsupported instrument symbol '{raw}'.")
-                specs.append(spec)
-        else:
-            specs = list(CORE_INSTRUMENTS)
+        all_specs = _resolve_target_specs(scope=scope, symbols=symbols, indices=indices)
+        specs = (
+            [spec for idx, spec in enumerate(all_specs) if idx % shard_count == shard_index]
+            if shard_count > 1
+            else all_specs
+        )
+        if shard_count > 1:
+            logger.info(
+                "Sync shard %d/%d selected %d of %d instrument(s) (scope=%s)",
+                shard_index,
+                shard_count,
+                len(specs),
+                len(all_specs),
+                scope,
+            )
+        if not specs:
+            return [], []
 
         semaphore = asyncio.Semaphore(max(1, cfg.sync_concurrency))
 
@@ -299,7 +398,9 @@ async def sync_all_instruments(
                     store=store,
                     force_full=force_full,
                     semaphore=semaphore,
-                    retry_delay_seconds=retry_delay_seconds,
+                    retry_delay_seconds=effective_retry_delay,
+                    max_retries=effective_max_retries,
+                    request_delay_seconds=effective_req_delay,
                 )
                 logger.info(
                     "Synced %s (%s via %s/%s): %d 1D candles [%s .. %s]",
@@ -343,10 +444,34 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Force full inception 1D backfill even if an existing snapshot is present.",
     )
     parser.add_argument(
+        "--scope",
+        choices=("core", "stocks", "all"),
+        default="core",
+        help="Instrument universe to sync when --symbol/--index are omitted (default: core).",
+    )
+    parser.add_argument(
+        "--index",
+        action="append",
+        dest="indices",
+        help="Sync all curated constituents of the given index (e.g. IBEX35); repeatable.",
+    )
+    parser.add_argument(
         "--symbol",
         action="append",
         dest="symbols",
-        help="Sync only specific symbol(s); repeatable (default: all CORE_INSTRUMENTS).",
+        help="Sync only specific symbol(s); repeatable.",
+    )
+    parser.add_argument(
+        "--shard-index",
+        type=int,
+        default=None,
+        help="Zero-based shard index (defaults to CLOUD_RUN_TASK_INDEX or 0).",
+    )
+    parser.add_argument(
+        "--shard-count",
+        type=int,
+        default=None,
+        help="Total shard count (defaults to CLOUD_RUN_TASK_COUNT or 1).",
     )
     return parser.parse_args(list(argv) if argv is not None else None)
 
@@ -360,10 +485,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
 
     try:
+        shard_index = (
+            args.shard_index
+            if args.shard_index is not None
+            else _read_env_int("CLOUD_RUN_TASK_INDEX", 0)
+        )
+        shard_count = (
+            args.shard_count
+            if args.shard_count is not None
+            else _read_env_int("CLOUD_RUN_TASK_COUNT", 1)
+        )
         results, errors = asyncio.run(
             sync_all_instruments(
                 settings=cfg,
                 symbols=args.symbols,
+                indices=args.indices,
+                scope=args.scope,
+                shard_index=shard_index,
+                shard_count=shard_count,
                 force_full=bool(args.full),
             )
         )
@@ -371,13 +510,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         logger.error("Daily history sync aborted: %s", exc)
         return 1
 
+    total = len(results) + len(errors)
     logger.info(
-        "Daily history sync completed: %d succeeded, %d failed",
+        "Daily history sync completed: %d succeeded, %d failed (scope=%s, shard=%d/%d)",
         len(results),
         len(errors),
+        args.scope,
+        shard_index,
+        shard_count,
     )
 
-    if not errors:
+    if total == 0 or not errors:
         return 0
 
     if args.symbols:
@@ -385,8 +528,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     failed_symbols = {err.split(":", 1)[0].strip() for err in errors}
     core_failed = sorted(failed_symbols & set(CORE_5_SYMBOLS))
-    total = len(results) + len(errors)
-    failure_ratio = len(errors) / total if total > 0 else 1.0
+    failure_ratio = len(errors) / total
     if core_failed or not results or failure_ratio > _NON_CORE_FAILURE_RATIO_LIMIT:
         logger.error(
             "Daily sync exceeded failure policy (core_failed=%s, failure_ratio=%.2f)",

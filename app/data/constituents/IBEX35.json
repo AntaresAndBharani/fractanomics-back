@@ -1,0 +1,184 @@
+{
+  "index": "IBEX35",
+  "name": "IBEX 35 Index (Spain)",
+  "country": "Spain",
+  "region": "Europe",
+  "currency": "EUR",
+  "constituents": [
+    {
+      "symbol": "ACS.MC",
+      "name": "ACS, Actividades de Construcción y Servicios, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "ACX.MC",
+      "name": "Acerinox, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "AENA.MC",
+      "name": "Aena S.M.E., S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "AMS.MC",
+      "name": "Amadeus IT Group, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "ANA.MC",
+      "name": "Acciona, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "ANE.MC",
+      "name": "Corporación Acciona Energías Renovables, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "BBVA.MC",
+      "name": "Banco Bilbao Vizcaya Argentaria, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "BKT.MC",
+      "name": "Bankinter, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "CABK.MC",
+      "name": "CaixaBank, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "CLNX.MC",
+      "name": "Cellnex Telecom, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "COL.MC",
+      "name": "Colonial SFL, Socimi S. A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "ELE.MC",
+      "name": "Endesa, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "ENG.MC",
+      "name": "Enagás, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "FDR.MC",
+      "name": "Fluidra, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "FER.MC",
+      "name": "Ferrovial N.V.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "GRF.MC",
+      "name": "Grifols, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "IAG.MC",
+      "name": "International Consolidated Airlines Group S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "IBE.MC",
+      "name": "Iberdrola, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "IDR.MC",
+      "name": "Indra Sistemas, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "ITX.MC",
+      "name": "Industria de Diseño Textil, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "LOG.MC",
+      "name": "Logista Integral, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "MAP.MC",
+      "name": "Mapfre, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "MRL.MC",
+      "name": "MERLIN Properties SOCIMI, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "MTS.MC",
+      "name": "ArcelorMittal S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "NTGY.MC",
+      "name": "Naturgy Energy Group, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "PUIG.MC",
+      "name": "Puig Brands, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "RED.MC",
+      "name": "Redeia Corporación, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "REP.MC",
+      "name": "Repsol, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "ROVI.MC",
+      "name": "Laboratorios Farmaceuticos Rovi, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "SAB.MC",
+      "name": "Banco de Sabadell, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "SAN.MC",
+      "name": "Banco Santander, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "SCYR.MC",
+      "name": "Sacyr, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "SLR.MC",
+      "name": "Solaria Energía y Medio Ambiente, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "TEF.MC",
+      "name": "Telefónica, S.A.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "UNI.MC",
+      "name": "Unicaja Banco, S.A.",
+      "currency": "EUR"
+    }
+  ]
+}

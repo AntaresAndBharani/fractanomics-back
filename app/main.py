@@ -13,6 +13,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import ValidationError
 
 from app.config import Settings
+from app.instruments import CatalogGroup
 from app.models import (
     CandlesResponse,
     CatalogResponse,
@@ -121,6 +122,7 @@ def create_app(
         stale_max_age_seconds=cfg.stale_max_age_seconds,
         daily_cache_max_entries=cfg.daily_cache_max_entries,
         derived_cache_max_entries=cfg.derived_cache_max_entries,
+        quote_cache_max_entries=cfg.quote_cache_max_entries,
         search_cache_ttl_seconds=cfg.search_cache_ttl_seconds,
         ondemand_history_ttl_seconds=cfg.ondemand_history_ttl_seconds,
         ondemand_http_timeout_seconds=cfg.ondemand_http_timeout_seconds,
@@ -174,8 +176,17 @@ def create_app(
         return _health_payload()
 
     @app.get("/api/v1/markets/catalog", response_model=CatalogResponse, tags=["markets"])
-    async def get_markets_catalog() -> CatalogResponse:
-        return market_service.get_catalog()
+    async def get_markets_catalog(
+        group: Annotated[
+            CatalogGroup | None,
+            Query(description="Optional catalog group filter (e.g. indices, stocks)"),
+        ] = None,
+        index: Annotated[
+            str | None,
+            Query(description="Optional parent index filter (e.g. US500, IBEX35)"),
+        ] = None,
+    ) -> CatalogResponse:
+        return market_service.get_catalog(group=group, index=index)
 
     @app.get("/api/v1/markets/search", response_model=MarketSearchResponse, tags=["markets"])
     async def search_markets(

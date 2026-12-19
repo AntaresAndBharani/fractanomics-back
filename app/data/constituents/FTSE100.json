@@ -1,0 +1,499 @@
+{
+  "index": "FTSE100",
+  "name": "FTSE 100 Index (UK)",
+  "country": "United Kingdom",
+  "region": "Europe",
+  "currency": "GBP",
+  "constituents": [
+    {
+      "symbol": "AAF.L",
+      "name": "Airtel Africa Plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "AAL.L",
+      "name": "Anglo American plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "ABF.L",
+      "name": "Associated British Foods plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "ADM.L",
+      "name": "Admiral Group plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "ALW.L",
+      "name": "Alliance Witan Ord",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "ANTO.L",
+      "name": "Antofagasta plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "AUTO.L",
+      "name": "Autotrader Group plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "AV.L",
+      "name": "Aviva plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "AZN.L",
+      "name": "AstraZeneca PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "BA.L",
+      "name": "BAE Systems plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "BAB.L",
+      "name": "Babcock International Group PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "BARC.L",
+      "name": "Barclays PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "BATS.L",
+      "name": "British American Tobacco p.l.c.",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "BEZ.L",
+      "name": "Beazley PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "BKG.L",
+      "name": "The Berkeley Group Holdings plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "BNZL.L",
+      "name": "Bunzl plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "BP.L",
+      "name": "BP p.l.c.",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "BRBY.L",
+      "name": "Burberry Group plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "BT-A.L",
+      "name": "BT Group plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "BTRW.L",
+      "name": "Barratt Redrow plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "CCEP.L",
+      "name": "Coca-Cola Europacific Partners PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "CCH.L",
+      "name": "Coca-Cola HBC AG",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "CNA.L",
+      "name": "Centrica plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "CPG.L",
+      "name": "Compass Group PLC",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CRDA.L",
+      "name": "Croda International Plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "CTEC.L",
+      "name": "Convatec Group PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "DCC.L",
+      "name": "DCC Energy plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "DGE.L",
+      "name": "Diageo plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "DPLM.L",
+      "name": "Diploma PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "EDV.L",
+      "name": "Endeavour Mining plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "ENT.L",
+      "name": "Entain Plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "EXPN.L",
+      "name": "Experian plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "EZJ.L",
+      "name": "easyJet plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "FCIT.L",
+      "name": "F&C Investment Trust Ord",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "FRES.L",
+      "name": "Fresnillo plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "GAW.L",
+      "name": "Games Workshop Group PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "GLEN.L",
+      "name": "Glencore plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "GSK.L",
+      "name": "GSK plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "HIK.L",
+      "name": "Hikma Pharmaceuticals PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "HLMA.L",
+      "name": "Halma plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "HLN.L",
+      "name": "Haleon plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "HSBA.L",
+      "name": "HSBC Holdings plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "HSX.L",
+      "name": "Hiscox Ltd",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "HWDN.L",
+      "name": "Howden Joinery Group Plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "IAG.L",
+      "name": "International Consolidated Airlines Group S.A.",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "ICG.L",
+      "name": "ICG plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "IHG.L",
+      "name": "InterContinental Hotels Group PLC",
+      "currency": "USD"
+    },
+    {
+      "symbol": "III.L",
+      "name": "3i Group Ord",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "IMB.L",
+      "name": "Imperial Brands PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "IMI.L",
+      "name": "IMI plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "INF.L",
+      "name": "Informa plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "ITRK.L",
+      "name": "Intertek Group plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "JD.L",
+      "name": "JD Sports Fashion Plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "KGF.L",
+      "name": "Kingfisher plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "LAND.L",
+      "name": "Land Securities Group Plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "LGEN.L",
+      "name": "Legal & General Group Plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "LLOY.L",
+      "name": "Lloyds Banking Group plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "LMP.L",
+      "name": "LondonMetric Property Plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "LSEG.L",
+      "name": "London Stock Exchange Group plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "MKS.L",
+      "name": "Marks and Spencer Group plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "MNDI.L",
+      "name": "Mondi plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "MNG.L",
+      "name": "M&G plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "MRO.L",
+      "name": "Melrose Industries PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "MTLN.L",
+      "name": "Metlen Energy & Metals PLC",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "NG.L",
+      "name": "National Grid plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "NWG.L",
+      "name": "NatWest Group plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "NXT.L",
+      "name": "NEXT plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "PCT.L",
+      "name": "Polar Capital Technology Ord",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "PRU.L",
+      "name": "Prudential plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "PSH.L",
+      "name": "Pershing Square Holdings, Ltd.",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "PSN.L",
+      "name": "Persimmon Plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "PSON.L",
+      "name": "Pearson plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "REL.L",
+      "name": "RELX PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "RIO.L",
+      "name": "Rio Tinto Group",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "RKT.L",
+      "name": "Reckitt Benckiser Group plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "RMV.L",
+      "name": "Rightmove plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "RR.L",
+      "name": "Rolls-Royce Holdings plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "RTO.L",
+      "name": "Rentokil Initial plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "SBRY.L",
+      "name": "J Sainsbury plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "SDR.L",
+      "name": "Schroders PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "SGE.L",
+      "name": "The Sage Group plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "SGRO.L",
+      "name": "SEGRO Plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "SHEL.L",
+      "name": "Shell plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "SMIN.L",
+      "name": "Smiths Group plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "SMT.L",
+      "name": "Scottish Mortgage Ord",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "SN.L",
+      "name": "Smith & Nephew plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "SPX.L",
+      "name": "Spirax Group plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "SSE.L",
+      "name": "SSE plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "STAN.L",
+      "name": "Standard Chartered PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "STJ.L",
+      "name": "St. James's Place plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "SVT.L",
+      "name": "Severn Trent PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "TSCO.L",
+      "name": "Tesco PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "ULVR.L",
+      "name": "Unilever PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "UU.L",
+      "name": "United Utilities Group PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "VOD.L",
+      "name": "Vodafone Group Public Limited Company",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "WEIR.L",
+      "name": "Weir PLC",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "WPP.L",
+      "name": "WPP plc",
+      "currency": "GBP"
+    },
+    {
+      "symbol": "WTB.L",
+      "name": "Whitbread plc",
+      "currency": "GBP"
+    }
+  ]
+}

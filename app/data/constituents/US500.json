@@ -1,0 +1,2524 @@
+{
+  "index": "US500",
+  "name": "S&P 500 Index",
+  "country": "United States",
+  "region": "North America",
+  "currency": "USD",
+  "constituents": [
+    {
+      "symbol": "A",
+      "name": "Agilent Technologies, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AAPL",
+      "name": "Apple Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ABBV",
+      "name": "AbbVie Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ABNB",
+      "name": "Airbnb, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ABT",
+      "name": "Abbott Laboratories",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ACGL",
+      "name": "Arch Capital Group Ltd.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ACN",
+      "name": "Accenture plc",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ADBE",
+      "name": "Adobe Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ADI",
+      "name": "Analog Devices, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ADM",
+      "name": "Archer-Daniels-Midland Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ADP",
+      "name": "Automatic Data Processing, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ADSK",
+      "name": "Autodesk, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AEE",
+      "name": "Ameren Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AEP",
+      "name": "American Electric Power Company, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AES",
+      "name": "The AES Corp",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AFL",
+      "name": "Aflac Incorporated",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AIG",
+      "name": "American International Group, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AIZ",
+      "name": "Assurant, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AJG",
+      "name": "Arthur J. Gallagher & Co.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AKAM",
+      "name": "Akamai Technologies, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ALB",
+      "name": "Albemarle Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ALGN",
+      "name": "Align Technology, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ALL",
+      "name": "The Allstate Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ALLE",
+      "name": "Allegion plc",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AMAT",
+      "name": "Applied Materials, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AMCR",
+      "name": "Amcor plc",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AMD",
+      "name": "Advanced Micro Devices, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AME",
+      "name": "AMETEK, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AMGN",
+      "name": "Amgen Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AMP",
+      "name": "Ameriprise Financial, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AMT",
+      "name": "American Tower Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AMZN",
+      "name": "Amazon.com, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ANET",
+      "name": "Arista Networks, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AON",
+      "name": "Aon plc",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AOS",
+      "name": "A. O. Smith Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "APA",
+      "name": "APA Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "APD",
+      "name": "Air Products and Chemicals, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "APH",
+      "name": "Amphenol Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "APO",
+      "name": "Apollo Global Management, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "APP",
+      "name": "AppLovin Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "APTV",
+      "name": "Aptiv PLC",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ARE",
+      "name": "Alexandria Real Estate Equities, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ARES",
+      "name": "Ares Management Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ATO",
+      "name": "Atmos Energy Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AVGO",
+      "name": "Broadcom Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AVY",
+      "name": "Avery Dennison Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AWK",
+      "name": "American Water Works Company, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AXON",
+      "name": "Axon Enterprise, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AXP",
+      "name": "American Express Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AZO",
+      "name": "AutoZone, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BA",
+      "name": "The Boeing Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BAC",
+      "name": "Bank of America Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BALL",
+      "name": "Ball Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BAX",
+      "name": "Baxter International Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BBY",
+      "name": "Best Buy Co., Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BDX",
+      "name": "Becton, Dickinson and Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BE",
+      "name": "Bloom Energy Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BEN",
+      "name": "Franklin Templeton Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BF-B",
+      "name": "Brown-Forman Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BG",
+      "name": "Bunge Global SA",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BIIB",
+      "name": "Biogen Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BKNG",
+      "name": "Booking Holdings Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BKR",
+      "name": "Baker Hughes Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BLK",
+      "name": "BlackRock, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BMY",
+      "name": "Bristol-Myers Squibb Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BNY",
+      "name": "The Bank of New York Mellon Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BR",
+      "name": "Broadridge Financial Solutions, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BRK-B",
+      "name": "Berkshire Hathaway Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BRO",
+      "name": "Brown & Brown, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BSX",
+      "name": "Boston Scientific Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BX",
+      "name": "Blackstone Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BXP",
+      "name": "BXP, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "C",
+      "name": "Citigroup Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CAH",
+      "name": "Cardinal Health, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CARR",
+      "name": "Carrier Global Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CASY",
+      "name": "Casey's General Stores, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CAT",
+      "name": "Caterpillar Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CB",
+      "name": "Chubb Limited",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CBOE",
+      "name": "Cboe Global Markets, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CBRE",
+      "name": "CBRE Group, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CCI",
+      "name": "Crown Castle Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CCL",
+      "name": "Carnival Corporation Ltd.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CDNS",
+      "name": "Cadence Design Systems, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CDW",
+      "name": "CDW Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CEG",
+      "name": "Constellation Energy Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CF",
+      "name": "CF Industries Holdings, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CFG",
+      "name": "Citizens Financial Group, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CHD",
+      "name": "Church & Dwight Co., Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CHRW",
+      "name": "C.H. Robinson Worldwide, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CHTR",
+      "name": "Charter Communications, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CI",
+      "name": "The Cigna Group",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CIEN",
+      "name": "Ciena Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CINF",
+      "name": "Cincinnati Financial Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CL",
+      "name": "Colgate-Palmolive Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CLX",
+      "name": "The Clorox Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CMCSA",
+      "name": "Comcast Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CME",
+      "name": "CME Group Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CMG",
+      "name": "Chipotle Mexican Grill, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CMI",
+      "name": "Cummins Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CMS",
+      "name": "CMS Energy Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CNC",
+      "name": "Centene Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CNP",
+      "name": "CenterPoint Energy, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "COF",
+      "name": "Capital One Financial Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "COHR",
+      "name": "Coherent Corp.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "COIN",
+      "name": "Coinbase Global, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "COO",
+      "name": "The Cooper Companies, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "COP",
+      "name": "ConocoPhillips",
+      "currency": "USD"
+    },
+    {
+      "symbol": "COR",
+      "name": "Cencora, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "COST",
+      "name": "Costco Wholesale Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CPAY",
+      "name": "Corpay, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CPRT",
+      "name": "Copart, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CPT",
+      "name": "Camden Property Trust",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CRH",
+      "name": "CRH plc",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CRL",
+      "name": "Charles River Laboratories International, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CRM",
+      "name": "Salesforce, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CRWD",
+      "name": "CrowdStrike Holdings, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CSCO",
+      "name": "Cisco Systems, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CSGP",
+      "name": "CoStar Group, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CSX",
+      "name": "CSX Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CTAS",
+      "name": "Cintas Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CTSH",
+      "name": "Cognizant Technology Solutions Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CVNA",
+      "name": "Carvana Co.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CVS",
+      "name": "CVS Health Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CVX",
+      "name": "Chevron Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "D",
+      "name": "Dominion Energy, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DAL",
+      "name": "Delta Air Lines, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DASH",
+      "name": "DoorDash, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DD",
+      "name": "DuPont de Nemours, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DDOG",
+      "name": "Datadog, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DE",
+      "name": "Deere & Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DECK",
+      "name": "Deckers Outdoor Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DELL",
+      "name": "Dell Technologies Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DG",
+      "name": "Dollar General Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DGX",
+      "name": "Quest Diagnostics Incorporated",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DHI",
+      "name": "D.R. Horton, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DHR",
+      "name": "Danaher Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DIS",
+      "name": "The Walt Disney Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DLR",
+      "name": "Digital Realty Trust, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DLTR",
+      "name": "Dollar Tree, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DOC",
+      "name": "Healthpeak Properties, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DOV",
+      "name": "Dover Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DOW",
+      "name": "Dow Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DPZ",
+      "name": "Domino's Pizza, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DRI",
+      "name": "Darden Restaurants, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DTE",
+      "name": "DTE Energy Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DUK",
+      "name": "Duke Energy Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DVA",
+      "name": "DaVita Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DVN",
+      "name": "Devon Energy Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DXCM",
+      "name": "DexCom, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "EBAY",
+      "name": "eBay Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ECHO",
+      "name": "EchoStar Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ECL",
+      "name": "Ecolab Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ED",
+      "name": "Consolidated Edison, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "EFX",
+      "name": "Equifax Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "EG",
+      "name": "Everest Group, Ltd.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "EIX",
+      "name": "Edison International",
+      "currency": "USD"
+    },
+    {
+      "symbol": "EL",
+      "name": "The Estée Lauder Companies Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ELV",
+      "name": "Elevance Health, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "EME",
+      "name": "EMCOR Group, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "EMR",
+      "name": "Emerson Electric Co.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "EOG",
+      "name": "EOG Resources, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "EQIX",
+      "name": "Equinix, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "EQT",
+      "name": "EQT Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ERIE",
+      "name": "Erie Indemnity Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ES",
+      "name": "Eversource Energy",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ESS",
+      "name": "Essex Property Trust, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ETN",
+      "name": "Eaton Corporation plc",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ETR",
+      "name": "Entergy Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "EVRG",
+      "name": "Evergy, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "EW",
+      "name": "Edwards Lifesciences Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "EXC",
+      "name": "Exelon Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "EXE",
+      "name": "Expand Energy Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "EXPD",
+      "name": "Expeditors International of Washington, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "EXPE",
+      "name": "Expedia Group, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "EXR",
+      "name": "Extra Space Storage Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "F",
+      "name": "Ford Motor Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FANG",
+      "name": "Diamondback Energy, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FAST",
+      "name": "Fastenal Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FCX",
+      "name": "Freeport-McMoRan Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FDS",
+      "name": "FactSet Research Systems Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FDX",
+      "name": "FedEx Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FDXF",
+      "name": "FedEx Freight Holding Company, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FE",
+      "name": "FirstEnergy Corp.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FERG",
+      "name": "Ferguson Enterprises Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FFIV",
+      "name": "F5, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FICO",
+      "name": "Fair Isaac Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FIS",
+      "name": "Fidelity National Information Services, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FISV",
+      "name": "Fiserv, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FITB",
+      "name": "Fifth Third Bancorp",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FIX",
+      "name": "Comfort Systems USA, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FLEX",
+      "name": "Flex Ltd.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FOX",
+      "name": "Fox Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FOXA",
+      "name": "Fox Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FRT",
+      "name": "Federal Realty Investment Trust",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FSLR",
+      "name": "First Solar, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FTNT",
+      "name": "Fortinet, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "FTV",
+      "name": "Fortive Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GD",
+      "name": "General Dynamics Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GDDY",
+      "name": "GoDaddy Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GE",
+      "name": "GE Aerospace",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GEHC",
+      "name": "GE HealthCare Technologies Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GEN",
+      "name": "Gen Digital Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GEV",
+      "name": "GE Vernova Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GILD",
+      "name": "Gilead Sciences, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GIS",
+      "name": "General Mills, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GL",
+      "name": "Globe Life Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GLW",
+      "name": "Corning Incorporated",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GM",
+      "name": "General Motors Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GNRC",
+      "name": "Generac Holdings Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GOOG",
+      "name": "Alphabet Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GOOGL",
+      "name": "Alphabet Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GPC",
+      "name": "Genuine Parts Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GPN",
+      "name": "Global Payments Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GRMN",
+      "name": "Garmin Ltd.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GS",
+      "name": "The Goldman Sachs Group, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GWW",
+      "name": "W.W. Grainger, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HAL",
+      "name": "Halliburton Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HAS",
+      "name": "Hasbro, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HBAN",
+      "name": "Huntington Bancshares Incorporated",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HCA",
+      "name": "HCA Healthcare, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HD",
+      "name": "The Home Depot, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HIG",
+      "name": "The Hartford Insurance Group, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HII",
+      "name": "Huntington Ingalls Industries, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HLT",
+      "name": "Hilton Worldwide Holdings Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HON",
+      "name": "Honeywell International Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HONA",
+      "name": "Honeywell Aerospace Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HOOD",
+      "name": "Robinhood Markets, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HPE",
+      "name": "Hewlett Packard Enterprise Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HPQ",
+      "name": "HP Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HRL",
+      "name": "Hormel Foods Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HSIC",
+      "name": "Henry Schein, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HST",
+      "name": "Host Hotels & Resorts, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HSY",
+      "name": "The Hershey Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HUBB",
+      "name": "Hubbell Incorporated",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HUM",
+      "name": "Humana Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HWM",
+      "name": "Howmet Aerospace Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "IBKR",
+      "name": "Interactive Brokers Group, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "IBM",
+      "name": "International Business Machines Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ICE",
+      "name": "Intercontinental Exchange, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "IDXX",
+      "name": "IDEXX Laboratories, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "IEX",
+      "name": "IDEX Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "IFF",
+      "name": "International Flavors & Fragrances Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ILMN",
+      "name": "Illumina, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "INCY",
+      "name": "Incyte Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "INTC",
+      "name": "Intel Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "INTU",
+      "name": "Intuit Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "INVH",
+      "name": "Invitation Homes Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "IP",
+      "name": "International Paper Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "IQV",
+      "name": "IQVIA Holdings Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "IR",
+      "name": "Ingersoll Rand Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "IRM",
+      "name": "Iron Mountain Incorporated",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ISRG",
+      "name": "Intuitive Surgical, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "IT",
+      "name": "Gartner, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ITW",
+      "name": "Illinois Tool Works Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "IVZ",
+      "name": "Invesco Ltd.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "J",
+      "name": "Jacobs Solutions Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "JBHT",
+      "name": "J.B. Hunt Transport Services, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "JBL",
+      "name": "Jabil Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "JCI",
+      "name": "Johnson Controls International plc",
+      "currency": "USD"
+    },
+    {
+      "symbol": "JKHY",
+      "name": "Jack Henry & Associates, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "JNJ",
+      "name": "Johnson & Johnson",
+      "currency": "USD"
+    },
+    {
+      "symbol": "JPM",
+      "name": "JPMorgan Chase & Co.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "KDP",
+      "name": "Keurig Dr Pepper Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "KEY",
+      "name": "KeyCorp",
+      "currency": "USD"
+    },
+    {
+      "symbol": "KEYS",
+      "name": "Keysight Technologies, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "KHC",
+      "name": "The Kraft Heinz Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "KIM",
+      "name": "Kimco Realty Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "KKR",
+      "name": "KKR & Co. Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "KLAC",
+      "name": "KLA Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "KMB",
+      "name": "Kimberly-Clark Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "KMI",
+      "name": "Kinder Morgan, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "KO",
+      "name": "The Coca-Cola Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "KR",
+      "name": "The Kroger Co.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "L",
+      "name": "Loews Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "LDOS",
+      "name": "Leidos Holdings, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "LEN",
+      "name": "Lennar Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "LH",
+      "name": "Labcorp Holdings Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "LHX",
+      "name": "L3Harris Technologies, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "LII",
+      "name": "Lennox International Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "LIN",
+      "name": "Linde plc",
+      "currency": "USD"
+    },
+    {
+      "symbol": "LITE",
+      "name": "Lumentum Holdings Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "LLY",
+      "name": "Eli Lilly and Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "LMT",
+      "name": "Lockheed Martin Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "LNT",
+      "name": "Alliant Energy Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "LOW",
+      "name": "Lowe's Companies, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "LRCX",
+      "name": "Lam Research Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "LULU",
+      "name": "lululemon athletica inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "LUV",
+      "name": "Southwest Airlines Co.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "LVS",
+      "name": "Las Vegas Sands Corp.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "LYB",
+      "name": "LyondellBasell Industries N.V.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "LYV",
+      "name": "Live Nation Entertainment, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MA",
+      "name": "Mastercard Incorporated",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MAA",
+      "name": "Mid-America Apartment Communities, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MAR",
+      "name": "Marriott International, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MAS",
+      "name": "Masco Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MCD",
+      "name": "McDonald's Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MCHP",
+      "name": "Microchip Technology Incorporated",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MCK",
+      "name": "McKesson Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MCO",
+      "name": "Moody's Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MDLZ",
+      "name": "Mondelez International, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MDT",
+      "name": "Medtronic plc",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MET",
+      "name": "MetLife, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "META",
+      "name": "Meta Platforms, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MGM",
+      "name": "MGM Resorts International",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MKC",
+      "name": "McCormick & Company, Incorporated",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MLM",
+      "name": "Martin Marietta Materials, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MMM",
+      "name": "3M Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MNST",
+      "name": "Monster Beverage Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MO",
+      "name": "Altria Group, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MOS",
+      "name": "The Mosaic Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MPC",
+      "name": "Marathon Petroleum Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MPWR",
+      "name": "Monolithic Power Systems, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MRK",
+      "name": "Merck & Co., Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MRNA",
+      "name": "Moderna, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MRSH",
+      "name": "Marsh & McLennan Companies, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MRVL",
+      "name": "Marvell Technology, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MS",
+      "name": "Morgan Stanley",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MSCI",
+      "name": "MSCI Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MSFT",
+      "name": "Microsoft Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MSI",
+      "name": "Motorola Solutions, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MTB",
+      "name": "M&T Bank Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MTD",
+      "name": "Mettler-Toledo International Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MU",
+      "name": "Micron Technology, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NCLH",
+      "name": "Norwegian Cruise Line Holdings Ltd.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NDAQ",
+      "name": "Nasdaq, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NDSN",
+      "name": "Nordson Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NEE",
+      "name": "NextEra Energy, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NEM",
+      "name": "Newmont Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NFLX",
+      "name": "Netflix, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NI",
+      "name": "NiSource Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NKE",
+      "name": "NIKE, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NOC",
+      "name": "Northrop Grumman Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NOW",
+      "name": "ServiceNow, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NRG",
+      "name": "NRG Energy, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NSC",
+      "name": "Norfolk Southern Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NTAP",
+      "name": "NetApp, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NTRS",
+      "name": "Northern Trust Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NUE",
+      "name": "Nucor Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NVDA",
+      "name": "NVIDIA Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NVR",
+      "name": "NVR, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NWS",
+      "name": "News Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NWSA",
+      "name": "News Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NXPI",
+      "name": "NXP Semiconductors N.V.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "O",
+      "name": "Realty Income Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ODFL",
+      "name": "Old Dominion Freight Line, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "OKE",
+      "name": "ONEOK, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "OKTA",
+      "name": "Okta, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "OMC",
+      "name": "Omnicom Group Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ON",
+      "name": "ON Semiconductor Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ORCL",
+      "name": "Oracle Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ORLY",
+      "name": "O'Reilly Automotive, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "OTIS",
+      "name": "Otis Worldwide Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "OXY",
+      "name": "Occidental Petroleum Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "P",
+      "name": "Everpure, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PANW",
+      "name": "Palo Alto Networks, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PAYX",
+      "name": "Paychex, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PCAR",
+      "name": "PACCAR Inc",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PCG",
+      "name": "PG&E Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PEG",
+      "name": "Public Service Enterprise Group Incorporated",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PEP",
+      "name": "PepsiCo, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PFE",
+      "name": "Pfizer Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PFG",
+      "name": "Principal Financial Group, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PG",
+      "name": "The Procter & Gamble Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PGR",
+      "name": "The Progressive Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PH",
+      "name": "Parker-Hannifin Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PHM",
+      "name": "PulteGroup, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PKG",
+      "name": "Packaging Corporation of America",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PLD",
+      "name": "Prologis, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PLTR",
+      "name": "Palantir Technologies Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PM",
+      "name": "Philip Morris International Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PNC",
+      "name": "The PNC Financial Services Group, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PNR",
+      "name": "Pentair plc",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PNW",
+      "name": "Pinnacle West Capital Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PODD",
+      "name": "Insulet Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PPG",
+      "name": "PPG Industries, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PPL",
+      "name": "PPL Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PRU",
+      "name": "Prudential Financial, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PSA",
+      "name": "Public Storage",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PSX",
+      "name": "Phillips 66",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PTC",
+      "name": "PTC Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PWR",
+      "name": "Quanta Services, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PYPL",
+      "name": "PayPal Holdings, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "Q",
+      "name": "Qnity Electronics, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "QCOM",
+      "name": "QUALCOMM Incorporated",
+      "currency": "USD"
+    },
+    {
+      "symbol": "RCL",
+      "name": "Royal Caribbean Cruises Ltd.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "RDDT",
+      "name": "Reddit, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "REG",
+      "name": "Regency Centers Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "REGN",
+      "name": "Regeneron Pharmaceuticals, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "RF",
+      "name": "Regions Financial Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "RJF",
+      "name": "Raymond James Financial, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "RL",
+      "name": "Ralph Lauren Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "RMD",
+      "name": "ResMed Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ROK",
+      "name": "Rockwell Automation, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ROL",
+      "name": "Rollins, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ROP",
+      "name": "Roper Technologies, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ROST",
+      "name": "Ross Stores, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "RSG",
+      "name": "Republic Services, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "RTX",
+      "name": "RTX Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "RVTY",
+      "name": "Revvity, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SBAC",
+      "name": "SBA Communications Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SBUX",
+      "name": "Starbucks Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SCHW",
+      "name": "The Charles Schwab Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SHW",
+      "name": "The Sherwin-Williams Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SJM",
+      "name": "The J. M. Smucker Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SKYD",
+      "name": "Skydance Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SLB",
+      "name": "SLB N.V.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SMCI",
+      "name": "Super Micro Computer, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SNA",
+      "name": "Snap-on Incorporated",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SNDK",
+      "name": "Sandisk Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SNPS",
+      "name": "Synopsys, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SO",
+      "name": "The Southern Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SOLV",
+      "name": "Solventum Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SPG",
+      "name": "Simon Property Group, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SPGI",
+      "name": "S&P Global Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SRE",
+      "name": "Sempra",
+      "currency": "USD"
+    },
+    {
+      "symbol": "STE",
+      "name": "STERIS plc",
+      "currency": "USD"
+    },
+    {
+      "symbol": "STLD",
+      "name": "Steel Dynamics, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "STT",
+      "name": "State Street Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "STX",
+      "name": "Seagate Technology Holdings plc",
+      "currency": "USD"
+    },
+    {
+      "symbol": "STZ",
+      "name": "Constellation Brands, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SW",
+      "name": "Smurfit Westrock Plc",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SWK",
+      "name": "Stanley Black & Decker, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SWKS",
+      "name": "Skyworks Solutions, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SYF",
+      "name": "Synchrony Financial",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SYK",
+      "name": "Stryker Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SYY",
+      "name": "Sysco Holdings Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "T",
+      "name": "AT&T Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TDG",
+      "name": "TransDigm Group Incorporated",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TDY",
+      "name": "Teledyne Technologies Incorporated",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TECH",
+      "name": "Bio-Techne Corp",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TEL",
+      "name": "TE Connectivity plc",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TER",
+      "name": "Teradyne, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TFC",
+      "name": "Truist Financial Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TGT",
+      "name": "Target Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TJX",
+      "name": "The TJX Companies, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TKO",
+      "name": "TKO Group Holdings, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TMO",
+      "name": "Thermo Fisher Scientific Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TMUS",
+      "name": "T-Mobile US, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TPL",
+      "name": "Texas Pacific Land Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TPR",
+      "name": "Tapestry, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TRGP",
+      "name": "Targa Resources Corp.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TRMB",
+      "name": "Trimble Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TROW",
+      "name": "T. Rowe Price Group, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TRV",
+      "name": "The Travelers Companies, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TSCO",
+      "name": "Tractor Supply Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TSLA",
+      "name": "Tesla, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TSN",
+      "name": "Tyson Foods, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TT",
+      "name": "Trane Technologies plc",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TTWO",
+      "name": "Take-Two Interactive Software, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TWLO",
+      "name": "Twilio Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TXN",
+      "name": "Texas Instruments Incorporated",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TXT",
+      "name": "Textron Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TYL",
+      "name": "Tyler Technologies, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "UAL",
+      "name": "United Airlines Holdings, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "UBER",
+      "name": "Uber Technologies, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "UDR",
+      "name": "UDR, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "UHS",
+      "name": "Universal Health Services, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ULTA",
+      "name": "Ulta Beauty, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "UNH",
+      "name": "UnitedHealth Group Incorporated",
+      "currency": "USD"
+    },
+    {
+      "symbol": "UNP",
+      "name": "Union Pacific Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "UPS",
+      "name": "United Parcel Service, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "URI",
+      "name": "United Rentals, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "USB",
+      "name": "U.S. Bancorp",
+      "currency": "USD"
+    },
+    {
+      "symbol": "V",
+      "name": "Visa Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "VEEV",
+      "name": "Veeva Systems Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "VICI",
+      "name": "VICI Properties Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "VLO",
+      "name": "Valero Energy Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "VLTO",
+      "name": "Veralto Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "VMC",
+      "name": "Vulcan Materials Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "VMRK",
+      "name": "Vivmark Residential",
+      "currency": "USD"
+    },
+    {
+      "symbol": "VRSK",
+      "name": "Verisk Analytics, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "VRSN",
+      "name": "VeriSign, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "VRT",
+      "name": "Vertiv Holdings Co",
+      "currency": "USD"
+    },
+    {
+      "symbol": "VRTX",
+      "name": "Vertex Pharmaceuticals Incorporated",
+      "currency": "USD"
+    },
+    {
+      "symbol": "VST",
+      "name": "Vistra Corp.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "VTR",
+      "name": "Ventas, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "VTRS",
+      "name": "Viatris Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "VYLR",
+      "name": "Vylor Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "VZ",
+      "name": "Verizon Communications Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "WAB",
+      "name": "Westinghouse Air Brake Technologies Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "WAT",
+      "name": "Waters Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "WDAY",
+      "name": "Workday, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "WDC",
+      "name": "Western Digital Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "WEC",
+      "name": "WEC Energy Group, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "WELL",
+      "name": "Welltower Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "WFC",
+      "name": "Wells Fargo & Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "WM",
+      "name": "Waste Management, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "WMB",
+      "name": "The Williams Companies, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "WMT",
+      "name": "Walmart Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "WRB",
+      "name": "W. R. Berkley Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "WSM",
+      "name": "Williams-Sonoma, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "WST",
+      "name": "West Pharmaceutical Services, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "WTW",
+      "name": "Willis Towers Watson Public Limited Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "WY",
+      "name": "Weyerhaeuser Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "WYNN",
+      "name": "Wynn Resorts, Limited",
+      "currency": "USD"
+    },
+    {
+      "symbol": "XEL",
+      "name": "Xcel Energy Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "XOM",
+      "name": "ExxonMobil Holdings Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "XYL",
+      "name": "Xylem Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "XYZ",
+      "name": "Block, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "YUM",
+      "name": "Yum! Brands, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ZBH",
+      "name": "Zimmer Biomet Holdings, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ZBRA",
+      "name": "Zebra Technologies Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "ZTS",
+      "name": "Zoetis Inc.",
+      "currency": "USD"
+    }
+  ]
+}
