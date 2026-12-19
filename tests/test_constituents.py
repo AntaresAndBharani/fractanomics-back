@@ -22,13 +22,13 @@ def test_core_and_stock_catalog_counts_and_new_indices() -> None:
     csi300 = get_instrument("CSI300")
     assert csi300 is not None
     assert csi300.group == "indices"
-    assert csi300.primary_symbol == "000300.SS"
+    assert csi300.primary_symbol == "510300.SS"
     assert csi300.currency == "CNY"
 
     hstech = get_instrument("HSTECH")
     assert hstech is not None
     assert hstech.group == "indices"
-    assert hstech.primary_symbol == "^HSTECH"
+    assert hstech.primary_symbol == "3033.HK"
     assert hstech.currency == "HKD"
 
 
