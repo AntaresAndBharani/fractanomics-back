@@ -59,9 +59,13 @@ class Settings(BaseSettings):
     history_stale_after_seconds: int = 129600
     daily_cache_max_entries: int = 160
     derived_cache_max_entries: int = 320
+    quote_cache_max_entries: int = 2048
     search_cache_ttl_seconds: int = 300
     sync_http_timeout_seconds: float = 30.0
     sync_concurrency: int = 6
+    sync_request_delay_seconds: float = 0.0
+    sync_max_retries: int = 2
+    sync_retry_base_delay_seconds: float = 1.0
     log_level: str = "INFO"
 
     @field_validator("cors_origins", "yahoo_base_urls", "binance_base_urls", mode="before")

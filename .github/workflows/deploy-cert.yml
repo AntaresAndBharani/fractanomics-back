@@ -37,6 +37,8 @@ jobs:
       SERVICE_NAME: fractanomics-back-cert
       SYNC_JOB_NAME: fractanomics-back-sync-cert
       SCHEDULER_JOB_NAME: fractanomics-sync-cert-daily
+      STOCKS_SYNC_JOB_NAME: fractanomics-back-sync-stocks-cert
+      STOCKS_SCHEDULER_JOB_NAME: fractanomics-sync-stocks-cert-daily
       IMAGE_NAME: fractanomics-back
     steps:
       - name: Checkout repository
@@ -231,3 +233,59 @@ jobs:
             --project="${{ vars.GCP_PROJECT_ID }}" \
             --format="yaml(status.traffic,spec.template.spec.serviceAccountName,spec.template.spec.containers[0].env)" >&2 || true
           exit 1
+
+      - name: Deploy and trigger sharded stock sync job (cert)
+        if: vars.HISTORY_GCS_BUCKET != ''
+        run: |
+          REGION="${{ vars.GCP_REGION || 'europe-west1' }}"
+          IMAGE_REF="${{ steps.build.outputs.image_ref }}"
+          ENV_VARS="APP_ENV=cert,HISTORY_GCS_BUCKET=${{ vars.HISTORY_GCS_BUCKET }},HISTORY_GCS_PREFIX=cert,SYNC_CONCURRENCY=2,SYNC_REQUEST_DELAY_SECONDS=0.25,SYNC_MAX_RETRIES=3"
+
+          JOB_ARGS=(
+            --image="$IMAGE_REF"
+            --region="$REGION"
+            --project="${{ vars.GCP_PROJECT_ID }}"
+            --command=python
+            --args="-m,app.sync,--scope,stocks"
+            --tasks=10
+            --parallelism=4
+            --task-timeout=1800s
+            --max-retries=2
+            --memory=1Gi
+            --cpu=1
+            --set-env-vars="$ENV_VARS"
+          )
+          if [ -n "${{ vars.SYNC_RUNNER_SERVICE_ACCOUNT }}" ]; then
+            JOB_ARGS+=(--service-account="${{ vars.SYNC_RUNNER_SERVICE_ACCOUNT }}")
+          fi
+
+          gcloud run jobs deploy "$STOCKS_SYNC_JOB_NAME" "${JOB_ARGS[@]}"
+
+          if [ -n "${{ vars.SYNC_RUNNER_SERVICE_ACCOUNT }}" ]; then
+            SCHED_URI="https://${REGION}-run.googleapis.com/apis/run.googleapis.com/v1/namespaces/${{ vars.GCP_PROJECT_ID }}/jobs/${STOCKS_SYNC_JOB_NAME}:run"
+            if gcloud scheduler jobs describe "$STOCKS_SCHEDULER_JOB_NAME" --location="$REGION" --project="${{ vars.GCP_PROJECT_ID }}" >/dev/null 2>&1; then
+              gcloud scheduler jobs update http "$STOCKS_SCHEDULER_JOB_NAME" \
+                --location="$REGION" \
+                --project="${{ vars.GCP_PROJECT_ID }}" \
+                --schedule="30 0 * * *" \
+                --time-zone="UTC" \
+                --uri="$SCHED_URI" \
+                --http-method=POST \
+                --oauth-service-account-email="${{ vars.SYNC_RUNNER_SERVICE_ACCOUNT }}"
+            else
+              gcloud scheduler jobs create http "$STOCKS_SCHEDULER_JOB_NAME" \
+                --location="$REGION" \
+                --project="${{ vars.GCP_PROJECT_ID }}" \
+                --schedule="30 0 * * *" \
+                --time-zone="UTC" \
+                --uri="$SCHED_URI" \
+                --http-method=POST \
+                --oauth-service-account-email="${{ vars.SYNC_RUNNER_SERVICE_ACCOUNT }}"
+            fi
+          fi
+
+          gcloud run jobs execute "$STOCKS_SYNC_JOB_NAME" \
+            --region="$REGION" \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --async
+          echo "Triggered non-blocking sharded stock sync job ${STOCKS_SYNC_JOB_NAME}"

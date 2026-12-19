@@ -1,0 +1,209 @@
+{
+  "index": "DAX40",
+  "name": "DAX 40 Performance Index",
+  "country": "Germany",
+  "region": "Europe",
+  "currency": "EUR",
+  "constituents": [
+    {
+      "symbol": "ADS.DE",
+      "name": "adidas AG",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "AIR.DE",
+      "name": "Airbus SE",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "ALV.DE",
+      "name": "Allianz SE",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "BAS.DE",
+      "name": "BASF SE",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "BAYN.DE",
+      "name": "Bayer Aktiengesellschaft",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "BEI.DE",
+      "name": "Beiersdorf Aktiengesellschaft",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "BMW.DE",
+      "name": "Bayerische Motoren Werke Aktiengesellschaft",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "BNR.DE",
+      "name": "Brenntag SE",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "CBK.DE",
+      "name": "Commerzbank AG",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "CON.DE",
+      "name": "Continental Aktiengesellschaft",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "DB1.DE",
+      "name": "Deutsche Börse AG",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "DBK.DE",
+      "name": "Deutsche Bank Aktiengesellschaft",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "DHL.DE",
+      "name": "DHL AG",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "DTE.DE",
+      "name": "Deutsche Telekom AG",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "DTG.DE",
+      "name": "Daimler Truck Holding AG",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "ENR.DE",
+      "name": "Siemens Energy AG",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "EOAN.DE",
+      "name": "E.ON SE",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "FME.DE",
+      "name": "Fresenius Medical Care AG",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "FRE.DE",
+      "name": "Fresenius SE & Co. KGaA",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "G1A.DE",
+      "name": "GEA Group Aktiengesellschaft",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "G24.DE",
+      "name": "Scout24 SE",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "HEI.DE",
+      "name": "Heidelberg Materials AG",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "HEN3.DE",
+      "name": "Henkel AG & Co. KGaA",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "HNR1.DE",
+      "name": "Hannover Rück SE",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "IFX.DE",
+      "name": "Infineon Technologies AG",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "MBG.DE",
+      "name": "Mercedes-Benz Group AG",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "MRK.DE",
+      "name": "Merck KGaA",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "MTX.DE",
+      "name": "MTU Aero Engines AG",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "MUV2.DE",
+      "name": "Münchener Rückversicherungs-Gesellschaft Aktiengesellschaft in München",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "PAH3.DE",
+      "name": "Porsche Automobil Holding SE",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "QIA.DE",
+      "name": "Qiagen N.V.",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "RHM.DE",
+      "name": "Rheinmetall AG",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "RWE.DE",
+      "name": "RWE Aktiengesellschaft",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "SAP.DE",
+      "name": "SAP SE",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "SHL.DE",
+      "name": "Siemens Healthineers AG",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "SIE.DE",
+      "name": "Siemens Aktiengesellschaft",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "SY1.DE",
+      "name": "Symrise AG",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "VNA.DE",
+      "name": "Vonovia SE",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "VOW3.DE",
+      "name": "Volkswagen AG",
+      "currency": "EUR"
+    },
+    {
+      "symbol": "ZAL.DE",
+      "name": "Zalando SE",
+      "currency": "EUR"
+    }
+  ]
+}

@@ -563,3 +563,102 @@ async def test_sync_etf_split_mismatch_escalates_to_full_backfill(tmp_path: Path
     ung = await store.load_daily("UNG")
     assert ung is not None
     assert ung.candles[0].close == 20.0
+
+
+async def test_sync_index_scope_and_modulo_sharding(tmp_path: Path) -> None:
+    from app.instruments import get_index_constituents
+
+    store = LocalFileCandleStore(base_dir=tmp_path, prefix="cert")
+    ibex = get_index_constituents("IBEX35")
+    assert len(ibex) >= 33
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "finance.yahoo.com" in request.url.host:
+            return httpx.Response(
+                200,
+                json=_yahoo_daily_payload(
+                    [_ts(2026, 12, 9), _ts(2026, 12, 10)],
+                    [10.0, 10.5],
+                    [10.8, 11.0],
+                    [9.8, 10.2],
+                    [10.5, 10.8],
+                    [1000.0, 1200.0],
+                ),
+            )
+        return httpx.Response(404)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        r0, e0 = await sync_all_instruments(
+            settings=Settings(_env_file=None, app_env="test"),
+            http_client=client,
+            candle_store=store,
+            indices=["IBEX35"],
+            shard_index=0,
+            shard_count=2,
+            retry_delay_seconds=0.0,
+        )
+        r1, e1 = await sync_all_instruments(
+            settings=Settings(_env_file=None, app_env="test"),
+            http_client=client,
+            candle_store=store,
+            indices=["IBEX35"],
+            shard_index=1,
+            shard_count=2,
+            retry_delay_seconds=0.0,
+        )
+
+    assert e0 == [] and e1 == []
+    seen = {r.symbol for r in r0} | {r.symbol for r in r1}
+    assert seen == {spec.symbol for spec in ibex}
+    assert not ({r.symbol for r in r0} & {r.symbol for r in r1})
+
+
+def test_sync_cli_empty_shard_exits_zero(tmp_path: Path) -> None:
+    import pytest
+
+    mp = pytest.MonkeyPatch()
+    mp.setenv("HISTORY_GCS_BUCKET", "")
+    mp.setenv("HISTORY_LOCAL_DIR", str(tmp_path))
+    mp.setenv("CLOUD_RUN_TASK_INDEX", "5")
+    mp.setenv("CLOUD_RUN_TASK_COUNT", "10")
+    try:
+        # Single symbol with shard_index=5 of 10 yields an empty shard slice -> exit 0.
+        assert main(["--symbol", "US500"]) == 0
+    finally:
+        mp.undo()
+
+
+async def test_sync_retries_multiple_times_before_succeeding(tmp_path: Path) -> None:
+    store = LocalFileCandleStore(base_dir=tmp_path, prefix="cert")
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts < 3:
+            return httpx.Response(429, json={"error": "rate limit"})
+        return httpx.Response(
+            200,
+            json=_yahoo_daily_payload(
+                [_ts(2026, 12, 9), _ts(2026, 12, 10)],
+                [100.0, 101.0],
+                [102.0, 103.0],
+                [99.0, 100.0],
+                [101.0, 102.5],
+                [5000.0, 6000.0],
+            ),
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        results, errors = await sync_all_instruments(
+            settings=Settings(_env_file=None, app_env="test"),
+            http_client=client,
+            candle_store=store,
+            symbols=["AAPL"],
+            retry_delay_seconds=0.0,
+            max_retries=2,
+        )
+
+    assert errors == []
+    assert len(results) == 1
+    assert attempts >= 3

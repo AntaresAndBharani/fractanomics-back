@@ -1,0 +1,259 @@
+{
+  "index": "HSCEI",
+  "name": "Hang Seng China Enterprises Index",
+  "country": "China / Hong Kong",
+  "region": "Asia",
+  "currency": "HKD",
+  "constituents": [
+    {
+      "symbol": "0175.HK",
+      "name": "Geely Automobile Holdings Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "0241.HK",
+      "name": "Alibaba Health Information Technology Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "0267.HK",
+      "name": "CITIC Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "0291.HK",
+      "name": "China Resources Beer (Holdings) Company Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "0384.HK",
+      "name": "China Gas Holdings Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "0386.HK",
+      "name": "China Petroleum & Chemical Corporation",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "0688.HK",
+      "name": "China Overseas Land & Investment Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "0700.HK",
+      "name": "Tencent Holdings Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "0883.HK",
+      "name": "CNOOC Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "0939.HK",
+      "name": "China Construction Bank Corporation",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "0941.HK",
+      "name": "China Mobile Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "0960.HK",
+      "name": "Longfor Group Holdings Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "0968.HK",
+      "name": "Xinyi Solar Holdings Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "0981.HK",
+      "name": "Semiconductor Manufacturing International Corporation",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "0992.HK",
+      "name": "Lenovo Group Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "1024.HK",
+      "name": "Kuaishou Technology",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "1093.HK",
+      "name": "CSPC Pharmaceutical Group Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "1109.HK",
+      "name": "China Resources Land Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "1177.HK",
+      "name": "Sino Biopharmaceutical Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "1211.HK",
+      "name": "BYD Company Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "1288.HK",
+      "name": "Agricultural Bank of China Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "1398.HK",
+      "name": "Industrial and Commercial Bank of China Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "1658.HK",
+      "name": "Postal Savings Bank of China Co., Ltd.",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "1801.HK",
+      "name": "Innovent Biologics, Inc.",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "1810.HK",
+      "name": "Xiaomi Corporation",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "2007.HK",
+      "name": "Country Garden Holdings Company Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "2020.HK",
+      "name": "ANTA Sports Products Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "2313.HK",
+      "name": "Shenzhou International Group Holdings Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "2318.HK",
+      "name": "Ping An Insurance (Group) Company of China, Ltd.",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "2319.HK",
+      "name": "China Mengniu Dairy Company Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "2331.HK",
+      "name": "Li Ning Company Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "2382.HK",
+      "name": "Sunny Optical Technology (Group) Company Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "2601.HK",
+      "name": "China Pacific Insurance (Group) Co., Ltd.",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "2618.HK",
+      "name": "JD Logistics, Inc.",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "2628.HK",
+      "name": "China Life Insurance Company Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "2688.HK",
+      "name": "ENN Energy Holdings Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "3328.HK",
+      "name": "Bank of Communications Co., Ltd.",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "3690.HK",
+      "name": "Meituan",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "3968.HK",
+      "name": "China Merchants Bank Co., Ltd.",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "3988.HK",
+      "name": "Bank of China Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "6098.HK",
+      "name": "Country Garden Services Holdings Company Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "6186.HK",
+      "name": "China Feihe Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "6618.HK",
+      "name": "JD Health International Inc.",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "6862.HK",
+      "name": "Haidilao International Holding Ltd.",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "9618.HK",
+      "name": "JD.com, Inc.",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "9626.HK",
+      "name": "Bilibili Inc.",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "9633.HK",
+      "name": "Nongfu Spring Co., Ltd.",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "9888.HK",
+      "name": "Baidu, Inc.",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "9988.HK",
+      "name": "Alibaba Group Holding Limited",
+      "currency": "HKD"
+    },
+    {
+      "symbol": "9999.HK",
+      "name": "NetEase, Inc.",
+      "currency": "HKD"
+    }
+  ]
+}

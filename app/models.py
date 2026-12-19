@@ -70,6 +70,8 @@ class CatalogInstrument(BaseModel):
     upstream_symbol: str
     default_pinned: bool = False
     curated: bool = True
+    indices: list[str] = Field(default_factory=list)
+    country: str | None = None
 
 
 class CatalogResponse(BaseModel):
@@ -93,6 +95,7 @@ class SearchResultItem(BaseModel):
     upstream_symbol: str
     exchange: str | None = None
     curated: bool = False
+    indices: list[str] = Field(default_factory=list)
 
 
 class MarketSearchResponse(BaseModel):

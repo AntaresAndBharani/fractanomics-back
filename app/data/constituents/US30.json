@@ -1,0 +1,159 @@
+{
+  "index": "US30",
+  "name": "Dow Jones Industrial Average",
+  "country": "United States",
+  "region": "North America",
+  "currency": "USD",
+  "constituents": [
+    {
+      "symbol": "AAPL",
+      "name": "Apple Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AMGN",
+      "name": "Amgen Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AMZN",
+      "name": "Amazon.com, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "AXP",
+      "name": "American Express Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "BA",
+      "name": "The Boeing Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CAT",
+      "name": "Caterpillar Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CRM",
+      "name": "Salesforce, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CSCO",
+      "name": "Cisco Systems, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "CVX",
+      "name": "Chevron Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "DIS",
+      "name": "The Walt Disney Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GOOGL",
+      "name": "Alphabet Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "GS",
+      "name": "The Goldman Sachs Group, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HD",
+      "name": "The Home Depot, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "HON",
+      "name": "Honeywell International Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "IBM",
+      "name": "International Business Machines Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "JNJ",
+      "name": "Johnson & Johnson",
+      "currency": "USD"
+    },
+    {
+      "symbol": "JPM",
+      "name": "JPMorgan Chase & Co.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "KO",
+      "name": "The Coca-Cola Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MCD",
+      "name": "McDonald's Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MMM",
+      "name": "3M Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MRK",
+      "name": "Merck & Co., Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "MSFT",
+      "name": "Microsoft Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NKE",
+      "name": "NIKE, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "NVDA",
+      "name": "NVIDIA Corporation",
+      "currency": "USD"
+    },
+    {
+      "symbol": "PG",
+      "name": "The Procter & Gamble Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "SHW",
+      "name": "The Sherwin-Williams Company",
+      "currency": "USD"
+    },
+    {
+      "symbol": "TRV",
+      "name": "The Travelers Companies, Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "UNH",
+      "name": "UnitedHealth Group Incorporated",
+      "currency": "USD"
+    },
+    {
+      "symbol": "V",
+      "name": "Visa Inc.",
+      "currency": "USD"
+    },
+    {
+      "symbol": "WMT",
+      "name": "Walmart Inc.",
+      "currency": "USD"
+    }
+  ]
+}

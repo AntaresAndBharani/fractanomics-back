@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 
 from app.cache import CacheResult, TtlStaleCache
 from app.instruments import (
+    ALL_CURATED_INSTRUMENTS,
     CORE_INSTRUMENTS,
     CatalogGroup,
     InstrumentSpec,
@@ -91,6 +92,8 @@ def _spec_to_catalog_item(spec: InstrumentSpec, *, curated: bool = True) -> Cata
         upstream_symbol=spec.primary_symbol,
         default_pinned=spec.default_pinned,
         curated=curated,
+        indices=list(spec.indices),
+        country=spec.country,
     )
 
 
@@ -145,6 +148,7 @@ class MarketService:
         stale_max_age_seconds: int = 86400,
         daily_cache_max_entries: int = 160,
         derived_cache_max_entries: int = 320,
+        quote_cache_max_entries: int = 2048,
         search_cache_ttl_seconds: int = 300,
         ondemand_history_ttl_seconds: int = 86400,
         ondemand_http_timeout_seconds: float = 15.0,
@@ -164,7 +168,7 @@ class MarketService:
         self._ondemand_http_timeout_seconds = ondemand_http_timeout_seconds
         self._quote_cache = quote_cache or TtlStaleCache[ResolvedQuote](
             stale_max_age_seconds=stale_max_age_seconds,
-            max_entries=512,
+            max_entries=quote_cache_max_entries,
         )
         self._daily_cache = daily_cache or TtlStaleCache[DailyHistorySnapshot](
             stale_max_age_seconds=stale_max_age_seconds,
@@ -184,9 +188,21 @@ class MarketService:
         )
         self._derived_cache: OrderedDict[tuple[str, Interval], _DerivedCacheEntry] = OrderedDict()
 
-    def get_catalog(self) -> CatalogResponse:
+    def get_catalog(
+        self,
+        *,
+        group: CatalogGroup | None = None,
+        index: str | None = None,
+    ) -> CatalogResponse:
         """Return static curated catalog metadata with zero upstream calls."""
-        items = [_spec_to_catalog_item(spec, curated=True) for spec in CORE_INSTRUMENTS]
+        index_upper = index.strip().upper() if index and index.strip() else None
+        items: list[CatalogInstrument] = []
+        for spec in ALL_CURATED_INSTRUMENTS:
+            if group is not None and spec.group != group:
+                continue
+            if index_upper is not None and index_upper not in spec.indices:
+                continue
+            items.append(_spec_to_catalog_item(spec, curated=True))
         return CatalogResponse(count=len(items), instruments=items)
 
     def _provider_chain(self, spec: InstrumentSpec) -> list[tuple[str, str]]:
@@ -381,6 +397,8 @@ class MarketService:
     async def _load_or_fetch_ondemand_snapshot(
         self,
         clean_symbol: str,
+        *,
+        known_spec: InstrumentSpec | None = None,
     ) -> tuple[InstrumentSpec, DailyHistorySnapshot]:
         existing = await self._load_ondemand_stored_safe(clean_symbol)
         now = datetime.now(UTC)
@@ -390,11 +408,14 @@ class MarketService:
             and existing.schema_version >= CURRENT_SCHEMA_VERSION
             and (now - existing.synced_at).total_seconds() < self._ondemand_history_ttl_seconds
         ):
-            rebuilt = _snapshot_to_spec(clean_symbol, existing)
-            spec = rebuilt or await self._resolve_dynamic_spec(clean_symbol)
+            spec = (
+                known_spec
+                or _snapshot_to_spec(clean_symbol, existing)
+                or await self._resolve_dynamic_spec(clean_symbol)
+            )
             return spec, existing
 
-        spec = await self._resolve_dynamic_spec(clean_symbol)
+        spec = known_spec or await self._resolve_dynamic_spec(clean_symbol)
         fetched: list[Candle] | None = None
         if (
             existing is not None
@@ -635,14 +656,35 @@ class MarketService:
         curated_spec = get_instrument(clean_symbol)
         if curated_spec is not None:
             spec = curated_spec
-            try:
-                result = await self._daily_cache.get_or_load(
-                    key=f"daily:{spec.symbol}",
-                    ttl_seconds=self._history_cache_ttl_seconds,
-                    loader=lambda: self._load_daily_snapshot(spec),
-                )
-            except CandleStoreError as exc:
-                raise UpstreamUnavailableError(str(exc)) from exc
+            if spec.asset_class == "equity":
+
+                async def _load_curated_stock() -> DailyHistorySnapshot:
+                    stored = await self._candle_store.load_daily(spec.symbol)
+                    if stored is not None and stored.candles:
+                        return stored
+                    _, fallback_snap = await self._load_or_fetch_ondemand_snapshot(
+                        spec.symbol,
+                        known_spec=spec,
+                    )
+                    return fallback_snap
+
+                try:
+                    result = await self._daily_cache.get_or_load(
+                        key=f"daily:{spec.symbol}",
+                        ttl_seconds=self._history_cache_ttl_seconds,
+                        loader=_load_curated_stock,
+                    )
+                except CandleStoreError as exc:
+                    raise UpstreamUnavailableError(str(exc)) from exc
+            else:
+                try:
+                    result = await self._daily_cache.get_or_load(
+                        key=f"daily:{spec.symbol}",
+                        ttl_seconds=self._history_cache_ttl_seconds,
+                        loader=lambda: self._load_daily_snapshot(spec),
+                    )
+                except CandleStoreError as exc:
+                    raise UpstreamUnavailableError(str(exc)) from exc
             snapshot = result.value
         else:
             spec_box: list[InstrumentSpec] = []
@@ -704,11 +746,16 @@ class MarketService:
         curated_ranked: list[tuple[int, SearchResultItem]] = []
         seen_symbols: set[str] = set()
 
-        for spec in CORE_INSTRUMENTS:
+        for spec in ALL_CURATED_INSTRUMENTS:
             sym_up = spec.symbol.upper()
             up_up = spec.primary_symbol.upper()
             name_up = spec.name.upper()
-            haystack = f"{sym_up} {up_up} {name_up} {spec.category} {spec.currency}".upper()
+            indices_text = " ".join(spec.indices)
+            country_text = spec.country or ""
+            haystack = (
+                f"{sym_up} {up_up} {name_up} {spec.category} {spec.currency} "
+                f"{indices_text} {country_text}"
+            ).upper()
             if upper_q in haystack:
                 if sym_up == upper_q or up_up == upper_q:
                     rank = 0
@@ -734,6 +781,7 @@ class MarketService:
                             provider=spec.primary_provider,
                             upstream_symbol=spec.primary_symbol,
                             curated=True,
+                            indices=list(spec.indices),
                         ),
                     )
                 )
@@ -770,12 +818,14 @@ class MarketService:
                         "FUTURE": ("commodities", "Commodity Futures"),
                         "CRYPTOCURRENCY": ("crypto", "Crypto 24/7"),
                         "ETF": ("etfs", "ETF"),
+                        "EQUITY": ("stocks", "Stock"),
                     }
                     asset_map = {
                         "INDEX": "equity_index",
                         "FUTURE": "continuous_futures",
                         "CRYPTOCURRENCY": "crypto_spot",
                         "ETF": "etf",
+                        "EQUITY": "equity",
                     }
                     grp, cat = group_map.get(hit.quote_type, ("etfs", "ETF"))
                     ac = asset_map.get(hit.quote_type, "etf")

@@ -1,0 +1,1134 @@
+{
+  "index": "NIKKEI225",
+  "name": "Nikkei 225 Index (Japan)",
+  "country": "Japan",
+  "region": "Asia",
+  "currency": "JPY",
+  "constituents": [
+    {
+      "symbol": "1332.T",
+      "name": "Nissui Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "1605.T",
+      "name": "Inpex Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "1721.T",
+      "name": "COMSYS Holdings Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "1801.T",
+      "name": "Taisei Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "1802.T",
+      "name": "Obayashi Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "1803.T",
+      "name": "Shimizu Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "1808.T",
+      "name": "HASEKO Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "1812.T",
+      "name": "Kajima Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "1925.T",
+      "name": "Daiwa House Industry Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "1928.T",
+      "name": "Sekisui House, Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "1963.T",
+      "name": "JGC Holdings Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "2002.T",
+      "name": "Nisshin Seifun Group Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "2269.T",
+      "name": "Meiji Holdings Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "2282.T",
+      "name": "NH Foods Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "2413.T",
+      "name": "M3, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "2432.T",
+      "name": "DeNA Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "2501.T",
+      "name": "Sapporo Breweries Limited",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "2502.T",
+      "name": "Asahi Group Holdings, Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "2503.T",
+      "name": "Kirin Holdings Company, Limited",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "2768.T",
+      "name": "Sojitz Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "2801.T",
+      "name": "Kikkoman Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "2802.T",
+      "name": "Ajinomoto Co., Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "285A.T",
+      "name": "Kioxia Holdings Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "2871.T",
+      "name": "Nichirei Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "2914.T",
+      "name": "Japan Tobacco Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "3086.T",
+      "name": "J. Front Retailing Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "3092.T",
+      "name": "ZOZO, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "3099.T",
+      "name": "Isetan Mitsukoshi Holdings Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "3289.T",
+      "name": "Tokyu Fudosan Holdings Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "3382.T",
+      "name": "Seven & i Holdings Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "3401.T",
+      "name": "Teijin Limited",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "3402.T",
+      "name": "Toray Industries, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "3405.T",
+      "name": "Kuraray Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "3407.T",
+      "name": "Asahi Kasei Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "3436.T",
+      "name": "Sumco Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "3659.T",
+      "name": "NEXON Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "3697.T",
+      "name": "SHIFT Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "3861.T",
+      "name": "Oji Holdings Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4004.T",
+      "name": "Resonac Holdings Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4005.T",
+      "name": "Sumitomo Chemical Company, Limited",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4021.T",
+      "name": "Nissan Chemical Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4042.T",
+      "name": "Tosoh Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4043.T",
+      "name": "Tokuyama Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4061.T",
+      "name": "Denka Company Limited",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4063.T",
+      "name": "Shin-Etsu Chemical Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4151.T",
+      "name": "Kyowa Kirin Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4183.T",
+      "name": "Mitsui Chemicals, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4188.T",
+      "name": "Mitsubishi Chemical Group Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4208.T",
+      "name": "UBE Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4307.T",
+      "name": "Nomura Research Institute, Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4324.T",
+      "name": "Dentsu Group Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4385.T",
+      "name": "Mercari, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4452.T",
+      "name": "Kao Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4502.T",
+      "name": "Takeda Pharmaceutical Company Limited",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4503.T",
+      "name": "Astellas Pharma Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4506.T",
+      "name": "Sumitomo Pharma Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4507.T",
+      "name": "Shionogi & Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4519.T",
+      "name": "Chugai Pharmaceutical Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4523.T",
+      "name": "Eisai Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4543.T",
+      "name": "Terumo Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4568.T",
+      "name": "Daiichi Sankyo Company, Limited",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4578.T",
+      "name": "Otsuka Holdings Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4661.T",
+      "name": "Oriental Land Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4689.T",
+      "name": "LY Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4704.T",
+      "name": "Trend Micro Incorporated",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4751.T",
+      "name": "CyberAgent, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4755.T",
+      "name": "Rakuten Group, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4901.T",
+      "name": "FUJIFILM Holdings Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4902.T",
+      "name": "Konica Minolta, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "4911.T",
+      "name": "Shiseido Company, Limited",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5019.T",
+      "name": "Idemitsu Kosan Co.,Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5020.T",
+      "name": "ENEOS Holdings, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5101.T",
+      "name": "The Yokohama Rubber Company, Limited",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5108.T",
+      "name": "Bridgestone Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5201.T",
+      "name": "AGC Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5214.T",
+      "name": "Nippon Electric Glass Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5233.T",
+      "name": "Taiheiyo Cement Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5301.T",
+      "name": "Tokai Carbon Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5332.T",
+      "name": "TOTO LTD.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5333.T",
+      "name": "NGK Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5401.T",
+      "name": "Nippon Steel Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5406.T",
+      "name": "Kobe Steel, Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5411.T",
+      "name": "JFE Holdings, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "543A.T",
+      "name": "Hino Motors Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5631.T",
+      "name": "The Japan Steel Works, Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5706.T",
+      "name": "Mitsui Kinzoku Company, Limited",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5711.T",
+      "name": "Mitsubishi Materials Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5713.T",
+      "name": "Sumitomo Metal Mining Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5714.T",
+      "name": "Dowa Holdings Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5801.T",
+      "name": "Furukawa Electric Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5802.T",
+      "name": "Sumitomo Electric Industries, Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5803.T",
+      "name": "Fujikura Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "5831.T",
+      "name": "Shizuoka Financial Group,Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6098.T",
+      "name": "Recruit Holdings Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6103.T",
+      "name": "Okuma Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6113.T",
+      "name": "Amada Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6146.T",
+      "name": "Disco Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6178.T",
+      "name": "Japan Post Holdings Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6273.T",
+      "name": "SMC Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6301.T",
+      "name": "Komatsu Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6302.T",
+      "name": "Sumitomo Heavy Industries, Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6305.T",
+      "name": "Hitachi Construction Machinery Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6326.T",
+      "name": "Kubota Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6361.T",
+      "name": "Ebara Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6367.T",
+      "name": "Daikin Industries,Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6471.T",
+      "name": "NSK Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6472.T",
+      "name": "NTN Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6473.T",
+      "name": "JTEKT Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6479.T",
+      "name": "MINEBEA MITSUMI Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6501.T",
+      "name": "Hitachi, Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6503.T",
+      "name": "Mitsubishi Electric Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6504.T",
+      "name": "Fuji Electric Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6506.T",
+      "name": "YASKAWA Electric Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6526.T",
+      "name": "Socionext Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6532.T",
+      "name": "Baycurrent, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6594.T",
+      "name": "Nidec Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6645.T",
+      "name": "OMRON Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6701.T",
+      "name": "NEC Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6702.T",
+      "name": "Fujitsu Limited",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6723.T",
+      "name": "Renesas Electronics Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6724.T",
+      "name": "Seiko Epson Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6752.T",
+      "name": "Panasonic Holdings Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6753.T",
+      "name": "Sharp Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6758.T",
+      "name": "Sony Group Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6762.T",
+      "name": "TDK Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6770.T",
+      "name": "Alps Alpine Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6841.T",
+      "name": "Yokogawa Electric Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6857.T",
+      "name": "Advantest Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6861.T",
+      "name": "Keyence Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6902.T",
+      "name": "DENSO Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6920.T",
+      "name": "Lasertec Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6954.T",
+      "name": "Fanuc Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6963.T",
+      "name": "ROHM Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6971.T",
+      "name": "Kyocera Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6976.T",
+      "name": "Taiyo Yuden Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6981.T",
+      "name": "Murata Manufacturing Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "6988.T",
+      "name": "Nitto Denko Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7004.T",
+      "name": "Kanadevia Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7011.T",
+      "name": "Mitsubishi Heavy Industries, Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7012.T",
+      "name": "Kawasaki Heavy Industries, Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7013.T",
+      "name": "IHI Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7186.T",
+      "name": "Yokohama Financial Group, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7201.T",
+      "name": "Nissan Motor Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7202.T",
+      "name": "Isuzu Motors Limited",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7203.T",
+      "name": "Toyota Motor Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7211.T",
+      "name": "Mitsubishi Motors Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7261.T",
+      "name": "Mazda Motor Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7267.T",
+      "name": "Honda Motor Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7269.T",
+      "name": "Suzuki Motor Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7270.T",
+      "name": "Subaru Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7272.T",
+      "name": "Yamaha Motor Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7453.T",
+      "name": "Ryohin Keikaku Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7532.T",
+      "name": "Pan Pacific International Holdings Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7731.T",
+      "name": "Nikon Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7733.T",
+      "name": "Olympus Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7735.T",
+      "name": "SCREEN Holdings Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7741.T",
+      "name": "HOYA Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7751.T",
+      "name": "Canon Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7752.T",
+      "name": "Ricoh Company, Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7832.T",
+      "name": "BANDAI NAMCO Holdings Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7911.T",
+      "name": "TOPPAN Holdings Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7912.T",
+      "name": "Dai Nippon Printing Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7951.T",
+      "name": "Yamaha Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "7974.T",
+      "name": "Nintendo Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8001.T",
+      "name": "ITOCHU Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8002.T",
+      "name": "Marubeni Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8015.T",
+      "name": "Toyota Tsusho Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8031.T",
+      "name": "Mitsui & Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8035.T",
+      "name": "Tokyo Electron Limited",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8053.T",
+      "name": "Sumitomo Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8058.T",
+      "name": "Mitsubishi Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8233.T",
+      "name": "Takashimaya Company, Limited",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8252.T",
+      "name": "Marui Group Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8253.T",
+      "name": "Credit Saison Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8267.T",
+      "name": "Aeon Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8304.T",
+      "name": "Aozora Bank, Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8306.T",
+      "name": "Mitsubishi UFJ Financial Group, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8308.T",
+      "name": "Resona Holdings, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8309.T",
+      "name": "Sumitomo Mitsui Trust Group, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8316.T",
+      "name": "Sumitomo Mitsui Financial Group, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8331.T",
+      "name": "The Chiba Bank, Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8354.T",
+      "name": "Fukuoka Financial Group, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8411.T",
+      "name": "Mizuho Financial Group, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8591.T",
+      "name": "ORIX Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8601.T",
+      "name": "Daiwa Securities Group Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8604.T",
+      "name": "Nomura Holdings, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8630.T",
+      "name": "Sompo Holdings, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8697.T",
+      "name": "Japan Exchange Group, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8725.T",
+      "name": "MS&AD Insurance Group Holdings, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8750.T",
+      "name": "Daiichi Life Group, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8766.T",
+      "name": "Tokio Marine Holdings, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8795.T",
+      "name": "T&D Holdings, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8801.T",
+      "name": "Mitsui Fudosan Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8802.T",
+      "name": "Mitsubishi Estate Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8804.T",
+      "name": "Tokyo Tatemono Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "8830.T",
+      "name": "Sumitomo Realty & Development Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9001.T",
+      "name": "Tobu Railway Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9005.T",
+      "name": "Tokyu Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9007.T",
+      "name": "Odakyu Electric Railway Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9008.T",
+      "name": "Keio Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9009.T",
+      "name": "Keisei Electric Railway Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9020.T",
+      "name": "East Japan Railway Company",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9021.T",
+      "name": "West Japan Railway Company",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9022.T",
+      "name": "Central Japan Railway Company",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9064.T",
+      "name": "Yamato Holdings Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9101.T",
+      "name": "Nippon Yusen Kabushiki Kaisha",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9104.T",
+      "name": "Mitsui O.S.K. Lines, Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9107.T",
+      "name": "Kawasaki Kisen Kaisha, Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9147.T",
+      "name": "Nippon Express Holdings, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9201.T",
+      "name": "Japan Airlines Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9202.T",
+      "name": "ANA Holdings Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9432.T",
+      "name": "NTT, Inc.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9433.T",
+      "name": "KDDI Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9434.T",
+      "name": "SoftBank Corp.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9501.T",
+      "name": "Tokyo Electric Power Company Holdings, Incorporated",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9502.T",
+      "name": "Chubu Electric Power Company, Incorporated",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9503.T",
+      "name": "The Kansai Electric Power Company, Incorporated",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9531.T",
+      "name": "Tokyo Gas Co.,Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9532.T",
+      "name": "Osaka Gas Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9602.T",
+      "name": "Toho Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9735.T",
+      "name": "SECOM CO., LTD.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9766.T",
+      "name": "Konami Group Corporation",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9843.T",
+      "name": "Nitori Holdings Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9983.T",
+      "name": "Fast Retailing Co., Ltd.",
+      "currency": "JPY"
+    },
+    {
+      "symbol": "9984.T",
+      "name": "SoftBank Group Corp.",
+      "currency": "JPY"
+    }
+  ]
+}
