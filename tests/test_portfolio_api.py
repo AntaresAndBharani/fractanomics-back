@@ -490,3 +490,138 @@ async def test_portfolio_workspace_pinned_and_custom_instruments_roundtrip(tmp_p
         assert body["portfolio"]["pinned_symbols"] == ["US500", "IBEX35", "ARGT"]
         assert body["portfolio"]["custom_instruments"][0]["symbol"] == "ARGT"
         assert [i["symbol"] for i in body["portfolio"]["intervals"]] == ["ARGT", "IBEX35"]
+        assert body["portfolio"]["watchlists"] == []
+
+
+async def test_portfolio_watchlists_roundtrip_and_invariants(tmp_path: Path) -> None:
+    store = LocalFilePortfolioStore(base_dir=tmp_path, prefix="test")
+    app = create_app(
+        settings=Settings(_env_file=None, app_env="test"),
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200))),
+        portfolio_store=store,
+    )
+    valid_payload = {
+        **_portfolio_payload(),
+        "pinned_symbols": ["US500", "BTCUSD"],
+        "watchlists": [
+            {
+                "id": "default",
+                "name": "  Pinned  ",
+                "symbols": ["US500", "btcusd", "US500"],
+                "is_default": True,
+            },
+            {
+                "id": "wl_macro-1",
+                "name": "Macro & Metals",
+                "symbols": ["XAUUSD", "XAGUSD", "ng=f"],
+                "is_default": False,
+            },
+        ],
+    }
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        res = await client.put(
+            "/api/v1/portfolio",
+            headers={"X-Portfolio-Key": VALID_KEY, "If-Match": "0"},
+            json=valid_payload,
+        )
+        assert res.status_code == 200
+        etag = res.headers["etag"]
+        saved = res.json()["portfolio"]
+        assert saved["schema_version"] == 1
+        assert saved["watchlists"] == [
+            {
+                "id": "default",
+                "name": "Pinned",
+                "symbols": ["US500", "BTCUSD"],
+                "is_default": True,
+            },
+            {
+                "id": "wl_macro-1",
+                "name": "Macro & Metals",
+                "symbols": ["XAUUSD", "XAGUSD", "NG=F"],
+                "is_default": False,
+            },
+        ]
+
+        get_res = await client.get("/api/v1/portfolio", headers={"X-Portfolio-Key": VALID_KEY})
+        assert get_res.status_code == 200
+        assert get_res.json()["portfolio"]["watchlists"] == saved["watchlists"]
+
+        # Reject duplicate watchlist id
+        dup_id_res = await client.put(
+            "/api/v1/portfolio",
+            headers={"X-Portfolio-Key": VALID_KEY, "If-Match": etag},
+            json={
+                **_portfolio_payload(),
+                "watchlists": [
+                    {"id": "dup", "name": "One", "symbols": [], "is_default": True},
+                    {"id": "dup", "name": "Two", "symbols": [], "is_default": False},
+                ],
+            },
+        )
+        assert dup_id_res.status_code == 422
+
+        # Reject case-insensitive duplicate watchlist name
+        dup_name_res = await client.put(
+            "/api/v1/portfolio",
+            headers={"X-Portfolio-Key": VALID_KEY, "If-Match": etag},
+            json={
+                **_portfolio_payload(),
+                "watchlists": [
+                    {"id": "a", "name": "Macro", "symbols": [], "is_default": True},
+                    {"id": "b", "name": "macro", "symbols": [], "is_default": False},
+                ],
+            },
+        )
+        assert dup_name_res.status_code == 422
+
+        # Reject multiple default watchlists
+        two_default_res = await client.put(
+            "/api/v1/portfolio",
+            headers={"X-Portfolio-Key": VALID_KEY, "If-Match": etag},
+            json={
+                **_portfolio_payload(),
+                "watchlists": [
+                    {"id": "a", "name": "One", "symbols": [], "is_default": True},
+                    {"id": "b", "name": "Two", "symbols": [], "is_default": True},
+                ],
+            },
+        )
+        assert two_default_res.status_code == 422
+
+        # Reject blank name, bad id, extra field, >20 lists, >100 symbols
+        for bad_watchlists in (
+            [{"id": "a", "name": "   ", "symbols": [], "is_default": True}],
+            [{"id": "bad id!", "name": "Valid", "symbols": [], "is_default": True}],
+            [
+                {
+                    "id": "a",
+                    "name": "Valid",
+                    "symbols": [],
+                    "is_default": True,
+                    "color": "red",
+                }
+            ],
+            [
+                {"id": f"wl_{i}", "name": f"List {i}", "symbols": [], "is_default": i == 0}
+                for i in range(21)
+            ],
+            [
+                {
+                    "id": "a",
+                    "name": "Big",
+                    "symbols": [f"SYM{i}" for i in range(101)],
+                    "is_default": True,
+                }
+            ],
+            [{"id": "a", "name": "BadSym", "symbols": ["../bad"], "is_default": True}],
+        ):
+            bad_res = await client.put(
+                "/api/v1/portfolio",
+                headers={"X-Portfolio-Key": VALID_KEY, "If-Match": etag},
+                json={**_portfolio_payload(), "watchlists": bad_watchlists},
+            )
+            assert bad_res.status_code == 422

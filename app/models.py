@@ -236,6 +236,39 @@ class CustomPortfolioInstrument(BaseModel):
         return validate_dynamic_symbol(value)
 
 
+class PortfolioWatchlist(BaseModel):
+    """Named user-managed watchlist persisted in the workspace portfolio document."""
+
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
+
+    id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    name: str = Field(min_length=1, max_length=40)
+    symbols: list[str] = Field(default_factory=list, max_length=100)
+    is_default: bool = False
+
+    @field_validator("name")
+    @classmethod
+    def _clean_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Watchlist name cannot be empty.")
+        if len(cleaned) > 40:
+            raise ValueError("Watchlist name must be at most 40 characters.")
+        return cleaned
+
+    @field_validator("symbols")
+    @classmethod
+    def _validate_symbols(cls, values: list[str]) -> list[str]:
+        seen: set[str] = set()
+        deduped: list[str] = []
+        for raw in values:
+            sym = validate_dynamic_symbol(raw)
+            if sym not in seen:
+                seen.add(sym)
+                deduped.append(sym)
+        return deduped
+
+
 class PortfolioDocument(BaseModel):
     """Canonical workspace portfolio document persisted per hashed workspace key."""
 
@@ -248,6 +281,7 @@ class PortfolioDocument(BaseModel):
     custom_instruments: list[CustomPortfolioInstrument] = Field(
         default_factory=list, max_length=200
     )
+    watchlists: list[PortfolioWatchlist] = Field(default_factory=list, max_length=20)
 
     @field_validator("pinned_symbols")
     @classmethod
@@ -305,6 +339,22 @@ class PortfolioDocument(BaseModel):
                 seen_custom.add(custom.symbol)
                 deduped_custom.append(custom)
         self.custom_instruments = deduped_custom
+
+        seen_wl_ids: set[str] = set()
+        seen_wl_names: set[str] = set()
+        default_count = 0
+        for wl in self.watchlists:
+            if wl.id in seen_wl_ids:
+                raise ValueError(f"Duplicate watchlist id '{wl.id}'.")
+            seen_wl_ids.add(wl.id)
+            lower_name = wl.name.lower()
+            if lower_name in seen_wl_names:
+                raise ValueError(f"Duplicate watchlist name '{wl.name}'.")
+            seen_wl_names.add(lower_name)
+            if wl.is_default:
+                default_count += 1
+        if default_count > 1:
+            raise ValueError("Portfolio document cannot have more than one default watchlist.")
 
         return self
 
