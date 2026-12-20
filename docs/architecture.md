@@ -118,8 +118,14 @@ flowchart LR
     CI["ci.yml (ruff, mypy, pytest, docker build)"]
     Preview["pr-preview.yml (--no-traffic --tag pr-N, 1Gi)"]
     Cleanup["pr-preview-cleanup.yml (--remove-tags pr-N)"]
+    Claude["claude.yml (@claude mentions, Sonnet High + Opus Advisor)"]
+    PRReview["pr-review.yml (Auto-fix, CI + Preview gate, squash-merge)"]
     DeployCert["deploy-cert.yml (env: cert, 1Gi / 900s sync)"]
     PromoteProd["promote-prod.yml (env: prod, 1Gi / 900s sync)"]
+  end
+
+  subgraph AI["Claude Code / Anthropic API"]
+    Anthropic["anthropics/claude-code-action@v1 (CLAUDE_CODE_OAUTH_TOKEN)"]
   end
 
   subgraph GCP["Google Cloud Platform (europe-west1)"]
@@ -134,7 +140,11 @@ flowchart LR
   Bootstrap -->|"Creates cert/prod envs & ruleset"| Repo
   PR -->|"Required status check: CI"| CI
   PR -->|"Same-repo PRs only"| Preview
+  PR -->|"On PR open / sync / ready / reopen"| PRReview
   PR -->|"On PR close"| Cleanup
+  Claude -->|"Interactive @claude responses"| Anthropic
+  PRReview -->|"Sonnet High + Opus Advisor review & auto-fix"| Anthropic
+  PRReview -->|"Polls CI + PR Preview; squash-merges (ORCHESTRATION_PAT)"| Merge
   Merge -->|"Immutable @sha256 digest"| DeployCert
   ManualProd -->|"Zero-rebuild digest promotion"| PromoteProd
   Preview -->|"OIDC token exchange"| WIF
@@ -153,6 +163,8 @@ flowchart LR
 | Workflow / Script | Trigger / Schedule | External Systems Called | Purpose |
 | :--- | :--- | :--- | :--- |
 | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (`CI`) | `pull_request` (`main`), `push` (`main`), `workflow_dispatch` | GitHub Actions, PyPI (cached pip), local Docker build | Enforces `ruff`, `mypy`, `pytest`, bootstrap script syntax/dry-run, Docker build, and packaged constituent smoke check |
+| [`.github/workflows/claude.yml`](../.github/workflows/claude.yml) (`Claude Code`) | `issue_comment`, `pull_request_review_comment`, `pull_request_review`, `issues` (when mentioning `@claude`) | Anthropic API via `anthropics/claude-code-action@v1` (`CLAUDE_CODE_OAUTH_TOKEN`), GitHub API | Runs interactive `@claude` assistant using floating Sonnet (High) + Opus Advisor; gracefully skips if token is unavailable |
+| [`.github/workflows/pr-review.yml`](../.github/workflows/pr-review.yml) (`PR Review`) + [`.github/workflows/prompts/pr-review.md`](../.github/workflows/prompts/pr-review.md) | `pull_request` (`opened`, `synchronize`, `ready_for_review`, `reopened`, non-draft), `workflow_dispatch` | Anthropic API (`CLAUDE_CODE_OAUTH_TOKEN`), GitHub REST/PR API (`ORCHESTRATION_PAT` / `GITHUB_TOKEN`) | Automated Sonnet (High) + Opus Advisor PR review with in-place `[skip pr-review]` auto-fix, 3-round cap (`needs-human-review`), `review:approved` / `review:changes-requested` labels, zero-token `merge_only` fast-path, exact-SHA `CI` + `PR Preview` gating, and squash-merge |
 | [`.github/workflows/pr-preview.yml`](../.github/workflows/pr-preview.yml) | `pull_request` (`opened`, `synchronize`, `reopened`, same-repo only) | GCP WIF, Artifact Registry, Cloud Run `fractanomics-back-cert` (`1Gi`, `cert` candles + isolated `pr-previews/pr-N` portfolios & on-demand), GitHub PR Comments API | Deploys zero-traffic `--tag pr-N` preview, verifies `/health`, `/api/v1/health`, and read-only `/api/v1/portfolio` `400`, and posts preview URL |
 | [`.github/workflows/pr-preview-cleanup.yml`](../.github/workflows/pr-preview-cleanup.yml) | `pull_request` (`closed`, same-repo only) | GCP WIF, Cloud Run, GitHub PR Comments API | Removes `pr-N` Cloud Run traffic tag when the PR closes (objects under `pr-previews/` auto-expire after 14d via GCS lifecycle) |
 | [`.github/workflows/deploy-cert.yml`](../.github/workflows/deploy-cert.yml) | `push` (`main`), `workflow_dispatch` (env: `cert`) | GCP WIF, Artifact Registry, Cloud Run Service & Jobs (`cert`: core `1Gi`/`900s` + stocks 10-task `1Gi`/`1800s`), Cloud Schedulers (`15 0 * * *` & `30 0 * * *` UTC), GCS | Builds `@sha256` digest, deploys `fractanomics-back-cert`, runs blocking 110-asset core backfill, deploys & triggers non-blocking `--async` sharded 1,538-stock sync |
