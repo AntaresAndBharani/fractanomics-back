@@ -72,6 +72,7 @@ class CatalogInstrument(BaseModel):
     curated: bool = True
     indices: list[str] = Field(default_factory=list)
     country: str | None = None
+    market_cap: float | None = Field(default=None, ge=0)
 
 
 class CatalogResponse(BaseModel):
@@ -236,6 +237,44 @@ class CustomPortfolioInstrument(BaseModel):
         return validate_dynamic_symbol(value)
 
 
+WatchlistRuleMode = Literal["all", "top_n", "top_pct"]
+
+
+class WatchlistIndexRule(BaseModel):
+    """Live dynamic index constituent rule attached to a user watchlist."""
+
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
+
+    index_id: str = Field(min_length=1, max_length=32, pattern=r"^[A-Z0-9_-]+$")
+    mode: WatchlistRuleMode
+    value: int | None = Field(default=None, ge=1, le=1000)
+    excluded_symbols: list[str] = Field(default_factory=list, max_length=200)
+
+    @field_validator("excluded_symbols")
+    @classmethod
+    def _validate_excluded_symbols(cls, values: list[str]) -> list[str]:
+        seen: set[str] = set()
+        deduped: list[str] = []
+        for raw in values:
+            sym = validate_dynamic_symbol(raw)
+            if sym not in seen:
+                seen.add(sym)
+                deduped.append(sym)
+        return deduped
+
+    @model_validator(mode="after")
+    def _validate_rule(self) -> WatchlistIndexRule:
+        if self.mode == "all":
+            if self.value is not None:
+                raise ValueError("Rule mode 'all' must not set value.")
+        elif self.mode == "top_pct":
+            if self.value is None or self.value < 1 or self.value > 100:
+                raise ValueError("Rule mode 'top_pct' requires value between 1 and 100.")
+        elif self.value is None or self.value < 1 or self.value > 1000:
+            raise ValueError("Rule mode 'top_n' requires value between 1 and 1000.")
+        return self
+
+
 class PortfolioWatchlist(BaseModel):
     """Named user-managed watchlist persisted in the workspace portfolio document."""
 
@@ -243,7 +282,8 @@ class PortfolioWatchlist(BaseModel):
 
     id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
     name: str = Field(min_length=1, max_length=40)
-    symbols: list[str] = Field(default_factory=list, max_length=100)
+    symbols: list[str] = Field(default_factory=list, max_length=1000)
+    rules: list[WatchlistIndexRule] = Field(default_factory=list, max_length=20)
     is_default: bool = False
 
     @field_validator("name")
@@ -267,6 +307,17 @@ class PortfolioWatchlist(BaseModel):
                 seen.add(sym)
                 deduped.append(sym)
         return deduped
+
+    @model_validator(mode="after")
+    def _validate_rules(self) -> PortfolioWatchlist:
+        seen_indices: set[str] = set()
+        for rule in self.rules:
+            if rule.index_id in seen_indices:
+                raise ValueError(
+                    f"Duplicate rule index_id '{rule.index_id}' in watchlist '{self.id}'."
+                )
+            seen_indices.add(rule.index_id)
+        return self
 
 
 class PortfolioDocument(BaseModel):

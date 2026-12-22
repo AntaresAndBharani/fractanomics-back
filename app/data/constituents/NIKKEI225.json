@@ -8,1127 +8,1352 @@
     {
       "symbol": "1332.T",
       "name": "Nissui Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 337056497664.0
     },
     {
       "symbol": "1605.T",
       "name": "Inpex Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 3740201385984.0
     },
     {
       "symbol": "1721.T",
       "name": "COMSYS Holdings Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 658610978816.0
     },
     {
       "symbol": "1801.T",
       "name": "Taisei Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2075705344000.0
     },
     {
       "symbol": "1802.T",
       "name": "Obayashi Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2471477641216.0
     },
     {
       "symbol": "1803.T",
       "name": "Shimizu Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1618133254144.0
     },
     {
       "symbol": "1808.T",
       "name": "HASEKO Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 683412553728.0
     },
     {
       "symbol": "1812.T",
       "name": "Kajima Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2350785232896.0
     },
     {
       "symbol": "1925.T",
       "name": "Daiwa House Industry Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2906261028864.0
     },
     {
       "symbol": "1928.T",
       "name": "Sekisui House, Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2094991409152.0
     },
     {
       "symbol": "1963.T",
       "name": "JGC Holdings Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 548059283456.0
     },
     {
       "symbol": "2002.T",
       "name": "Nisshin Seifun Group Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 654040891392.0
     },
     {
       "symbol": "2269.T",
       "name": "Meiji Holdings Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1298124374016.0
     },
     {
       "symbol": "2282.T",
       "name": "NH Foods Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 541510762496.0
     },
     {
       "symbol": "2413.T",
       "name": "M3, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1079063412736.0
     },
     {
       "symbol": "2432.T",
       "name": "DeNA Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 241365991424.0
     },
     {
       "symbol": "2501.T",
       "name": "Sapporo Breweries Limited",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 821729624064.0
     },
     {
       "symbol": "2502.T",
       "name": "Asahi Group Holdings, Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2619628060672.0
     },
     {
       "symbol": "2503.T",
       "name": "Kirin Holdings Company, Limited",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2370750382080.0
     },
     {
       "symbol": "2768.T",
       "name": "Sojitz Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1042659344384.0
     },
     {
       "symbol": "2801.T",
       "name": "Kikkoman Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1657198870528.0
     },
     {
       "symbol": "2802.T",
       "name": "Ajinomoto Co., Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 4068051517440.0
     },
     {
       "symbol": "285A.T",
       "name": "Kioxia Holdings Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 14623295143936.0
     },
     {
       "symbol": "2871.T",
       "name": "Nichirei Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 568515297280.0
     },
     {
       "symbol": "2914.T",
       "name": "Japan Tobacco Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 10524747104256.0
     },
     {
       "symbol": "3086.T",
       "name": "J. Front Retailing Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 713197748224.0
     },
     {
       "symbol": "3092.T",
       "name": "ZOZO, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 976240902144.0
     },
     {
       "symbol": "3099.T",
       "name": "Isetan Mitsukoshi Holdings Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1123785113600.0
     },
     {
       "symbol": "3289.T",
       "name": "Tokyu Fudosan Holdings Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 879264595968.0
     },
     {
       "symbol": "3382.T",
       "name": "Seven & i Holdings Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 5039727312896.0
     },
     {
       "symbol": "3401.T",
       "name": "Teijin Limited",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 337003708416.0
     },
     {
       "symbol": "3402.T",
       "name": "Toray Industries, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2123846647808.0
     },
     {
       "symbol": "3405.T",
       "name": "Kuraray Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 535404511232.0
     },
     {
       "symbol": "3407.T",
       "name": "Asahi Kasei Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2145425424384.0
     },
     {
       "symbol": "3436.T",
       "name": "Sumco Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 807706820608.0
     },
     {
       "symbol": "3659.T",
       "name": "NEXON Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2655157223424.0
     },
     {
       "symbol": "3697.T",
       "name": "SHIFT Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 323227680768.0
     },
     {
       "symbol": "3861.T",
       "name": "Oji Holdings Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 727532961792.0
     },
     {
       "symbol": "4004.T",
       "name": "Resonac Holdings Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2725141020672.0
     },
     {
       "symbol": "4005.T",
       "name": "Sumitomo Chemical Company, Limited",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 784520708096.0
     },
     {
       "symbol": "4021.T",
       "name": "Nissan Chemical Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 869311184896.0
     },
     {
       "symbol": "4042.T",
       "name": "Tosoh Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 771148480512.0
     },
     {
       "symbol": "4043.T",
       "name": "Tokuyama Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 267876974592.0
     },
     {
       "symbol": "4061.T",
       "name": "Denka Company Limited",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 266942840832.0
     },
     {
       "symbol": "4063.T",
       "name": "Shin-Etsu Chemical Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 10061996883968.0
     },
     {
       "symbol": "4151.T",
       "name": "Kyowa Kirin Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1375461703680.0
     },
     {
       "symbol": "4183.T",
       "name": "Mitsui Chemicals, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 632311054336.0
     },
     {
       "symbol": "4188.T",
       "name": "Mitsubishi Chemical Group Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1442316943360.0
     },
     {
       "symbol": "4208.T",
       "name": "UBE Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 333510443008.0
     },
     {
       "symbol": "4307.T",
       "name": "Nomura Research Institute, Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 4073859055616.0
     },
     {
       "symbol": "4324.T",
       "name": "Dentsu Group Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 914261082112.0
     },
     {
       "symbol": "4385.T",
       "name": "Mercari, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 642425225216.0
     },
     {
       "symbol": "4452.T",
       "name": "Kao Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 3707698413568.0
     },
     {
       "symbol": "4502.T",
       "name": "Takeda Pharmaceutical Company Limited",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 11170960375808.0
     },
     {
       "symbol": "4503.T",
       "name": "Astellas Pharma Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 4829776183296.0
     },
     {
       "symbol": "4506.T",
       "name": "Sumitomo Pharma Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 824514117632.0
     },
     {
       "symbol": "4507.T",
       "name": "Shionogi & Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2796105236480.0
     },
     {
       "symbol": "4519.T",
       "name": "Chugai Pharmaceutical Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 12050277335040.0
     },
     {
       "symbol": "4523.T",
       "name": "Eisai Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1481051602944.0
     },
     {
       "symbol": "4543.T",
       "name": "Terumo Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 3893140652032.0
     },
     {
       "symbol": "4568.T",
       "name": "Daiichi Sankyo Company, Limited",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 5462553526272.0
     },
     {
       "symbol": "4578.T",
       "name": "Otsuka Holdings Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 6682179534848.0
     },
     {
       "symbol": "4661.T",
       "name": "Oriental Land Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 5756908732416.0
     },
     {
       "symbol": "4689.T",
       "name": "LY Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 3686643793920.0
     },
     {
       "symbol": "4704.T",
       "name": "Trend Micro Incorporated",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1054645747712.0
     },
     {
       "symbol": "4751.T",
       "name": "CyberAgent, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 629321236480.0
     },
     {
       "symbol": "4755.T",
       "name": "Rakuten Group, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1323592318976.0
     },
     {
       "symbol": "4901.T",
       "name": "FUJIFILM Holdings Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 5051061895168.0
     },
     {
       "symbol": "4902.T",
       "name": "Konica Minolta, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 288284737536.0
     },
     {
       "symbol": "4911.T",
       "name": "Shiseido Company, Limited",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1642032791552.0
     },
     {
       "symbol": "5019.T",
       "name": "Idemitsu Kosan Co.,Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1335324966912.0
     },
     {
       "symbol": "5020.T",
       "name": "ENEOS Holdings, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 3147816763392.0
     },
     {
       "symbol": "5101.T",
       "name": "The Yokohama Rubber Company, Limited",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1203612418048.0
     },
     {
       "symbol": "5108.T",
       "name": "Bridgestone Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 5433829883904.0
     },
     {
       "symbol": "5201.T",
       "name": "AGC Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1067629281280.0
     },
     {
       "symbol": "5214.T",
       "name": "Nippon Electric Glass Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 363526389760.0
     },
     {
       "symbol": "5233.T",
       "name": "Taiheiyo Cement Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 427859345408.0
     },
     {
       "symbol": "5301.T",
       "name": "Tokai Carbon Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 316554313728.0
     },
     {
       "symbol": "5332.T",
       "name": "TOTO LTD.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 854158082048.0
     },
     {
       "symbol": "5333.T",
       "name": "NGK Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1370160496640.0
     },
     {
       "symbol": "5401.T",
       "name": "Nippon Steel Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 3632258875392.0
     },
     {
       "symbol": "5406.T",
       "name": "Kobe Steel, Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 790218145792.0
     },
     {
       "symbol": "5411.T",
       "name": "JFE Holdings, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1186053095424.0
     },
     {
       "symbol": "543A.T",
       "name": "Hino Motors Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 796652339200.0
     },
     {
       "symbol": "5631.T",
       "name": "The Japan Steel Works, Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 409785892864.0
     },
     {
       "symbol": "5706.T",
       "name": "Mitsui Kinzoku Company, Limited",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 706019000320.0
     },
     {
       "symbol": "5711.T",
       "name": "Mitsubishi Materials Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 497938661376.0
     },
     {
       "symbol": "5713.T",
       "name": "Sumitomo Metal Mining Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1585911431168.0
     },
     {
       "symbol": "5714.T",
       "name": "Dowa Holdings Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 452236312576.0
     },
     {
       "symbol": "5801.T",
       "name": "Furukawa Electric Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1466133643264.0
     },
     {
       "symbol": "5802.T",
       "name": "Sumitomo Electric Industries, Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 4809907240960.0
     },
     {
       "symbol": "5803.T",
       "name": "Fujikura Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 3979844780032.0
     },
     {
       "symbol": "5831.T",
       "name": "Shizuoka Financial Group,Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1477505974272.0
     },
     {
       "symbol": "6098.T",
       "name": "Recruit Holdings Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 22622165270528.0
     },
     {
       "symbol": "6103.T",
       "name": "Okuma Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 240833347584.0
     },
     {
       "symbol": "6113.T",
       "name": "Amada Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 751644180480.0
     },
     {
       "symbol": "6146.T",
       "name": "Disco Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 5024978567168.0
     },
     {
       "symbol": "6178.T",
       "name": "Japan Post Holdings Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 6130713493504.0
     },
     {
       "symbol": "6273.T",
       "name": "SMC Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 4067551608832.0
     },
     {
       "symbol": "6301.T",
       "name": "Komatsu Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 5411726950400.0
     },
     {
       "symbol": "6302.T",
       "name": "Sumitomo Heavy Industries, Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 643863216128.0
     },
     {
       "symbol": "6305.T",
       "name": "Hitachi Construction Machinery Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1067919540224.0
     },
     {
       "symbol": "6326.T",
       "name": "Kubota Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2800774545408.0
     },
     {
       "symbol": "6361.T",
       "name": "Ebara Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1686518759424.0
     },
     {
       "symbol": "6367.T",
       "name": "Daikin Industries,Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 6599062585344.0
     },
     {
       "symbol": "6471.T",
       "name": "NSK Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 520148221952.0
     },
     {
       "symbol": "6472.T",
       "name": "NTN Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 214089367552.0
     },
     {
       "symbol": "6473.T",
       "name": "JTEKT Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 711581040640.0
     },
     {
       "symbol": "6479.T",
       "name": "MINEBEA MITSUMI Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1416827895808.0
     },
     {
       "symbol": "6501.T",
       "name": "Hitachi, Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 26098821758976.0
     },
     {
       "symbol": "6503.T",
       "name": "Mitsubishi Electric Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 10771786366976.0
     },
     {
       "symbol": "6504.T",
       "name": "Fuji Electric Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1830821167104.0
     },
     {
       "symbol": "6506.T",
       "name": "YASKAWA Electric Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1139976437760.0
     },
     {
       "symbol": "6526.T",
       "name": "Socionext Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 340390117376.0
     },
     {
       "symbol": "6532.T",
       "name": "Baycurrent, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2267963719680.0
     },
     {
       "symbol": "6594.T",
       "name": "Nidec Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2440488550400.0
     },
     {
       "symbol": "6645.T",
       "name": "OMRON Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 983736844288.0
     },
     {
       "symbol": "6701.T",
       "name": "NEC Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 7619580788736.0
     },
     {
       "symbol": "6702.T",
       "name": "Fujitsu Limited",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 7030591455232.0
     },
     {
       "symbol": "6723.T",
       "name": "Renesas Electronics Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 4577860517888.0
     },
     {
       "symbol": "6724.T",
       "name": "Seiko Epson Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 922453278720.0
     },
     {
       "symbol": "6752.T",
       "name": "Panasonic Holdings Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 6850019328000.0
     },
     {
       "symbol": "6753.T",
       "name": "Sharp Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 303875293184.0
     },
     {
       "symbol": "6758.T",
       "name": "Sony Group Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 24774543671296.0
     },
     {
       "symbol": "6762.T",
       "name": "TDK Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 4874920525824.0
     },
     {
       "symbol": "6770.T",
       "name": "Alps Alpine Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 367956852736.0
     },
     {
       "symbol": "6841.T",
       "name": "Yokogawa Electric Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1146816823296.0
     },
     {
       "symbol": "6857.T",
       "name": "Advantest Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 20722051186688.0
     },
     {
       "symbol": "6861.T",
       "name": "Keyence Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 18970199457792.0
     },
     {
       "symbol": "6902.T",
       "name": "DENSO Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 5056312639488.0
     },
     {
       "symbol": "6920.T",
       "name": "Lasertec Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 3520984776704.0
     },
     {
       "symbol": "6954.T",
       "name": "Fanuc Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 5675412357120.0
     },
     {
       "symbol": "6963.T",
       "name": "ROHM Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1201441341440.0
     },
     {
       "symbol": "6971.T",
       "name": "Kyocera Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 3744435011584.0
     },
     {
       "symbol": "6976.T",
       "name": "Taiyo Yuden Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1018851950592.0
     },
     {
       "symbol": "6981.T",
       "name": "Murata Manufacturing Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 9861594087424.0
     },
     {
       "symbol": "6988.T",
       "name": "Nitto Denko Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2365977788416.0
     },
     {
       "symbol": "7004.T",
       "name": "Kanadevia Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 172140265472.0
     },
     {
       "symbol": "7011.T",
       "name": "Mitsubishi Heavy Industries, Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 11644988030976.0
     },
     {
       "symbol": "7012.T",
       "name": "Kawasaki Heavy Industries, Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1683758383104.0
     },
     {
       "symbol": "7013.T",
       "name": "IHI Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2925442367488.0
     },
     {
       "symbol": "7186.T",
       "name": "Yokohama Financial Group, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1704594767872.0
     },
     {
       "symbol": "7201.T",
       "name": "Nissan Motor Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 883070795776.0
     },
     {
       "symbol": "7202.T",
       "name": "Isuzu Motors Limited",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1469648732160.0
     },
     {
       "symbol": "7203.T",
       "name": "Toyota Motor Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 41921640660992.0
     },
     {
       "symbol": "7211.T",
       "name": "Mitsubishi Motors Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 388931747840.0
     },
     {
       "symbol": "7261.T",
       "name": "Mazda Motor Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 656319643648.0
     },
     {
       "symbol": "7267.T",
       "name": "Honda Motor Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 7527148290048.0
     },
     {
       "symbol": "7269.T",
       "name": "Suzuki Motor Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 4287089606656.0
     },
     {
       "symbol": "7270.T",
       "name": "Subaru Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1994665492480.0
     },
     {
       "symbol": "7272.T",
       "name": "Yamaha Motor Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1698097135616.0
     },
     {
       "symbol": "7453.T",
       "name": "Ryohin Keikaku Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2472519139328.0
     },
     {
       "symbol": "7532.T",
       "name": "Pan Pacific International Holdings Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2228177862656.0
     },
     {
       "symbol": "7731.T",
       "name": "Nikon Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 530286772224.0
     },
     {
       "symbol": "7733.T",
       "name": "Olympus Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2121453142016.0
     },
     {
       "symbol": "7735.T",
       "name": "SCREEN Holdings Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1393772724224.0
     },
     {
       "symbol": "7741.T",
       "name": "HOYA Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 8247506370560.0
     },
     {
       "symbol": "7751.T",
       "name": "Canon Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 4154115751936.0
     },
     {
       "symbol": "7752.T",
       "name": "Ricoh Company, Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 902231228416.0
     },
     {
       "symbol": "7832.T",
       "name": "BANDAI NAMCO Holdings Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 4703971180544.0
     },
     {
       "symbol": "7911.T",
       "name": "TOPPAN Holdings Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1125460606976.0
     },
     {
       "symbol": "7912.T",
       "name": "Dai Nippon Printing Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1131643797504.0
     },
     {
       "symbol": "7951.T",
       "name": "Yamaha Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 591660580864.0
     },
     {
       "symbol": "7974.T",
       "name": "Nintendo Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 10584948998144.0
     },
     {
       "symbol": "8001.T",
       "name": "ITOCHU Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 16208586866688.0
     },
     {
       "symbol": "8002.T",
       "name": "Marubeni Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 7549600923648.0
     },
     {
       "symbol": "8015.T",
       "name": "Toyota Tsusho Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 5866660036608.0
     },
     {
       "symbol": "8031.T",
       "name": "Mitsui & Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 13416009826304.0
     },
     {
       "symbol": "8035.T",
       "name": "Tokyo Electron Limited",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 18665684598784.0
     },
     {
       "symbol": "8053.T",
       "name": "Sumitomo Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 7898755235840.0
     },
     {
       "symbol": "8058.T",
       "name": "Mitsubishi Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 18779199242240.0
     },
     {
       "symbol": "8233.T",
       "name": "Takashimaya Company, Limited",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 582238208000.0
     },
     {
       "symbol": "8252.T",
       "name": "Marui Group Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 509139189760.0
     },
     {
       "symbol": "8253.T",
       "name": "Credit Saison Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 705400209408.0
     },
     {
       "symbol": "8267.T",
       "name": "Aeon Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 3150103183360.0
     },
     {
       "symbol": "8304.T",
       "name": "Aozora Bank, Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 380983967744.0
     },
     {
       "symbol": "8306.T",
       "name": "Mitsubishi UFJ Financial Group, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 34199364960256.0
     },
     {
       "symbol": "8308.T",
       "name": "Resona Holdings, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 4304571203584.0
     },
     {
       "symbol": "8309.T",
       "name": "Sumitomo Mitsui Trust Group, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 4436611039232.0
     },
     {
       "symbol": "8316.T",
       "name": "Sumitomo Mitsui Financial Group, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 22477008797696.0
     },
     {
       "symbol": "8331.T",
       "name": "The Chiba Bank, Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1586523930624.0
     },
     {
       "symbol": "8354.T",
       "name": "Fukuoka Financial Group, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1209962725376.0
     },
     {
       "symbol": "8411.T",
       "name": "Mizuho Financial Group, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 18210183184384.0
     },
     {
       "symbol": "8591.T",
       "name": "ORIX Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 5670671745024.0
     },
     {
       "symbol": "8601.T",
       "name": "Daiwa Securities Group Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2356401143808.0
     },
     {
       "symbol": "8604.T",
       "name": "Nomura Holdings, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 4117930704896.0
     },
     {
       "symbol": "8630.T",
       "name": "Sompo Holdings, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 6295430103040.0
     },
     {
       "symbol": "8697.T",
       "name": "Japan Exchange Group, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2274764259328.0
     },
     {
       "symbol": "8725.T",
       "name": "MS&AD Insurance Group Holdings, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 7345010114560.0
     },
     {
       "symbol": "8750.T",
       "name": "Daiichi Life Group, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 6308087463936.0
     },
     {
       "symbol": "8766.T",
       "name": "Tokio Marine Holdings, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 16198937870336.0
     },
     {
       "symbol": "8795.T",
       "name": "T&D Holdings, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2234120404992.0
     },
     {
       "symbol": "8801.T",
       "name": "Mitsui Fudosan Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 4373674196992.0
     },
     {
       "symbol": "8802.T",
       "name": "Mitsubishi Estate Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 5165008027648.0
     },
     {
       "symbol": "8804.T",
       "name": "Tokyo Tatemono Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 733065052160.0
     },
     {
       "symbol": "8830.T",
       "name": "Sumitomo Realty & Development Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 3406542667776.0
     },
     {
       "symbol": "9001.T",
       "name": "Tobu Railway Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 553101754368.0
     },
     {
       "symbol": "9005.T",
       "name": "Tokyu Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 888313610240.0
     },
     {
       "symbol": "9007.T",
       "name": "Odakyu Electric Railway Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 605976264704.0
     },
     {
       "symbol": "9008.T",
       "name": "Keio Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 423398375424.0
     },
     {
       "symbol": "9009.T",
       "name": "Keisei Electric Railway Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 747229675520.0
     },
     {
       "symbol": "9020.T",
       "name": "East Japan Railway Company",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 4580934942720.0
     },
     {
       "symbol": "9021.T",
       "name": "West Japan Railway Company",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1509248598016.0
     },
     {
       "symbol": "9022.T",
       "name": "Central Japan Railway Company",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 4246065905664.0
     },
     {
       "symbol": "9064.T",
       "name": "Yamato Holdings Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 729393201152.0
     },
     {
       "symbol": "9101.T",
       "name": "Nippon Yusen Kabushiki Kaisha",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2784921124864.0
     },
     {
       "symbol": "9104.T",
       "name": "Mitsui O.S.K. Lines, Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2395268448256.0
     },
     {
       "symbol": "9107.T",
       "name": "Kawasaki Kisen Kaisha, Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1872202694656.0
     },
     {
       "symbol": "9147.T",
       "name": "Nippon Express Holdings, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1324683886592.0
     },
     {
       "symbol": "9201.T",
       "name": "Japan Airlines Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1612749996032.0
     },
     {
       "symbol": "9202.T",
       "name": "ANA Holdings Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1521972281344.0
     },
     {
       "symbol": "9432.T",
       "name": "NTT, Inc.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 14472960802816.0
     },
     {
       "symbol": "9433.T",
       "name": "KDDI Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 10674840272896.0
     },
     {
       "symbol": "9434.T",
       "name": "SoftBank Corp.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 12046589493248.0
     },
     {
       "symbol": "9501.T",
       "name": "Tokyo Electric Power Company Holdings, Incorporated",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 772976279552.0
     },
     {
       "symbol": "9502.T",
       "name": "Chubu Electric Power Company, Incorporated",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1967807660032.0
     },
     {
       "symbol": "9503.T",
       "name": "The Kansai Electric Power Company, Incorporated",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 3117554073600.0
     },
     {
       "symbol": "9531.T",
       "name": "Tokyo Gas Co.,Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2305806827520.0
     },
     {
       "symbol": "9532.T",
       "name": "Osaka Gas Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2293614772224.0
     },
     {
       "symbol": "9602.T",
       "name": "Toho Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1574833750016.0
     },
     {
       "symbol": "9735.T",
       "name": "SECOM CO., LTD.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 2966847750144.0
     },
     {
       "symbol": "9766.T",
       "name": "Konami Group Corporation",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 4419136520192.0
     },
     {
       "symbol": "9843.T",
       "name": "Nitori Holdings Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 1856779452416.0
     },
     {
       "symbol": "9983.T",
       "name": "Fast Retailing Co., Ltd.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 23705887440896.0
     },
     {
       "symbol": "9984.T",
       "name": "SoftBank Group Corp.",
-      "currency": "JPY"
+      "currency": "JPY",
+      "market_cap": 25242227441664.0
     }
   ]
 }

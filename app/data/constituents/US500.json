@@ -8,72 +8,86 @@
     {
       "symbol": "A",
       "name": "Agilent Technologies, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 52113952768.0
     },
     {
       "symbol": "AAPL",
       "name": "Apple Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 5003139350528.0
     },
     {
       "symbol": "ABBV",
       "name": "AbbVie Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 510195924992.0
     },
     {
       "symbol": "ABNB",
       "name": "Airbnb, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 109675249664.0
     },
     {
       "symbol": "ABT",
       "name": "Abbott Laboratories",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 185023332352.0
     },
     {
       "symbol": "ACGL",
       "name": "Arch Capital Group Ltd.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 33154756608.0
     },
     {
       "symbol": "ACN",
       "name": "Accenture plc",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 132743880704.0
     },
     {
       "symbol": "ADBE",
       "name": "Adobe Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 80426237952.0
     },
     {
       "symbol": "ADI",
       "name": "Analog Devices, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 170404085760.0
     },
     {
       "symbol": "ADM",
       "name": "Archer-Daniels-Midland Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 29388011520.0
     },
     {
       "symbol": "ADP",
       "name": "Automatic Data Processing, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 122497794048.0
     },
     {
       "symbol": "ADSK",
       "name": "Autodesk, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 45579042816.0
     },
     {
       "symbol": "AEE",
       "name": "Ameren Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 29729241088.0
     },
     {
       "symbol": "AEP",
       "name": "American Electric Power Company, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 67831644160.0
     },
     {
       "symbol": "AES",
@@ -83,2072 +97,2486 @@
     {
       "symbol": "AFL",
       "name": "Aflac Incorporated",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 56805621760.0
     },
     {
       "symbol": "AIG",
       "name": "American International Group, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 39087697920.0
     },
     {
       "symbol": "AIZ",
       "name": "Assurant, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 14792310784.0
     },
     {
       "symbol": "AJG",
       "name": "Arthur J. Gallagher & Co.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 72746213376.0
     },
     {
       "symbol": "AKAM",
       "name": "Akamai Technologies, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 17468315648.0
     },
     {
       "symbol": "ALB",
       "name": "Albemarle Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 9957670912.0
     },
     {
       "symbol": "ALGN",
       "name": "Align Technology, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 10253047808.0
     },
     {
       "symbol": "ALL",
       "name": "The Allstate Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 64210669568.0
     },
     {
       "symbol": "ALLE",
       "name": "Allegion plc",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 15215802368.0
     },
     {
       "symbol": "AMAT",
       "name": "Applied Materials, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 234347560960.0
     },
     {
       "symbol": "AMCR",
       "name": "Amcor plc",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 18801737728.0
     },
     {
       "symbol": "AMD",
       "name": "Advanced Micro Devices, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 779453136896.0
     },
     {
       "symbol": "AME",
       "name": "AMETEK, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 54474489856.0
     },
     {
       "symbol": "AMGN",
       "name": "Amgen Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 254982963200.0
     },
     {
       "symbol": "AMP",
       "name": "Ameriprise Financial, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 41137389568.0
     },
     {
       "symbol": "AMT",
       "name": "American Tower Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 93132996608.0
     },
     {
       "symbol": "AMZN",
       "name": "Amazon.com, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 2943011782656.0
     },
     {
       "symbol": "ANET",
       "name": "Arista Networks, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 284025487360.0
     },
     {
       "symbol": "AON",
       "name": "Aon plc",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 68533133312.0
     },
     {
       "symbol": "AOS",
       "name": "A. O. Smith Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 8167872512.0
     },
     {
       "symbol": "APA",
       "name": "APA Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 13997667328.0
     },
     {
       "symbol": "APD",
       "name": "Air Products and Chemicals, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 65277235200.0
     },
     {
       "symbol": "APH",
       "name": "Amphenol Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 189738024960.0
     },
     {
       "symbol": "APO",
       "name": "Apollo Global Management, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 68614168576.0
     },
     {
       "symbol": "APP",
       "name": "AppLovin Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 166386630656.0
     },
     {
       "symbol": "APTV",
       "name": "Aptiv PLC",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 7548617728.0
     },
     {
       "symbol": "ARE",
       "name": "Alexandria Real Estate Equities, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 6794006528.0
     },
     {
       "symbol": "ARES",
       "name": "Ares Management Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 44000796672.0
     },
     {
       "symbol": "ATO",
       "name": "Atmos Energy Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 27911999488.0
     },
     {
       "symbol": "AVGO",
       "name": "Broadcom Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 1832980578304.0
     },
     {
       "symbol": "AVY",
       "name": "Avery Dennison Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 13022703616.0
     },
     {
       "symbol": "AWK",
       "name": "American Water Works Company, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 30537676800.0
     },
     {
       "symbol": "AXON",
       "name": "Axon Enterprise, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 36592603136.0
     },
     {
       "symbol": "AXP",
       "name": "American Express Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 200548679680.0
     },
     {
       "symbol": "AZO",
       "name": "AutoZone, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 46792134656.0
     },
     {
       "symbol": "BA",
       "name": "The Boeing Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 127671607296.0
     },
     {
       "symbol": "BAC",
       "name": "Bank of America Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 322032762880.0
     },
     {
       "symbol": "BALL",
       "name": "Ball Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 16451727360.0
     },
     {
       "symbol": "BAX",
       "name": "Baxter International Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 13482093568.0
     },
     {
       "symbol": "BBY",
       "name": "Best Buy Co., Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 19216633856.0
     },
     {
       "symbol": "BDX",
       "name": "Becton, Dickinson and Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 56442519552.0
     },
     {
       "symbol": "BE",
       "name": "Bloom Energy Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 59879350272.0
     },
     {
       "symbol": "BEN",
       "name": "Franklin Templeton Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 15759375360.0
     },
     {
       "symbol": "BF-B",
       "name": "Brown-Forman Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 12517817344.0
     },
     {
       "symbol": "BG",
       "name": "Bunge Global SA",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 16991147008.0
     },
     {
       "symbol": "BIIB",
       "name": "Biogen Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 44499800064.0
     },
     {
       "symbol": "BKNG",
       "name": "Booking Holdings Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 113935032320.0
     },
     {
       "symbol": "BKR",
       "name": "Baker Hughes Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 48037888000.0
     },
     {
       "symbol": "BLK",
       "name": "BlackRock, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 172588253184.0
     },
     {
       "symbol": "BMY",
       "name": "Bristol-Myers Squibb Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 113957789696.0
     },
     {
       "symbol": "BNY",
       "name": "The Bank of New York Mellon Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 94091395072.0
     },
     {
       "symbol": "BR",
       "name": "Broadridge Financial Solutions, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 22008211456.0
     },
     {
       "symbol": "BRK-B",
       "name": "Berkshire Hathaway Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 1235896631296.0
     },
     {
       "symbol": "BRO",
       "name": "Brown & Brown, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 24261300224.0
     },
     {
       "symbol": "BSX",
       "name": "Boston Scientific Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 66914934784.0
     },
     {
       "symbol": "BX",
       "name": "Blackstone Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 143064006656.0
     },
     {
       "symbol": "BXP",
       "name": "BXP, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 11374973952.0
     },
     {
       "symbol": "C",
       "name": "Citigroup Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 182502850560.0
     },
     {
       "symbol": "CAH",
       "name": "Cardinal Health, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 62834499584.0
     },
     {
       "symbol": "CARR",
       "name": "Carrier Global Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 40678924288.0
     },
     {
       "symbol": "CASY",
       "name": "Casey's General Stores, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 28165896192.0
     },
     {
       "symbol": "CAT",
       "name": "Caterpillar Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 261965791232.0
     },
     {
       "symbol": "CB",
       "name": "Chubb Limited",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 136921907200.0
     },
     {
       "symbol": "CBOE",
       "name": "Cboe Global Markets, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 38596972544.0
     },
     {
       "symbol": "CBRE",
       "name": "CBRE Group, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 39148576768.0
     },
     {
       "symbol": "CCI",
       "name": "Crown Castle Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 38501789696.0
     },
     {
       "symbol": "CCL",
       "name": "Carnival Corporation Ltd.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 40857677824.0
     },
     {
       "symbol": "CDNS",
       "name": "Cadence Design Systems, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 81014980608.0
     },
     {
       "symbol": "CDW",
       "name": "CDW Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 22787686400.0
     },
     {
       "symbol": "CEG",
       "name": "Constellation Energy Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 98807267328.0
     },
     {
       "symbol": "CF",
       "name": "CF Industries Holdings, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 16433646592.0
     },
     {
       "symbol": "CFG",
       "name": "Citizens Financial Group, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 22858704896.0
     },
     {
       "symbol": "CHD",
       "name": "Church & Dwight Co., Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 26020171776.0
     },
     {
       "symbol": "CHRW",
       "name": "C.H. Robinson Worldwide, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 16645648384.0
     },
     {
       "symbol": "CHTR",
       "name": "Charter Communications, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 31504119808.0
     },
     {
       "symbol": "CI",
       "name": "The Cigna Group",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 69322252288.0
     },
     {
       "symbol": "CIEN",
       "name": "Ciena Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 38711975936.0
     },
     {
       "symbol": "CINF",
       "name": "Cincinnati Financial Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 27330975744.0
     },
     {
       "symbol": "CL",
       "name": "Colgate-Palmolive Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 75795668992.0
     },
     {
       "symbol": "CLX",
       "name": "The Clorox Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 12795587584.0
     },
     {
       "symbol": "CMCSA",
       "name": "Comcast Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 94048403456.0
     },
     {
       "symbol": "CME",
       "name": "CME Group Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 113024778240.0
     },
     {
       "symbol": "CMG",
       "name": "Chipotle Mexican Grill, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 46177914880.0
     },
     {
       "symbol": "CMI",
       "name": "Cummins Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 60197797888.0
     },
     {
       "symbol": "CMS",
       "name": "CMS Energy Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 21771890688.0
     },
     {
       "symbol": "CNC",
       "name": "Centene Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 31709106176.0
     },
     {
       "symbol": "CNP",
       "name": "CenterPoint Energy, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 26574778368.0
     },
     {
       "symbol": "COF",
       "name": "Capital One Financial Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 101698207744.0
     },
     {
       "symbol": "COHR",
       "name": "Coherent Corp.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 48343506944.0
     },
     {
       "symbol": "COIN",
       "name": "Coinbase Global, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 25194889216.0
     },
     {
       "symbol": "COO",
       "name": "The Cooper Companies, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 10874260480.0
     },
     {
       "symbol": "COP",
       "name": "ConocoPhillips",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 160785760256.0
     },
     {
       "symbol": "COR",
       "name": "Cencora, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 67234521088.0
     },
     {
       "symbol": "COST",
       "name": "Costco Wholesale Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 461648461824.0
     },
     {
       "symbol": "CPAY",
       "name": "Corpay, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 29642625024.0
     },
     {
       "symbol": "CPRT",
       "name": "Copart, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 29604587520.0
     },
     {
       "symbol": "CPT",
       "name": "Camden Property Trust",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 9821839360.0
     },
     {
       "symbol": "CRH",
       "name": "CRH plc",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 57642242048.0
     },
     {
       "symbol": "CRL",
       "name": "Charles River Laboratories International, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 16693008384.0
     },
     {
       "symbol": "CRM",
       "name": "Salesforce, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 123236728832.0
     },
     {
       "symbol": "CRWD",
       "name": "CrowdStrike Holdings, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 262616612864.0
     },
     {
       "symbol": "CSCO",
       "name": "Cisco Systems, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 515869376512.0
     },
     {
       "symbol": "CSGP",
       "name": "CoStar Group, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 13156431872.0
     },
     {
       "symbol": "CSX",
       "name": "CSX Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 89109872640.0
     },
     {
       "symbol": "CTAS",
       "name": "Cintas Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 89381101568.0
     },
     {
       "symbol": "CTSH",
       "name": "Cognizant Technology Solutions Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 26951464960.0
     },
     {
       "symbol": "CVNA",
       "name": "Carvana Co.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 89177473024.0
     },
     {
       "symbol": "CVS",
       "name": "CVS Health Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 101078458368.0
     },
     {
       "symbol": "CVX",
       "name": "Chevron Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 406699769856.0
     },
     {
       "symbol": "D",
       "name": "Dominion Energy, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 58121728000.0
     },
     {
       "symbol": "DAL",
       "name": "Delta Air Lines, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 53218533376.0
     },
     {
       "symbol": "DASH",
       "name": "DoorDash, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 77050175488.0
     },
     {
       "symbol": "DD",
       "name": "DuPont de Nemours, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 19914307584.0
     },
     {
       "symbol": "DDOG",
       "name": "Datadog, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 71706664960.0
     },
     {
       "symbol": "DE",
       "name": "Deere & Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 169251864576.0
     },
     {
       "symbol": "DECK",
       "name": "Deckers Outdoor Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 10019007488.0
     },
     {
       "symbol": "DELL",
       "name": "Dell Technologies Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 213160689664.0
     },
     {
       "symbol": "DG",
       "name": "Dollar General Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 30453651456.0
     },
     {
       "symbol": "DGX",
       "name": "Quest Diagnostics Incorporated",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 29564049408.0
     },
     {
       "symbol": "DHI",
       "name": "D.R. Horton, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 34359523328.0
     },
     {
       "symbol": "DHR",
       "name": "Danaher Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 166680526848.0
     },
     {
       "symbol": "DIS",
       "name": "The Walt Disney Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 224674217984.0
     },
     {
       "symbol": "DLR",
       "name": "Digital Realty Trust, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 65868087296.0
     },
     {
       "symbol": "DLTR",
       "name": "Dollar Tree, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 27120078848.0
     },
     {
       "symbol": "DOC",
       "name": "Healthpeak Properties, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 14814412800.0
     },
     {
       "symbol": "DOV",
       "name": "Dover Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 26155960320.0
     },
     {
       "symbol": "DOW",
       "name": "Dow Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 18839027712.0
     },
     {
       "symbol": "DPZ",
       "name": "Domino's Pizza, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 12090944512.0
     },
     {
       "symbol": "DRI",
       "name": "Darden Restaurants, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 27542454272.0
     },
     {
       "symbol": "DTE",
       "name": "DTE Energy Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 27851180032.0
     },
     {
       "symbol": "DUK",
       "name": "Duke Energy Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 98531737600.0
     },
     {
       "symbol": "DVA",
       "name": "DaVita Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 10218104832.0
     },
     {
       "symbol": "DVN",
       "name": "Devon Energy Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 49229959168.0
     },
     {
       "symbol": "DXCM",
       "name": "DexCom, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 30089678848.0
     },
     {
       "symbol": "EBAY",
       "name": "eBay Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 44119498752.0
     },
     {
       "symbol": "ECHO",
       "name": "EchoStar Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 29388791808.0
     },
     {
       "symbol": "ECL",
       "name": "Ecolab Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 85225742336.0
     },
     {
       "symbol": "ED",
       "name": "Consolidated Edison, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 42856902656.0
     },
     {
       "symbol": "EFX",
       "name": "Equifax Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 20015788032.0
     },
     {
       "symbol": "EG",
       "name": "Everest Group, Ltd.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 14571417600.0
     },
     {
       "symbol": "EIX",
       "name": "Edison International",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 24614840320.0
     },
     {
       "symbol": "EL",
       "name": "The Estée Lauder Companies Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 37515698176.0
     },
     {
       "symbol": "ELV",
       "name": "Elevance Health, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 82546311168.0
     },
     {
       "symbol": "EME",
       "name": "EMCOR Group, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 30050654208.0
     },
     {
       "symbol": "EMR",
       "name": "Emerson Electric Co.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 88482791424.0
     },
     {
       "symbol": "EOG",
       "name": "EOG Resources, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 76434939904.0
     },
     {
       "symbol": "EQIX",
       "name": "Equinix, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 104009138176.0
     },
     {
       "symbol": "EQT",
       "name": "EQT Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 30282848256.0
     },
     {
       "symbol": "ERIE",
       "name": "Erie Indemnity Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 13307771904.0
     },
     {
       "symbol": "ES",
       "name": "Eversource Energy",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 25768321024.0
     },
     {
       "symbol": "ESS",
       "name": "Essex Property Trust, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 18802343936.0
     },
     {
       "symbol": "ETN",
       "name": "Eaton Corporation plc",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 128002981888.0
     },
     {
       "symbol": "ETR",
       "name": "Entergy Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 49562619904.0
     },
     {
       "symbol": "EVRG",
       "name": "Evergy, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 19399909376.0
     },
     {
       "symbol": "EW",
       "name": "Edwards Lifesciences Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 61122502656.0
     },
     {
       "symbol": "EXC",
       "name": "Exelon Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 44997308416.0
     },
     {
       "symbol": "EXE",
       "name": "Expand Energy Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 19723757568.0
     },
     {
       "symbol": "EXPD",
       "name": "Expeditors International of Washington, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 25700124672.0
     },
     {
       "symbol": "EXPE",
       "name": "Expedia Group, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 28030965760.0
     },
     {
       "symbol": "EXR",
       "name": "Extra Space Storage Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 33870405632.0
     },
     {
       "symbol": "F",
       "name": "Ford Motor Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 49890861056.0
     },
     {
       "symbol": "FANG",
       "name": "Diamondback Energy, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 49021874176.0
     },
     {
       "symbol": "FAST",
       "name": "Fastenal Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 59154866176.0
     },
     {
       "symbol": "FCX",
       "name": "Freeport-McMoRan Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 73985302528.0
     },
     {
       "symbol": "FDS",
       "name": "FactSet Research Systems Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 10921145344.0
     },
     {
       "symbol": "FDX",
       "name": "FedEx Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 71084187648.0
     },
     {
       "symbol": "FDXF",
       "name": "FedEx Freight Holding Company, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 17766117376.0
     },
     {
       "symbol": "FE",
       "name": "FirstEnergy Corp.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 26282579968.0
     },
     {
       "symbol": "FERG",
       "name": "Ferguson Enterprises Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 46105796608.0
     },
     {
       "symbol": "FFIV",
       "name": "F5, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 25520463872.0
     },
     {
       "symbol": "FICO",
       "name": "Fair Isaac Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 13340201984.0
     },
     {
       "symbol": "FIS",
       "name": "Fidelity National Information Services, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 12736547840.0
     },
     {
       "symbol": "FISV",
       "name": "Fiserv, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 26136844288.0
     },
     {
       "symbol": "FITB",
       "name": "Fifth Third Bancorp",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 42015006720.0
     },
     {
       "symbol": "FIX",
       "name": "Comfort Systems USA, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 41344765952.0
     },
     {
       "symbol": "FLEX",
       "name": "Flex Ltd.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 30890616832.0
     },
     {
       "symbol": "FOX",
       "name": "Fox Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 27573159936.0
     },
     {
       "symbol": "FOXA",
       "name": "Fox Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 41550827520.0
     },
     {
       "symbol": "FRT",
       "name": "Federal Realty Investment Trust",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 9374443520.0
     },
     {
       "symbol": "FSLR",
       "name": "First Solar, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 16495132672.0
     },
     {
       "symbol": "FTNT",
       "name": "Fortinet, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 144120676352.0
     },
     {
       "symbol": "FTV",
       "name": "Fortive Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 19196579840.0
     },
     {
       "symbol": "GD",
       "name": "General Dynamics Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 102244548608.0
     },
     {
       "symbol": "GDDY",
       "name": "GoDaddy Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 11881180160.0
     },
     {
       "symbol": "GE",
       "name": "GE Aerospace",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 360314306560.0
     },
     {
       "symbol": "GEHC",
       "name": "GE HealthCare Technologies Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 35574202368.0
     },
     {
       "symbol": "GEN",
       "name": "Gen Digital Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 19272574976.0
     },
     {
       "symbol": "GEV",
       "name": "GE Vernova Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 211212304384.0
     },
     {
       "symbol": "GILD",
       "name": "Gilead Sciences, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 198745653248.0
     },
     {
       "symbol": "GIS",
       "name": "General Mills, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 16415777792.0
     },
     {
       "symbol": "GL",
       "name": "Globe Life Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 10584948736.0
     },
     {
       "symbol": "GLW",
       "name": "Corning Incorporated",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 90783064064.0
     },
     {
       "symbol": "GM",
       "name": "General Motors Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 75986935808.0
     },
     {
       "symbol": "GNRC",
       "name": "Generac Holdings Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 13192296448.0
     },
     {
       "symbol": "GOOG",
       "name": "Alphabet Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 3517927915520.0
     },
     {
       "symbol": "GOOGL",
       "name": "Alphabet Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 3565259849728.0
     },
     {
       "symbol": "GPC",
       "name": "Genuine Parts Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 16114314240.0
     },
     {
       "symbol": "GPN",
       "name": "Global Payments Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 23338231808.0
     },
     {
       "symbol": "GRMN",
       "name": "Garmin Ltd.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 53258092544.0
     },
     {
       "symbol": "GS",
       "name": "The Goldman Sachs Group, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 234399252480.0
     },
     {
       "symbol": "GWW",
       "name": "W.W. Grainger, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 66743631872.0
     },
     {
       "symbol": "HAL",
       "name": "Halliburton Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 25285251072.0
     },
     {
       "symbol": "HAS",
       "name": "Hasbro, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 14931730432.0
     },
     {
       "symbol": "HBAN",
       "name": "Huntington Bancshares Incorporated",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 26668707840.0
     },
     {
       "symbol": "HCA",
       "name": "HCA Healthcare, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 104040996864.0
     },
     {
       "symbol": "HD",
       "name": "The Home Depot, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 326537150464.0
     },
     {
       "symbol": "HIG",
       "name": "The Hartford Insurance Group, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 34123286528.0
     },
     {
       "symbol": "HII",
       "name": "Huntington Ingalls Industries, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 12608362496.0
     },
     {
       "symbol": "HLT",
       "name": "Hilton Worldwide Holdings Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 77660692480.0
     },
     {
       "symbol": "HON",
       "name": "Honeywell International Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 72708423680.0
     },
     {
       "symbol": "HONA",
       "name": "Honeywell Aerospace Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 53981011968.0
     },
     {
       "symbol": "HOOD",
       "name": "Robinhood Markets, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 67176648704.0
     },
     {
       "symbol": "HPE",
       "name": "Hewlett Packard Enterprise Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 62473715712.0
     },
     {
       "symbol": "HPQ",
       "name": "HP Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 28230879232.0
     },
     {
       "symbol": "HRL",
       "name": "Hormel Foods Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 10220558336.0
     },
     {
       "symbol": "HSIC",
       "name": "Henry Schein, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 9484207104.0
     },
     {
       "symbol": "HST",
       "name": "Host Hotels & Resorts, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 16558162944.0
     },
     {
       "symbol": "HSY",
       "name": "The Hershey Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 34635632640.0
     },
     {
       "symbol": "HUBB",
       "name": "Hubbell Incorporated",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 22811527168.0
     },
     {
       "symbol": "HUM",
       "name": "Humana Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 51853373440.0
     },
     {
       "symbol": "HWM",
       "name": "Howmet Aerospace Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 96985415680.0
     },
     {
       "symbol": "IBKR",
       "name": "Interactive Brokers Group, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 140805439488.0
     },
     {
       "symbol": "IBM",
       "name": "International Business Machines Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 268499369984.0
     },
     {
       "symbol": "ICE",
       "name": "Intercontinental Exchange, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 100013309952.0
     },
     {
       "symbol": "IDXX",
       "name": "IDEXX Laboratories, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 56899440640.0
     },
     {
       "symbol": "IEX",
       "name": "IDEX Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 16916546560.0
     },
     {
       "symbol": "IFF",
       "name": "International Flavors & Fragrances Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 19673243648.0
     },
     {
       "symbol": "ILMN",
       "name": "Illumina, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 35390627840.0
     },
     {
       "symbol": "INCY",
       "name": "Incyte Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 23542652928.0
     },
     {
       "symbol": "INTC",
       "name": "Intel Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 297028747264.0
     },
     {
       "symbol": "INTU",
       "name": "Intuit Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 74171891712.0
     },
     {
       "symbol": "INVH",
       "name": "Invitation Homes Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 15734041600.0
     },
     {
       "symbol": "IP",
       "name": "International Paper Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 15337288704.0
     },
     {
       "symbol": "IQV",
       "name": "IQVIA Holdings Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 44609712128.0
     },
     {
       "symbol": "IR",
       "name": "Ingersoll Rand Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 32526473216.0
     },
     {
       "symbol": "IRM",
       "name": "Iron Mountain Incorporated",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 33366319104.0
     },
     {
       "symbol": "ISRG",
       "name": "Intuitive Surgical, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 150134849536.0
     },
     {
       "symbol": "IT",
       "name": "Gartner, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 10817189888.0
     },
     {
       "symbol": "ITW",
       "name": "Illinois Tool Works Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 78393729024.0
     },
     {
       "symbol": "IVZ",
       "name": "Invesco Ltd.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 12130998272.0
     },
     {
       "symbol": "J",
       "name": "Jacobs Solutions Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 16997522432.0
     },
     {
       "symbol": "JBHT",
       "name": "J.B. Hunt Transport Services, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 20422356992.0
     },
     {
       "symbol": "JBL",
       "name": "Jabil Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 30973689856.0
     },
     {
       "symbol": "JCI",
       "name": "Johnson Controls International plc",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 84334059520.0
     },
     {
       "symbol": "JKHY",
       "name": "Jack Henry & Associates, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 10613372928.0
     },
     {
       "symbol": "JNJ",
       "name": "Johnson & Johnson",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 614899253248.0
     },
     {
       "symbol": "JPM",
       "name": "JPMorgan Chase & Co.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 814578270208.0
     },
     {
       "symbol": "KDP",
       "name": "Keurig Dr Pepper Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 46704422912.0
     },
     {
       "symbol": "KEY",
       "name": "KeyCorp",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 18896758784.0
     },
     {
       "symbol": "KEYS",
       "name": "Keysight Technologies, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 53205262336.0
     },
     {
       "symbol": "KHC",
       "name": "The Kraft Heinz Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 28370462720.0
     },
     {
       "symbol": "KIM",
       "name": "Kimco Realty Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 16183620608.0
     },
     {
       "symbol": "KKR",
       "name": "KKR & Co. Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 86466134016.0
     },
     {
       "symbol": "KLAC",
       "name": "KLA Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 180766490624.0
     },
     {
       "symbol": "KMB",
       "name": "Kimberly-Clark Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 62373961728.0
     },
     {
       "symbol": "KMI",
       "name": "Kinder Morgan, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 74940342272.0
     },
     {
       "symbol": "KO",
       "name": "The Coca-Cola Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 399904833536.0
     },
     {
       "symbol": "KR",
       "name": "The Kroger Co.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 39383343104.0
     },
     {
       "symbol": "L",
       "name": "Loews Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 21220503552.0
     },
     {
       "symbol": "LDOS",
       "name": "Leidos Holdings, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 17137205248.0
     },
     {
       "symbol": "LEN",
       "name": "Lennar Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 14791447552.0
     },
     {
       "symbol": "LH",
       "name": "Labcorp Holdings Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 30806468608.0
     },
     {
       "symbol": "LHX",
       "name": "L3Harris Technologies, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 50708975616.0
     },
     {
       "symbol": "LII",
       "name": "Lennox International Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 11984581632.0
     },
     {
       "symbol": "LIN",
       "name": "Linde plc",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 230753878016.0
     },
     {
       "symbol": "LITE",
       "name": "Lumentum Holdings Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 56972341248.0
     },
     {
       "symbol": "LLY",
       "name": "Eli Lilly and Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 1174981705728.0
     },
     {
       "symbol": "LMT",
       "name": "Lockheed Martin Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 142259585024.0
     },
     {
       "symbol": "LNT",
       "name": "Alliant Energy Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 18133270528.0
     },
     {
       "symbol": "LOW",
       "name": "Lowe's Companies, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 120653357056.0
     },
     {
       "symbol": "LRCX",
       "name": "Lam Research Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 223502401536.0
     },
     {
       "symbol": "LULU",
       "name": "lululemon athletica inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 9767619584.0
     },
     {
       "symbol": "LUV",
       "name": "Southwest Airlines Co.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 20257298432.0
     },
     {
       "symbol": "LVS",
       "name": "Las Vegas Sands Corp.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 21367003136.0
     },
     {
       "symbol": "LYB",
       "name": "LyondellBasell Industries N.V.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 15350787072.0
     },
     {
       "symbol": "LYV",
       "name": "Live Nation Entertainment, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 45414006784.0
     },
     {
       "symbol": "MA",
       "name": "Mastercard Incorporated",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 582041468928.0
     },
     {
       "symbol": "MAA",
       "name": "Mid-America Apartment Communities, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 14082291712.0
     },
     {
       "symbol": "MAR",
       "name": "Marriott International, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 102587179008.0
     },
     {
       "symbol": "MAS",
       "name": "Masco Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 14850931712.0
     },
     {
       "symbol": "MCD",
       "name": "McDonald's Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 200598142976.0
     },
     {
       "symbol": "MCHP",
       "name": "Microchip Technology Incorporated",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 35020787712.0
     },
     {
       "symbol": "MCK",
       "name": "McKesson Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 123539210240.0
     },
     {
       "symbol": "MCO",
       "name": "Moody's Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 83489464320.0
     },
     {
       "symbol": "MDLZ",
       "name": "Mondelez International, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 79735160832.0
     },
     {
       "symbol": "MDT",
       "name": "Medtronic plc",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 114244861952.0
     },
     {
       "symbol": "MET",
       "name": "MetLife, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 56845733888.0
     },
     {
       "symbol": "META",
       "name": "Meta Platforms, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 1872369942528.0
     },
     {
       "symbol": "MGM",
       "name": "MGM Resorts International",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 8356937728.0
     },
     {
       "symbol": "MKC",
       "name": "McCormick & Company, Incorporated",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 12468448256.0
     },
     {
       "symbol": "MLM",
       "name": "Martin Marietta Materials, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 39092056064.0
     },
     {
       "symbol": "MMM",
       "name": "3M Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 95561383936.0
     },
     {
       "symbol": "MNST",
       "name": "Monster Beverage Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 85964136448.0
     },
     {
       "symbol": "MO",
       "name": "Altria Group, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 125914857472.0
     },
     {
       "symbol": "MOS",
       "name": "The Mosaic Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 7001032704.0
     },
     {
       "symbol": "MPC",
       "name": "Marathon Petroleum Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 98506276864.0
     },
     {
       "symbol": "MPWR",
       "name": "Monolithic Power Systems, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 68276174848.0
     },
     {
       "symbol": "MRK",
       "name": "Merck & Co., Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 338687754240.0
     },
     {
       "symbol": "MRNA",
       "name": "Moderna, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 100350042112.0
     },
     {
       "symbol": "MRSH",
       "name": "Marsh & McLennan Companies, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 100060102656.0
     },
     {
       "symbol": "MRVL",
       "name": "Marvell Technology, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 144052568064.0
     },
     {
       "symbol": "MS",
       "name": "Morgan Stanley",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 262325649408.0
     },
     {
       "symbol": "MSCI",
       "name": "MSCI Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 45992017920.0
     },
     {
       "symbol": "MSFT",
       "name": "Microsoft Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 3430901874688.0
     },
     {
       "symbol": "MSI",
       "name": "Motorola Solutions, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 93361594368.0
     },
     {
       "symbol": "MTB",
       "name": "M&T Bank Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 26875324416.0
     },
     {
       "symbol": "MTD",
       "name": "Mettler-Toledo International Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 33267099648.0
     },
     {
       "symbol": "MU",
       "name": "Micron Technology, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 870751404032.0
     },
     {
       "symbol": "NCLH",
       "name": "Norwegian Cruise Line Holdings Ltd.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 8570126336.0
     },
     {
       "symbol": "NDAQ",
       "name": "Nasdaq, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 62683041792.0
     },
     {
       "symbol": "NDSN",
       "name": "Nordson Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 18067134464.0
     },
     {
       "symbol": "NEE",
       "name": "NextEra Energy, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 173803765760.0
     },
     {
       "symbol": "NEM",
       "name": "Newmont Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 111765233664.0
     },
     {
       "symbol": "NFLX",
       "name": "Netflix, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 262107201536.0
     },
     {
       "symbol": "NI",
       "name": "NiSource Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 20596971520.0
     },
     {
       "symbol": "NKE",
       "name": "NIKE, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 47878930432.0
     },
     {
       "symbol": "NOC",
       "name": "Northrop Grumman Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 81757405184.0
     },
     {
       "symbol": "NOW",
       "name": "ServiceNow, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 81331175424.0
     },
     {
       "symbol": "NRG",
       "name": "NRG Energy, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 22520582144.0
     },
     {
       "symbol": "NSC",
       "name": "Norfolk Southern Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 72609595392.0
     },
     {
       "symbol": "NTAP",
       "name": "NetApp, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 38225596416.0
     },
     {
       "symbol": "NTRS",
       "name": "Northern Trust Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 27807016960.0
     },
     {
       "symbol": "NUE",
       "name": "Nucor Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 59999363072.0
     },
     {
       "symbol": "NVDA",
       "name": "NVIDIA Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 3264719880192.0
     },
     {
       "symbol": "NVR",
       "name": "NVR, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 12707058688.0
     },
     {
       "symbol": "NWS",
       "name": "News Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 16111321088.0
     },
     {
       "symbol": "NWSA",
       "name": "News Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 14250056704.0
     },
     {
       "symbol": "NXPI",
       "name": "NXP Semiconductors N.V.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 65516134400.0
     },
     {
       "symbol": "O",
       "name": "Realty Income Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 56009560064.0
     },
     {
       "symbol": "ODFL",
       "name": "Old Dominion Freight Line, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 34688876544.0
     },
     {
       "symbol": "OKE",
       "name": "ONEOK, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 58918748160.0
     },
     {
       "symbol": "OKTA",
       "name": "Okta, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 38661083136.0
     },
     {
       "symbol": "OMC",
       "name": "Omnicom Group Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 24359821312.0
     },
     {
       "symbol": "ON",
       "name": "ON Semiconductor Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 26342879232.0
     },
     {
       "symbol": "ORCL",
       "name": "Oracle Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 372322729984.0
     },
     {
       "symbol": "ORLY",
       "name": "O'Reilly Automotive, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 70034890752.0
     },
     {
       "symbol": "OTIS",
       "name": "Otis Worldwide Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 26861031424.0
     },
     {
       "symbol": "OXY",
       "name": "Occidental Petroleum Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 52264497152.0
     },
     {
       "symbol": "P",
       "name": "Everpure, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 44764815360.0
     },
     {
       "symbol": "PANW",
       "name": "Palo Alto Networks, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 405036236800.0
     },
     {
       "symbol": "PAYX",
       "name": "Paychex, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 38719995904.0
     },
     {
       "symbol": "PCAR",
       "name": "PACCAR Inc",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 55030337536.0
     },
     {
       "symbol": "PCG",
       "name": "PG&E Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 32386727936.0
     },
     {
       "symbol": "PEG",
       "name": "Public Service Enterprise Group Incorporated",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 36920049664.0
     },
     {
       "symbol": "PEP",
       "name": "PepsiCo, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 188221800448.0
     },
     {
       "symbol": "PFE",
       "name": "Pfizer Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 149820653568.0
     },
     {
       "symbol": "PFG",
       "name": "Principal Financial Group, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 20473092096.0
     },
     {
       "symbol": "PG",
       "name": "The Procter & Gamble Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 403039289344.0
     },
     {
       "symbol": "PGR",
       "name": "The Progressive Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 130481340416.0
     },
     {
       "symbol": "PH",
       "name": "Parker-Hannifin Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 118987456512.0
     },
     {
       "symbol": "PHM",
       "name": "PulteGroup, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 20648091648.0
     },
     {
       "symbol": "PKG",
       "name": "Packaging Corporation of America",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 20347439104.0
     },
     {
       "symbol": "PLD",
       "name": "Prologis, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 125743808512.0
     },
     {
       "symbol": "PLTR",
       "name": "Palantir Technologies Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 496862527488.0
     },
     {
       "symbol": "PM",
       "name": "Philip Morris International Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 283114209280.0
     },
     {
       "symbol": "PNC",
       "name": "The PNC Financial Services Group, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 79482576896.0
     },
     {
       "symbol": "PNR",
       "name": "Pentair plc",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 10638590976.0
     },
     {
       "symbol": "PNW",
       "name": "Pinnacle West Capital Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 12016493568.0
     },
     {
       "symbol": "PODD",
       "name": "Insulet Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 9710905344.0
     },
     {
       "symbol": "PPG",
       "name": "PPG Industries, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 25434425344.0
     },
     {
       "symbol": "PPL",
       "name": "PPL Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 24791750656.0
     },
     {
       "symbol": "PRU",
       "name": "Prudential Financial, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 37452169216.0
     },
     {
       "symbol": "PSA",
       "name": "Public Storage",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 59987959808.0
     },
     {
       "symbol": "PSX",
       "name": "Phillips 66",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 97433829376.0
     },
     {
       "symbol": "PTC",
       "name": "PTC Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 21469884416.0
     },
     {
       "symbol": "PWR",
       "name": "Quanta Services, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 98735726592.0
     },
     {
       "symbol": "PYPL",
       "name": "PayPal Holdings, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 46113996800.0
     },
     {
       "symbol": "Q",
       "name": "Qnity Electronics, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 22840078336.0
     },
     {
       "symbol": "QCOM",
       "name": "QUALCOMM Incorporated",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 170440294400.0
     },
     {
       "symbol": "RCL",
       "name": "Royal Caribbean Cruises Ltd.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 84088848384.0
     },
     {
       "symbol": "RDDT",
       "name": "Reddit, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 22501212160.0
     },
     {
       "symbol": "REG",
       "name": "Regency Centers Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 13579141120.0
     },
     {
       "symbol": "REGN",
       "name": "Regeneron Pharmaceuticals, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 107105771520.0
     },
     {
       "symbol": "RF",
       "name": "Regions Financial Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 20397717504.0
     },
     {
       "symbol": "RJF",
       "name": "Raymond James Financial, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 29267458048.0
     },
     {
       "symbol": "RL",
       "name": "Ralph Lauren Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 22231402496.0
     },
     {
       "symbol": "RMD",
       "name": "ResMed Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 33790048256.0
     },
     {
       "symbol": "ROK",
       "name": "Rockwell Automation, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 43398029312.0
     },
     {
       "symbol": "ROL",
       "name": "Rollins, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 18160941056.0
     },
     {
       "symbol": "ROP",
       "name": "Roper Technologies, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 44978384896.0
     },
     {
       "symbol": "ROST",
       "name": "Ross Stores, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 62186717184.0
     },
     {
       "symbol": "RSG",
       "name": "Republic Services, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 74589495296.0
     },
     {
       "symbol": "RTX",
       "name": "RTX Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 278457974784.0
     },
     {
       "symbol": "RVTY",
       "name": "Revvity, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 17608781824.0
     },
     {
       "symbol": "SBAC",
       "name": "SBA Communications Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 19799547904.0
     },
     {
       "symbol": "SBUX",
       "name": "Starbucks Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 117555707904.0
     },
     {
       "symbol": "SCHW",
       "name": "The Charles Schwab Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 163901685760.0
     },
     {
       "symbol": "SHW",
       "name": "The Sherwin-Williams Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 82137522176.0
     },
     {
       "symbol": "SJM",
       "name": "The J. M. Smucker Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 13592446976.0
     },
     {
       "symbol": "SKYD",
       "name": "Skydance Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 43657744384.0
     },
     {
       "symbol": "SLB",
       "name": "SLB N.V.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 68473012224.0
     },
     {
       "symbol": "SMCI",
       "name": "Super Micro Computer, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 16892701696.0
     },
     {
       "symbol": "SNA",
       "name": "Snap-on Incorporated",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 17797847040.0
     },
     {
       "symbol": "SNDK",
       "name": "Sandisk Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 97422680064.0
     },
     {
       "symbol": "SNPS",
       "name": "Synopsys, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 83753697280.0
     },
     {
       "symbol": "SO",
       "name": "The Southern Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 107973558272.0
     },
     {
       "symbol": "SOLV",
       "name": "Solventum Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 14879726592.0
     },
     {
       "symbol": "SPG",
       "name": "Simon Property Group, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 83415687168.0
     },
     {
       "symbol": "SPGI",
       "name": "S&P Global Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 136302288896.0
     },
     {
       "symbol": "SRE",
       "name": "Sempra",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 51472674816.0
     },
     {
       "symbol": "STE",
       "name": "STERIS plc",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 24365608960.0
     },
     {
       "symbol": "STLD",
       "name": "Steel Dynamics, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 30755952640.0
     },
     {
       "symbol": "STT",
       "name": "State Street Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 42373435392.0
     },
     {
       "symbol": "STX",
       "name": "Seagate Technology Holdings plc",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 131887448064.0
     },
     {
       "symbol": "STZ",
       "name": "Constellation Brands, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 22536435712.0
     },
     {
       "symbol": "SW",
       "name": "Smurfit Westrock Plc",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 19953006592.0
     },
     {
       "symbol": "SWK",
       "name": "Stanley Black & Decker, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 14799734784.0
     },
     {
       "symbol": "SWKS",
       "name": "Skyworks Solutions, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 18365630464.0
     },
     {
       "symbol": "SYF",
       "name": "Synchrony Financial",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 19506401280.0
     },
     {
       "symbol": "SYK",
       "name": "Stryker Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 111578628096.0
     },
     {
       "symbol": "SYY",
       "name": "Sysco Holdings Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 37946691584.0
     },
     {
       "symbol": "T",
       "name": "AT&T Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 161035403264.0
     },
     {
       "symbol": "TDG",
       "name": "TransDigm Group Incorporated",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 70013960192.0
     },
     {
       "symbol": "TDY",
       "name": "Teledyne Technologies Incorporated",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 30992631808.0
     },
     {
       "symbol": "TECH",
@@ -2158,367 +2586,440 @@
     {
       "symbol": "TEL",
       "name": "TE Connectivity plc",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 61837266944.0
     },
     {
       "symbol": "TER",
       "name": "Teradyne, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 34914177024.0
     },
     {
       "symbol": "TFC",
       "name": "Truist Financial Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 50186702848.0
     },
     {
       "symbol": "TGT",
       "name": "Target Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 72090132480.0
     },
     {
       "symbol": "TJX",
       "name": "The TJX Companies, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 149481832448.0
     },
     {
       "symbol": "TKO",
       "name": "TKO Group Holdings, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 42076405760.0
     },
     {
       "symbol": "TMO",
       "name": "Thermo Fisher Scientific Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 265724723200.0
     },
     {
       "symbol": "TMUS",
       "name": "T-Mobile US, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 178116673536.0
     },
     {
       "symbol": "TPL",
       "name": "Texas Pacific Land Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 19277387776.0
     },
     {
       "symbol": "TPR",
       "name": "Tapestry, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 24244240384.0
     },
     {
       "symbol": "TRGP",
       "name": "Targa Resources Corp.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 67674243072.0
     },
     {
       "symbol": "TRMB",
       "name": "Trimble Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 12878872576.0
     },
     {
       "symbol": "TROW",
       "name": "T. Rowe Price Group, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 20024905728.0
     },
     {
       "symbol": "TRV",
       "name": "The Travelers Companies, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 78279262208.0
     },
     {
       "symbol": "TSCO",
       "name": "Tractor Supply Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 17880420352.0
     },
     {
       "symbol": "TSLA",
       "name": "Tesla, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 1543986741248.0
     },
     {
       "symbol": "TSN",
       "name": "Tyson Foods, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 21612146688.0
     },
     {
       "symbol": "TT",
       "name": "Trane Technologies plc",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 85780709376.0
     },
     {
       "symbol": "TTWO",
       "name": "Take-Two Interactive Software, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 39561019392.0
     },
     {
       "symbol": "TWLO",
       "name": "Twilio Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 26843258880.0
     },
     {
       "symbol": "TXN",
       "name": "Texas Instruments Incorporated",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 261447958528.0
     },
     {
       "symbol": "TXT",
       "name": "Textron Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 13699377152.0
     },
     {
       "symbol": "TYL",
       "name": "Tyler Technologies, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 16194054144.0
     },
     {
       "symbol": "UAL",
       "name": "United Airlines Holdings, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 33724037120.0
     },
     {
       "symbol": "UBER",
       "name": "Uber Technologies, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 124596625408.0
     },
     {
       "symbol": "UDR",
       "name": "UDR, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 13532220416.0
     },
     {
       "symbol": "UHS",
       "name": "Universal Health Services, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 11042685952.0
     },
     {
       "symbol": "ULTA",
       "name": "Ulta Beauty, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 25676845056.0
     },
     {
       "symbol": "UNH",
       "name": "UnitedHealth Group Incorporated",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 311215521792.0
     },
     {
       "symbol": "UNP",
       "name": "Union Pacific Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 169159327744.0
     },
     {
       "symbol": "UPS",
       "name": "United Parcel Service, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 96462962688.0
     },
     {
       "symbol": "URI",
       "name": "United Rentals, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 68563021824.0
     },
     {
       "symbol": "USB",
       "name": "U.S. Bancorp",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 81852702720.0
     },
     {
       "symbol": "V",
       "name": "Visa Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 817812144128.0
     },
     {
       "symbol": "VEEV",
       "name": "Veeva Systems Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 44392046592.0
     },
     {
       "symbol": "VICI",
       "name": "VICI Properties Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 26057191424.0
     },
     {
       "symbol": "VLO",
       "name": "Valero Energy Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 101235040256.0
     },
     {
       "symbol": "VLTO",
       "name": "Veralto Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 28299276288.0
     },
     {
       "symbol": "VMC",
       "name": "Vulcan Materials Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 35763814400.0
     },
     {
       "symbol": "VMRK",
       "name": "Vivmark Residential",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 51307159552.0
     },
     {
       "symbol": "VRSK",
       "name": "Verisk Analytics, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 27006214144.0
     },
     {
       "symbol": "VRSN",
       "name": "VeriSign, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 30036940800.0
     },
     {
       "symbol": "VRT",
       "name": "Vertiv Holdings Co",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 70875455488.0
     },
     {
       "symbol": "VRTX",
       "name": "Vertex Pharmaceuticals Incorporated",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 130888826880.0
     },
     {
       "symbol": "VST",
       "name": "Vistra Corp.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 50162536448.0
     },
     {
       "symbol": "VTR",
       "name": "Ventas, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 48000991232.0
     },
     {
       "symbol": "VTRS",
       "name": "Viatris Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 22653945856.0
     },
     {
       "symbol": "VYLR",
       "name": "Vylor Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 45002919936.0
     },
     {
       "symbol": "VZ",
       "name": "Verizon Communications Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 208742694912.0
     },
     {
       "symbol": "WAB",
       "name": "Westinghouse Air Brake Technologies Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 47521636352.0
     },
     {
       "symbol": "WAT",
       "name": "Waters Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 47544197120.0
     },
     {
       "symbol": "WDAY",
       "name": "Workday, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 39048663040.0
     },
     {
       "symbol": "WDC",
       "name": "Western Digital Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 128673619968.0
     },
     {
       "symbol": "WEC",
       "name": "WEC Energy Group, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 38031511552.0
     },
     {
       "symbol": "WELL",
       "name": "Welltower Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 189392388096.0
     },
     {
       "symbol": "WFC",
       "name": "Wells Fargo & Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 235262803968.0
     },
     {
       "symbol": "WM",
       "name": "Waste Management, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 94664949760.0
     },
     {
       "symbol": "WMB",
       "name": "The Williams Companies, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 92946309120.0
     },
     {
       "symbol": "WMT",
       "name": "Walmart Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 965142773760.0
     },
     {
       "symbol": "WRB",
       "name": "W. R. Berkley Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 27392899072.0
     },
     {
       "symbol": "WSM",
       "name": "Williams-Sonoma, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 20932786176.0
     },
     {
       "symbol": "WST",
       "name": "West Pharmaceutical Services, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 26221809664.0
     },
     {
       "symbol": "WTW",
       "name": "Willis Towers Watson Public Limited Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 32434755584.0
     },
     {
       "symbol": "WY",
       "name": "Weyerhaeuser Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 13560476672.0
     },
     {
       "symbol": "WYNN",
       "name": "Wynn Resorts, Limited",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 8288220672.0
     },
     {
       "symbol": "XEL",
       "name": "Xcel Energy Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 50428866560.0
     },
     {
       "symbol": "XOM",
       "name": "ExxonMobil Holdings Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 649391833088.0
     },
     {
       "symbol": "XYL",
       "name": "Xylem Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 22165188608.0
     },
     {
       "symbol": "XYZ",
       "name": "Block, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 44323553280.0
     },
     {
       "symbol": "YUM",
       "name": "Yum! Brands, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 43797250048.0
     },
     {
       "symbol": "ZBH",
       "name": "Zimmer Biomet Holdings, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 19654963200.0
     },
     {
       "symbol": "ZBRA",
       "name": "Zebra Technologies Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 15224552448.0
     },
     {
       "symbol": "ZTS",
       "name": "Zoetis Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 33838008320.0
     }
   ]
 }

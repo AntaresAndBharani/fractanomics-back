@@ -8,202 +8,242 @@
     {
       "symbol": "ADS.DE",
       "name": "adidas AG",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 27506530304.0
     },
     {
       "symbol": "AIR.DE",
       "name": "Airbus SE",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 164141367296.0
     },
     {
       "symbol": "ALV.DE",
       "name": "Allianz SE",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 177528930304.0
     },
     {
       "symbol": "BAS.DE",
       "name": "BASF SE",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 44322381824.0
     },
     {
       "symbol": "BAYN.DE",
       "name": "Bayer Aktiengesellschaft",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 54563831808.0
     },
     {
       "symbol": "BEI.DE",
       "name": "Beiersdorf Aktiengesellschaft",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 16156760064.0
     },
     {
       "symbol": "BMW.DE",
       "name": "Bayerische Motoren Werke Aktiengesellschaft",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 34899030016.0
     },
     {
       "symbol": "BNR.DE",
       "name": "Brenntag SE",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 7848788992.0
     },
     {
       "symbol": "CBK.DE",
       "name": "Commerzbank AG",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 35721994240.0
     },
     {
       "symbol": "CON.DE",
       "name": "Continental Aktiengesellschaft",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 15536464896.0
     },
     {
       "symbol": "DB1.DE",
       "name": "Deutsche Börse AG",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 56877506560.0
     },
     {
       "symbol": "DBK.DE",
       "name": "Deutsche Bank Aktiengesellschaft",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 54859952128.0
     },
     {
       "symbol": "DHL.DE",
       "name": "DHL AG",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 64871337984.0
     },
     {
       "symbol": "DTE.DE",
       "name": "Deutsche Telekom AG",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 138456580096.0
     },
     {
       "symbol": "DTG.DE",
       "name": "Daimler Truck Holding AG",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 35874926592.0
     },
     {
       "symbol": "ENR.DE",
       "name": "Siemens Energy AG",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 111989792768.0
     },
     {
       "symbol": "EOAN.DE",
       "name": "E.ON SE",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 49919762432.0
     },
     {
       "symbol": "FME.DE",
       "name": "Fresenius Medical Care AG",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 10364803072.0
     },
     {
       "symbol": "FRE.DE",
       "name": "Fresenius SE & Co. KGaA",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 28922232832.0
     },
     {
       "symbol": "G1A.DE",
       "name": "GEA Group Aktiengesellschaft",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 11690911744.0
     },
     {
       "symbol": "G24.DE",
       "name": "Scout24 SE",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 6085103616.0
     },
     {
       "symbol": "HEI.DE",
       "name": "Heidelberg Materials AG",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 29499559936.0
     },
     {
       "symbol": "HEN3.DE",
       "name": "Henkel AG & Co. KGaA",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 34776694784.0
     },
     {
       "symbol": "HNR1.DE",
       "name": "Hannover Rück SE",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 35744989184.0
     },
     {
       "symbol": "IFX.DE",
       "name": "Infineon Technologies AG",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 63335411712.0
     },
     {
       "symbol": "MBG.DE",
       "name": "Mercedes-Benz Group AG",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 36944121856.0
     },
     {
       "symbol": "MRK.DE",
       "name": "Merck KGaA",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 66586230784.0
     },
     {
       "symbol": "MTX.DE",
       "name": "MTU Aero Engines AG",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 17788078080.0
     },
     {
       "symbol": "MUV2.DE",
       "name": "Münchener Rückversicherungs-Gesellschaft Aktiengesellschaft in München",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 74079551488.0
     },
     {
       "symbol": "PAH3.DE",
       "name": "Porsche Automobil Holding SE",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 7478624768.0
     },
     {
       "symbol": "QIA.DE",
       "name": "Qiagen N.V.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 9395592192.0
     },
     {
       "symbol": "RHM.DE",
       "name": "Rheinmetall AG",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 37460455424.0
     },
     {
       "symbol": "RWE.DE",
       "name": "RWE Aktiengesellschaft",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 46674313216.0
     },
     {
       "symbol": "SAP.DE",
       "name": "SAP SE",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 217659850752.0
     },
     {
       "symbol": "SHL.DE",
       "name": "Siemens Healthineers AG",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 50666442752.0
     },
     {
       "symbol": "SIE.DE",
       "name": "Siemens Aktiengesellschaft",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 199077953536.0
     },
     {
       "symbol": "SY1.DE",
       "name": "Symrise AG",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 13117910016.0
     },
     {
       "symbol": "VNA.DE",
       "name": "Vonovia SE",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 14958328832.0
     },
     {
       "symbol": "VOW3.DE",
       "name": "Volkswagen AG",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 34358777856.0
     },
     {
       "symbol": "ZAL.DE",
       "name": "Zalando SE",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 6469561344.0
     }
   ]
 }

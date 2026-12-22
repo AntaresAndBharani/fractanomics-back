@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass
 from importlib import resources
@@ -62,6 +63,7 @@ class InstrumentSpec:
     history_tail_symbol: str | None = None
     indices: tuple[str, ...] = ()
     country: str | None = None
+    market_cap: float | None = None
 
 
 def _idx(
@@ -182,6 +184,7 @@ def _stock(
     country: str,
     indices: tuple[str, ...],
     decimals: int = 2,
+    market_cap: float | None = None,
 ) -> InstrumentSpec:
     return InstrumentSpec(
         symbol=symbol,
@@ -199,6 +202,7 @@ def _stock(
         trading_days_per_week=5,
         indices=indices,
         country=country,
+        market_cap=market_cap,
     )
 
 
@@ -394,6 +398,16 @@ def _load_curated_stocks() -> tuple[tuple[InstrumentSpec, ...], dict[str, str]]:
                 raise ValueError(
                     f"Curated stock symbol '{sym}' ({index_symbol}) collides with CORE_INSTRUMENTS"
                 )
+            raw_mc = entry.get("market_cap")
+            parsed_mc: float | None = None
+            if (
+                not isinstance(raw_mc, bool)
+                and isinstance(raw_mc, int | float)
+                and math.isfinite(float(raw_mc))
+                and float(raw_mc) >= 0
+            ):
+                parsed_mc = float(raw_mc)
+
             existing = by_symbol.get(sym)
             if existing is None:
                 raw_name = entry.get("name")
@@ -410,18 +424,23 @@ def _load_curated_stocks() -> tuple[tuple[InstrumentSpec, ...], dict[str, str]]:
                     "currency": currency,
                     "country": country,
                     "indices": [index_symbol],
+                    "market_cap": parsed_mc,
                 }
             else:
                 idx_list = existing["indices"]
                 assert isinstance(idx_list, list)
                 if index_symbol not in idx_list:
                     idx_list.append(index_symbol)
+                if existing["market_cap"] is None and parsed_mc is not None:
+                    existing["market_cap"] = parsed_mc
 
     stocks: list[InstrumentSpec] = []
     for sym in sorted(by_symbol):
         rec = by_symbol[sym]
         idx_list = rec["indices"]
         assert isinstance(idx_list, list)
+        raw_rec_mc = rec["market_cap"]
+        rec_mc = float(raw_rec_mc) if isinstance(raw_rec_mc, int | float) else None
         stocks.append(
             _stock(
                 sym,
@@ -429,6 +448,7 @@ def _load_curated_stocks() -> tuple[tuple[InstrumentSpec, ...], dict[str, str]]:
                 currency=str(rec["currency"]),
                 country=str(rec["country"]),
                 indices=tuple(str(i) for i in idx_list),
+                market_cap=rec_mc,
             )
         )
     return tuple(stocks), index_countries

@@ -8,252 +8,302 @@
     {
       "symbol": "0020.HK",
       "name": "SenseTime Group Inc.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 42079588352.0
     },
     {
       "symbol": "0100.HK",
       "name": "MiniMax Group Inc.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 79136718848.0
     },
     {
       "symbol": "0148.HK",
       "name": "Kingboard Holdings Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 38028402688.0
     },
     {
       "symbol": "0241.HK",
       "name": "Alibaba Health Information Technology Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 44724707328.0
     },
     {
       "symbol": "0285.HK",
       "name": "BYD Electronic (International) Company Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 41620389888.0
     },
     {
       "symbol": "0300.HK",
       "name": "Midea Group Co., Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 775147487232.0
     },
     {
       "symbol": "0522.HK",
       "name": "ASMPT Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 33341427712.0
     },
     {
       "symbol": "0700.HK",
       "name": "Tencent Holdings Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 3102987780096.0
     },
     {
       "symbol": "0981.HK",
       "name": "Semiconductor Manufacturing International Corporation",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 393361391616.0
     },
     {
       "symbol": "0992.HK",
       "name": "Lenovo Group Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 232279670784.0
     },
     {
       "symbol": "1024.HK",
       "name": "Kuaishou Technology",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 96741900288.0
     },
     {
       "symbol": "1211.HK",
       "name": "BYD Company Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 511930630144.0
     },
     {
       "symbol": "1347.HK",
       "name": "Hua Hong Grace Semiconductor Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 128534183936.0
     },
     {
       "symbol": "1698.HK",
       "name": "Tencent Music Entertainment Group",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 133249597440.0
     },
     {
       "symbol": "1729.HK",
       "name": "Time Interconnect Technology Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 20990535680.0
     },
     {
       "symbol": "1810.HK",
       "name": "Xiaomi Corporation",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 628838170624.0
     },
     {
       "symbol": "1888.HK",
       "name": "Kingboard Laminates Holdings Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 65045929984.0
     },
     {
       "symbol": "2015.HK",
       "name": "Li Auto Inc.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 92919259136.0
     },
     {
       "symbol": "2018.HK",
       "name": "AAC Technologies Holdings Inc.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 40757391360.0
     },
     {
       "symbol": "2382.HK",
       "name": "Sunny Optical Technology (Group) Company Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 72882765824.0
     },
     {
       "symbol": "2475.HK",
       "name": "Luxshare Precision Industry Co., Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 336694018048.0
     },
     {
       "symbol": "2476.HK",
       "name": "Victory Giant Technology (HuiZhou) Co.,Ltd",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 101423390720.0
     },
     {
       "symbol": "2513.HK",
       "name": "Z.AI Co., Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 237162840064.0
     },
     {
       "symbol": "2525.HK",
       "name": "Hesai Group",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 21209913344.0
     },
     {
       "symbol": "2577.HK",
       "name": "InnoScience (Suzhou) Technology Holding Co., Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 20187119616.0
     },
     {
       "symbol": "2706.HK",
       "name": "Beijing Haizhi Technology Group Co., Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 9532168192.0
     },
     {
       "symbol": "3308.HK",
       "name": "Zhongji Innolight Co., Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 543927074816.0
     },
     {
       "symbol": "3317.HK",
       "name": "Shenzhen Xunce Technology Co., Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 18594226176.0
     },
     {
       "symbol": "3690.HK",
       "name": "Meituan",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 421845336064.0
     },
     {
       "symbol": "3750.HK",
       "name": "Contemporary Amperex Technology Co., Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 1390951268352.0
     },
     {
       "symbol": "3896.HK",
       "name": "Kingsoft Cloud Holdings Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 16971626496.0
     },
     {
       "symbol": "6082.HK",
       "name": "Shanghai Biren Technology Co., Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 41087639552.0
     },
     {
       "symbol": "6618.HK",
       "name": "JD Health International Inc.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 115078291456.0
     },
     {
       "symbol": "6690.HK",
       "name": "Haier Smart Home Co., Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 206241579008.0
     },
     {
       "symbol": "6809.HK",
       "name": "Montage Technology Co., Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 197849219072.0
     },
     {
       "symbol": "6869.HK",
       "name": "Yangtze Optical Fibre And Cable Joint Stock Limited Company",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 111045386240.0
     },
     {
       "symbol": "9618.HK",
       "name": "JD.com, Inc.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 283817541632.0
     },
     {
       "symbol": "9626.HK",
       "name": "Bilibili Inc.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 39819005952.0
     },
     {
       "symbol": "9660.HK",
       "name": "Horizon Robotics",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 58176327680.0
     },
     {
       "symbol": "9678.HK",
       "name": "Unisound AI Technology Co., Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 3641793536.0
     },
     {
       "symbol": "9698.HK",
       "name": "GDS Holdings Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 21095755776.0
     },
     {
       "symbol": "9863.HK",
       "name": "Zhejiang Leapmotor Technology Co., Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 40237297664.0
     },
     {
       "symbol": "9866.HK",
       "name": "NIO Inc.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 53557665792.0
     },
     {
       "symbol": "9868.HK",
       "name": "XPeng Inc.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 74387021824.0
     },
     {
       "symbol": "9880.HK",
       "name": "Ubtech Robotics Corp Ltd",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 39102816256.0
     },
     {
       "symbol": "9888.HK",
       "name": "Baidu, Inc.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 166859882496.0
     },
     {
       "symbol": "9903.HK",
       "name": "Shanghai Iluvatar CoreX Semiconductor Co., Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 38260498432.0
     },
     {
       "symbol": "9961.HK",
       "name": "Trip.com Group Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 210573426688.0
     },
     {
       "symbol": "9988.HK",
       "name": "Alibaba Group Holding Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 1623167074304.0
     },
     {
       "symbol": "9999.HK",
       "name": "NetEase, Inc.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 535813586944.0
     }
   ]
 }

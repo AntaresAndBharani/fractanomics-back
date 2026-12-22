@@ -8,252 +8,302 @@
     {
       "symbol": "0175.HK",
       "name": "Geely Automobile Holdings Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 152958828544.0
     },
     {
       "symbol": "0241.HK",
       "name": "Alibaba Health Information Technology Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 44724707328.0
     },
     {
       "symbol": "0267.HK",
       "name": "CITIC Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 380500639744.0
     },
     {
       "symbol": "0291.HK",
       "name": "China Resources Beer (Holdings) Company Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 75714961408.0
     },
     {
       "symbol": "0384.HK",
       "name": "China Gas Holdings Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 28766246912.0
     },
     {
       "symbol": "0386.HK",
       "name": "China Petroleum & Chemical Corporation",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 555326373888.0
     },
     {
       "symbol": "0688.HK",
       "name": "China Overseas Land & Investment Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 118423642112.0
     },
     {
       "symbol": "0700.HK",
       "name": "Tencent Holdings Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 3102987780096.0
     },
     {
       "symbol": "0883.HK",
       "name": "CNOOC Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 1026647064576.0
     },
     {
       "symbol": "0939.HK",
       "name": "China Construction Bank Corporation",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 2678787932160.0
     },
     {
       "symbol": "0941.HK",
       "name": "China Mobile Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 1695372804096.0
     },
     {
       "symbol": "0960.HK",
       "name": "Longfor Group Holdings Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 24351887360.0
     },
     {
       "symbol": "0968.HK",
       "name": "Xinyi Solar Holdings Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 16163716096.0
     },
     {
       "symbol": "0981.HK",
       "name": "Semiconductor Manufacturing International Corporation",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 393361391616.0
     },
     {
       "symbol": "0992.HK",
       "name": "Lenovo Group Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 232279670784.0
     },
     {
       "symbol": "1024.HK",
       "name": "Kuaishou Technology",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 96741900288.0
     },
     {
       "symbol": "1093.HK",
       "name": "CSPC Pharmaceutical Group Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 94209032192.0
     },
     {
       "symbol": "1109.HK",
       "name": "China Resources Land Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 189540368384.0
     },
     {
       "symbol": "1177.HK",
       "name": "Sino Biopharmaceutical Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 112398376960.0
     },
     {
       "symbol": "1211.HK",
       "name": "BYD Company Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 511930630144.0
     },
     {
       "symbol": "1288.HK",
       "name": "Agricultural Bank of China Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 2393884065792.0
     },
     {
       "symbol": "1398.HK",
       "name": "Industrial and Commercial Bank of China Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 2810263371776.0
     },
     {
       "symbol": "1658.HK",
       "name": "Postal Savings Bank of China Co., Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 641908080640.0
     },
     {
       "symbol": "1801.HK",
       "name": "Innovent Biologics, Inc.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 149362016256.0
     },
     {
       "symbol": "1810.HK",
       "name": "Xiaomi Corporation",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 628838170624.0
     },
     {
       "symbol": "2007.HK",
       "name": "Country Garden Holdings Company Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 4596272640.0
     },
     {
       "symbol": "2020.HK",
       "name": "ANTA Sports Products Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 219146518528.0
     },
     {
       "symbol": "2313.HK",
       "name": "Shenzhou International Group Holdings Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 64892456960.0
     },
     {
       "symbol": "2318.HK",
       "name": "Ping An Insurance (Group) Company of China, Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 902847004672.0
     },
     {
       "symbol": "2319.HK",
       "name": "China Mengniu Dairy Company Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 83537174528.0
     },
     {
       "symbol": "2331.HK",
       "name": "Li Ning Company Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 32716658688.0
     },
     {
       "symbol": "2382.HK",
       "name": "Sunny Optical Technology (Group) Company Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 72882765824.0
     },
     {
       "symbol": "2601.HK",
       "name": "China Pacific Insurance (Group) Co., Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 251668135936.0
     },
     {
       "symbol": "2618.HK",
       "name": "JD Logistics, Inc.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 57226596352.0
     },
     {
       "symbol": "2628.HK",
       "name": "China Life Insurance Company Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 629172338688.0
     },
     {
       "symbol": "2688.HK",
       "name": "ENN Energy Holdings Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 55759515648.0
     },
     {
       "symbol": "3328.HK",
       "name": "Bank of Communications Co., Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 759044964352.0
     },
     {
       "symbol": "3690.HK",
       "name": "Meituan",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 421845336064.0
     },
     {
       "symbol": "3968.HK",
       "name": "China Merchants Bank Co., Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 1321519939584.0
     },
     {
       "symbol": "3988.HK",
       "name": "Bank of China Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 1926830096384.0
     },
     {
       "symbol": "6098.HK",
       "name": "Country Garden Services Holdings Company Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 15014134784.0
     },
     {
       "symbol": "6186.HK",
       "name": "China Feihe Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 28096450560.0
     },
     {
       "symbol": "6618.HK",
       "name": "JD Health International Inc.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 115078291456.0
     },
     {
       "symbol": "6862.HK",
       "name": "Haidilao International Holding Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 56266821632.0
     },
     {
       "symbol": "9618.HK",
       "name": "JD.com, Inc.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 283817541632.0
     },
     {
       "symbol": "9626.HK",
       "name": "Bilibili Inc.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 39819005952.0
     },
     {
       "symbol": "9633.HK",
       "name": "Nongfu Spring Co., Ltd.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 542754439168.0
     },
     {
       "symbol": "9888.HK",
       "name": "Baidu, Inc.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 166859882496.0
     },
     {
       "symbol": "9988.HK",
       "name": "Alibaba Group Holding Limited",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 1623167074304.0
     },
     {
       "symbol": "9999.HK",
       "name": "NetEase, Inc.",
-      "currency": "HKD"
+      "currency": "HKD",
+      "market_cap": 535813586944.0
     }
   ]
 }

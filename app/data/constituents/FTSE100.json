@@ -8,67 +8,80 @@
     {
       "symbol": "AAF.L",
       "name": "Airtel Africa Plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 10696187904.0
     },
     {
       "symbol": "AAL.L",
       "name": "Anglo American plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 33944737792.0
     },
     {
       "symbol": "ABF.L",
       "name": "Associated British Foods plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 12696964096.0
     },
     {
       "symbol": "ADM.L",
       "name": "Admiral Group plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 12435390464.0
     },
     {
       "symbol": "ALW.L",
       "name": "Alliance Witan Ord",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 4950383104.0
     },
     {
       "symbol": "ANTO.L",
       "name": "Antofagasta plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 28856025088.0
     },
     {
       "symbol": "AUTO.L",
       "name": "Autotrader Group plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 4403915264.0
     },
     {
       "symbol": "AV.L",
       "name": "Aviva plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 22630291456.0
     },
     {
       "symbol": "AZN.L",
       "name": "AstraZeneca PLC",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 212259553280.0
     },
     {
       "symbol": "BA.L",
       "name": "BAE Systems plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 62796558336.0
     },
     {
       "symbol": "BAB.L",
       "name": "Babcock International Group PLC",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 6003514368.0
     },
     {
       "symbol": "BARC.L",
       "name": "Barclays PLC",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 53372633088.0
     },
     {
       "symbol": "BATS.L",
       "name": "British American Tobacco p.l.c.",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 96237232128.0
     },
     {
       "symbol": "BEZ.L",
@@ -78,327 +91,392 @@
     {
       "symbol": "BKG.L",
       "name": "The Berkeley Group Holdings plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 2616454144.0
     },
     {
       "symbol": "BNZL.L",
       "name": "Bunzl plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 9161961472.0
     },
     {
       "symbol": "BP.L",
       "name": "BP p.l.c.",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 87774568448.0
     },
     {
       "symbol": "BRBY.L",
       "name": "Burberry Group plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 3518650368.0
     },
     {
       "symbol": "BT-A.L",
       "name": "BT Group plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 22091819008.0
     },
     {
       "symbol": "BTRW.L",
       "name": "Barratt Redrow plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 3789283328.0
     },
     {
       "symbol": "CCEP.L",
       "name": "Coca-Cola Europacific Partners PLC",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 39448276992.0
     },
     {
       "symbol": "CCH.L",
       "name": "Coca-Cola HBC AG",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 17570734080.0
     },
     {
       "symbol": "CNA.L",
       "name": "Centrica plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 7362199040.0
     },
     {
       "symbol": "CPG.L",
       "name": "Compass Group PLC",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 62366527488.0
     },
     {
       "symbol": "CRDA.L",
       "name": "Croda International Plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 5689829376.0
     },
     {
       "symbol": "CTEC.L",
       "name": "Convatec Group PLC",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 5584821248.0
     },
     {
       "symbol": "DCC.L",
       "name": "DCC Energy plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 5536243200.0
     },
     {
       "symbol": "DGE.L",
       "name": "Diageo plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 42490585088.0
     },
     {
       "symbol": "DPLM.L",
       "name": "Diploma PLC",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 10038658048.0
     },
     {
       "symbol": "EDV.L",
       "name": "Endeavour Mining plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 8628078592.0
     },
     {
       "symbol": "ENT.L",
       "name": "Entain Plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 3134370048.0
     },
     {
       "symbol": "EXPN.L",
       "name": "Experian plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 28516726784.0
     },
     {
       "symbol": "EZJ.L",
       "name": "easyJet plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 5142120448.0
     },
     {
       "symbol": "FCIT.L",
       "name": "F&C Investment Trust Ord",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 6238320128.0
     },
     {
       "symbol": "FRES.L",
       "name": "Fresnillo plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 16992764928.0
     },
     {
       "symbol": "GAW.L",
       "name": "Games Workshop Group PLC",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 4900193280.0
     },
     {
       "symbol": "GLEN.L",
       "name": "Glencore plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 56393048064.0
     },
     {
       "symbol": "GSK.L",
       "name": "GSK plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 76507480064.0
     },
     {
       "symbol": "HIK.L",
       "name": "Hikma Pharmaceuticals PLC",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 3564839168.0
     },
     {
       "symbol": "HLMA.L",
       "name": "Halma plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 13460453376.0
     },
     {
       "symbol": "HLN.L",
       "name": "Haleon plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 31545182208.0
     },
     {
       "symbol": "HSBA.L",
       "name": "HSBC Holdings plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 204976144384.0
     },
     {
       "symbol": "HSX.L",
       "name": "Hiscox Ltd",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 6469391360.0
     },
     {
       "symbol": "HWDN.L",
       "name": "Howden Joinery Group Plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 4297906688.0
     },
     {
       "symbol": "IAG.L",
       "name": "International Consolidated Airlines Group S.A.",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 19760965632.0
     },
     {
       "symbol": "ICG.L",
       "name": "ICG plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 5003533824.0
     },
     {
       "symbol": "IHG.L",
       "name": "InterContinental Hotels Group PLC",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 24896409600.0
     },
     {
       "symbol": "III.L",
       "name": "3i Group Ord",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 26744823808.0
     },
     {
       "symbol": "IMB.L",
       "name": "Imperial Brands PLC",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 25755602944.0
     },
     {
       "symbol": "IMI.L",
       "name": "IMI plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 7071157248.0
     },
     {
       "symbol": "INF.L",
       "name": "Informa plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 12477425664.0
     },
     {
       "symbol": "ITRK.L",
       "name": "Intertek Group plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 9102324736.0
     },
     {
       "symbol": "JD.L",
       "name": "JD Sports Fashion Plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 3609322496.0
     },
     {
       "symbol": "KGF.L",
       "name": "Kingfisher plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 5658994176.0
     },
     {
       "symbol": "LAND.L",
       "name": "Land Securities Group Plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 5952778240.0
     },
     {
       "symbol": "LGEN.L",
       "name": "Legal & General Group Plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 15931959296.0
     },
     {
       "symbol": "LLOY.L",
       "name": "Lloyds Banking Group plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 52831322112.0
     },
     {
       "symbol": "LMP.L",
       "name": "LondonMetric Property Plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 4683235840.0
     },
     {
       "symbol": "LSEG.L",
       "name": "London Stock Exchange Group plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 51759890432.0
     },
     {
       "symbol": "MKS.L",
       "name": "Marks and Spencer Group plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 8650936320.0
     },
     {
       "symbol": "MNDI.L",
       "name": "Mondi plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 3105861376.0
     },
     {
       "symbol": "MNG.L",
       "name": "M&G plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 7631194624.0
     },
     {
       "symbol": "MRO.L",
       "name": "Melrose Industries PLC",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 8631618560.0
     },
     {
       "symbol": "MTLN.L",
       "name": "Metlen Energy & Metals PLC",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 5847135744.0
     },
     {
       "symbol": "NG.L",
       "name": "National Grid plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 63138902016.0
     },
     {
       "symbol": "NWG.L",
       "name": "NatWest Group plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 46635364352.0
     },
     {
       "symbol": "NXT.L",
       "name": "NEXT plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 17020069888.0
     },
     {
       "symbol": "PCT.L",
       "name": "Polar Capital Technology Ord",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 6341837312.0
     },
     {
       "symbol": "PRU.L",
       "name": "Prudential plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 22817026048.0
     },
     {
       "symbol": "PSH.L",
       "name": "Pershing Square Holdings, Ltd.",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 6960045568.0
     },
     {
       "symbol": "PSN.L",
       "name": "Persimmon Plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 3807908352.0
     },
     {
       "symbol": "PSON.L",
       "name": "Pearson plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 8000734720.0
     },
     {
       "symbol": "REL.L",
       "name": "RELX PLC",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 57704898560.0
     },
     {
       "symbol": "RIO.L",
       "name": "Rio Tinto Group",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 98623266816.0
     },
     {
       "symbol": "RKT.L",
       "name": "Reckitt Benckiser Group plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 31739963392.0
     },
     {
       "symbol": "RMV.L",
       "name": "Rightmove plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 3923325696.0
     },
     {
       "symbol": "RR.L",
       "name": "Rolls-Royce Holdings plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 120144330752.0
     },
     {
       "symbol": "RTO.L",
       "name": "Rentokil Initial plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 9563337728.0
     },
     {
       "symbol": "SBRY.L",
       "name": "J Sainsbury plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 6569899520.0
     },
     {
       "symbol": "SDR.L",
@@ -408,92 +486,110 @@
     {
       "symbol": "SGE.L",
       "name": "The Sage Group plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 10492548096.0
     },
     {
       "symbol": "SGRO.L",
       "name": "SEGRO Plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 12888838144.0
     },
     {
       "symbol": "SHEL.L",
       "name": "Shell plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 213555298304.0
     },
     {
       "symbol": "SMIN.L",
       "name": "Smiths Group plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 7545352192.0
     },
     {
       "symbol": "SMT.L",
       "name": "Scottish Mortgage Ord",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 16246094848.0
     },
     {
       "symbol": "SN.L",
       "name": "Smith & Nephew plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 10410070016.0
     },
     {
       "symbol": "SPX.L",
       "name": "Spirax Group plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 5781906944.0
     },
     {
       "symbol": "SSE.L",
       "name": "SSE plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 32273905664.0
     },
     {
       "symbol": "STAN.L",
       "name": "Standard Chartered PLC",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 40782303232.0
     },
     {
       "symbol": "STJ.L",
       "name": "St. James's Place plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 5403130368.0
     },
     {
       "symbol": "SVT.L",
       "name": "Severn Trent PLC",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 9697860608.0
     },
     {
       "symbol": "TSCO.L",
       "name": "Tesco PLC",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 32609337344.0
     },
     {
       "symbol": "ULVR.L",
       "name": "Unilever PLC",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 108809674752.0
     },
     {
       "symbol": "UU.L",
       "name": "United Utilities Group PLC",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 11306389504.0
     },
     {
       "symbol": "VOD.L",
       "name": "Vodafone Group Public Limited Company",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 29229805568.0
     },
     {
       "symbol": "WEIR.L",
       "name": "Weir PLC",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 6100883456.0
     },
     {
       "symbol": "WPP.L",
       "name": "WPP plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 4458636800.0
     },
     {
       "symbol": "WTB.L",
       "name": "Whitbread plc",
-      "currency": "GBP"
+      "currency": "GBP",
+      "market_cap": 4587287552.0
     }
   ]
 }

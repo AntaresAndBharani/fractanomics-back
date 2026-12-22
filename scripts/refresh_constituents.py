@@ -12,6 +12,7 @@ import argparse
 import asyncio
 import html
 import json
+import math
 import re
 import sys
 from collections.abc import Sequence
@@ -32,6 +33,13 @@ from app.providers.yahoo import _normalize_yahoo_currency  # noqa: E402
 OUT_DIR = REPO_ROOT / "app" / "data" / "constituents"
 WIKI_UA = "FractanomicsConstituents/1.0 (https://github.com/AntaresAndBharani/fractanomics-back)"
 YAHOO_UA = "Mozilla/5.0"
+YAHOO_BROWSER_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+YAHOO_COOKIE_URL = "https://fc.yahoo.com"
+YAHOO_BASE_URLS = ("https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com")
+QUOTE_BATCH_SIZE = 50
 
 YFIUA_URLS: dict[str, str] = {
     "US500": "https://yfiua.github.io/index-constituents/constituents-sp500.json",
@@ -407,49 +415,186 @@ async def _verify_one_yahoo(
     return None
 
 
-async def _run(indices: Sequence[str], *, verify_yahoo: bool) -> int:
+def _parse_market_cap(raw: object) -> float | None:
+    if isinstance(raw, bool) or not isinstance(raw, int | float):
+        return None
+    val = float(raw)
+    if not math.isfinite(val) or val < 0:
+        return None
+    return val
+
+
+async def _fetch_yahoo_crumb(client: httpx.AsyncClient) -> str | None:
+    try:
+        await client.get(YAHOO_COOKIE_URL, headers={"User-Agent": YAHOO_BROWSER_UA})
+    except httpx.HTTPError:
+        pass
+    for base_url in YAHOO_BASE_URLS:
+        try:
+            resp = await client.get(
+                f"{base_url}/v1/test/getcrumb",
+                headers={"User-Agent": YAHOO_BROWSER_UA, "Accept": "*/*"},
+            )
+        except httpx.HTTPError:
+            continue
+        if resp.status_code == 200:
+            candidate = resp.text.strip()
+            if candidate and "<" not in candidate and len(candidate) <= 64:
+                return candidate
+    return None
+
+
+async def _fetch_market_caps(
+    client: httpx.AsyncClient,
+    symbols: Sequence[str],
+) -> dict[str, float]:
+    """Fetch marketCap in batches via Yahoo /v7/finance/quote using cookie+crumb auth."""
+    unique_syms = sorted({s.strip().upper() for s in symbols if s.strip()})
+    if not unique_syms:
+        return {}
+    crumb = await _fetch_yahoo_crumb(client)
+    if crumb is None:
+        print("WARNING: Could not obtain Yahoo crumb; market_cap values skipped.", file=sys.stderr)
+        return {}
+
+    result: dict[str, float] = {}
+    for offset in range(0, len(unique_syms), QUOTE_BATCH_SIZE):
+        batch = unique_syms[offset : offset + QUOTE_BATCH_SIZE]
+        joined = ",".join(batch)
+        fetched = False
+        for attempt in range(3):
+            base_url = YAHOO_BASE_URLS[attempt % len(YAHOO_BASE_URLS)]
+            url = (
+                f"{base_url}/v7/finance/quote"
+                f"?symbols={quote(joined, safe=',')}&crumb={quote(crumb, safe='')}"
+            )
+            try:
+                resp = await client.get(
+                    url,
+                    headers={"User-Agent": YAHOO_BROWSER_UA, "Accept": "application/json"},
+                )
+            except httpx.HTTPError:
+                await asyncio.sleep(0.5 * (attempt + 1))
+                continue
+            if resp.status_code in (401, 403):
+                new_crumb = await _fetch_yahoo_crumb(client)
+                if new_crumb:
+                    crumb = new_crumb
+                await asyncio.sleep(0.8 * (attempt + 1))
+                continue
+            if resp.status_code == 429:
+                await asyncio.sleep(1.5 * (attempt + 1))
+                continue
+            if resp.status_code != 200:
+                await asyncio.sleep(0.5 * (attempt + 1))
+                continue
+            try:
+                data = resp.json()
+                quotes = data.get("quoteResponse", {}).get("result") or []
+                for q in quotes:
+                    if not isinstance(q, dict):
+                        continue
+                    q_sym = str(q.get("symbol") or "").strip().upper()
+                    mc = _parse_market_cap(q.get("marketCap"))
+                    if q_sym and mc is not None:
+                        result[q_sym] = mc
+                fetched = True
+                break
+            except (KeyError, TypeError, ValueError):
+                break
+        if not fetched:
+            print(
+                f"WARNING: Failed market_cap batch starting at index {offset} ({batch[0]}).",
+                file=sys.stderr,
+            )
+    return result
+
+
+async def _run(
+    indices: Sequence[str],
+    *,
+    verify_yahoo: bool,
+    fetch_market_cap: bool,
+    enrich_market_cap_only: bool,
+) -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     sem = asyncio.Semaphore(10)
     summary_lines: list[str] = []
     all_unique: set[str] = set()
 
     async with httpx.AsyncClient(follow_redirects=True, timeout=20.0) as client:
+        manifests: dict[str, tuple[dict[str, Any], list[dict[str, Any]], list[str]]] = {}
         for index_symbol in indices:
-            items = await _fetch_index(client, index_symbol)
-            dropped: list[str] = []
-            if verify_yahoo:
-                tasks = [_verify_one_yahoo(client, sem, item) for item in items]
-                verified_results = await asyncio.gather(*tasks)
-                kept: list[dict[str, str]] = []
-                for orig, res in zip(items, verified_results, strict=True):
-                    if res is not None:
-                        kept.append(res)
-                    else:
-                        dropped.append(orig["symbol"])
-                items = kept
-
-            # Deduplicate again in case fallback candidate mapped two rows together
-            deduped_map = {item["symbol"]: item for item in items}
-            items_sorted = sorted(deduped_map.values(), key=lambda x: x["symbol"])
-            for item in items_sorted:
-                all_unique.add(item["symbol"])
-
             meta = INDEX_META[index_symbol]
-            payload = {
-                "index": meta.index,
-                "name": meta.name,
-                "country": meta.country,
-                "region": meta.region,
-                "currency": meta.currency,
-                "constituents": items_sorted,
-            }
+            out_path = OUT_DIR / f"{meta.index}.json"
+            dropped: list[str] = []
+
+            if enrich_market_cap_only:
+                if not out_path.is_file():
+                    summary_lines.append(f"{meta.index:10s} -> MISSING ({out_path.name})")
+                    continue
+                payload = json.loads(out_path.read_text(encoding="utf-8"))
+                raw_items = payload.get("constituents") or []
+                items_list: list[dict[str, Any]] = [
+                    dict(x) for x in raw_items if isinstance(x, dict) and x.get("symbol")
+                ]
+            else:
+                fetched_items = await _fetch_index(client, index_symbol)
+                if verify_yahoo:
+                    tasks = [_verify_one_yahoo(client, sem, item) for item in fetched_items]
+                    verified_results = await asyncio.gather(*tasks)
+                    kept: list[dict[str, Any]] = []
+                    for orig, res in zip(fetched_items, verified_results, strict=True):
+                        if res is not None:
+                            kept.append(dict(res))
+                        else:
+                            dropped.append(orig["symbol"])
+                    items_list = kept
+                else:
+                    items_list = [dict(x) for x in fetched_items]
+                payload = {
+                    "index": meta.index,
+                    "name": meta.name,
+                    "country": meta.country,
+                    "region": meta.region,
+                    "currency": meta.currency,
+                }
+
+            deduped_map = {str(item["symbol"]): item for item in items_list}
+            items_sorted = sorted(deduped_map.values(), key=lambda x: str(x["symbol"]))
+            for item in items_sorted:
+                all_unique.add(str(item["symbol"]))
+            manifests[index_symbol] = (payload, items_sorted, dropped)
+
+        market_caps: dict[str, float] = {}
+        if fetch_market_cap or enrich_market_cap_only:
+            market_caps = await _fetch_market_caps(client, sorted(all_unique))
+
+        for index_symbol, (payload, items_sorted, dropped) in manifests.items():
+            meta = INDEX_META[index_symbol]
+            mc_present = 0
+            for item in items_sorted:
+                sym = str(item["symbol"]).upper()
+                if sym in market_caps:
+                    item["market_cap"] = market_caps[sym]
+                    mc_present += 1
+                elif _parse_market_cap(item.get("market_cap")) is not None:
+                    mc_present += 1
+            payload["constituents"] = items_sorted
             out_path = OUT_DIR / f"{meta.index}.json"
             out_path.write_text(
                 json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
                 encoding="utf-8",
             )
             drop_note = f" (dropped {len(dropped)}: {dropped[:8]})" if dropped else ""
-            summary_lines.append(f"{meta.index:10s} -> {len(items_sorted):3d} stocks{drop_note}")
+            mc_note = (
+                f" [market_cap: {mc_present}/{len(items_sorted)}]"
+                if (fetch_market_cap or enrich_market_cap_only)
+                else ""
+            )
+            summary_lines.append(
+                f"{meta.index:10s} -> {len(items_sorted):3d} stocks{mc_note}{drop_note}"
+            )
 
     print("\n".join(summary_lines))
     print(f"Total unique stocks across {len(indices)} indices: {len(all_unique)}")
@@ -470,9 +615,26 @@ def main() -> int:
         action="store_true",
         help="Verify every ticker live against Yahoo Finance and update name/currency.",
     )
+    parser.add_argument(
+        "--no-market-cap",
+        action="store_true",
+        help="Skip fetching Yahoo marketCap values during refresh.",
+    )
+    parser.add_argument(
+        "--enrich-market-cap-only",
+        action="store_true",
+        help="Only enrich existing constituent JSON files with Yahoo marketCap values.",
+    )
     args = parser.parse_args()
     target = args.indices or list(INDEX_META.keys())
-    return asyncio.run(_run(target, verify_yahoo=bool(args.verify_yahoo)))
+    return asyncio.run(
+        _run(
+            target,
+            verify_yahoo=bool(args.verify_yahoo),
+            fetch_market_cap=not bool(args.no_market_cap),
+            enrich_market_cap_only=bool(args.enrich_market_cap_only),
+        )
+    )
 
 
 if __name__ == "__main__":
