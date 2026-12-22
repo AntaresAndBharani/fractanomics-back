@@ -8,502 +8,602 @@
     {
       "symbol": "360.AX",
       "name": "Life360, Inc.",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 5040215040.0
     },
     {
       "symbol": "4DX.AX",
       "name": "4DMedical Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1308077312.0
     },
     {
       "symbol": "A2M.AX",
       "name": "The a2 Milk Company Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 4324652032.0
     },
     {
       "symbol": "AAI.AX",
       "name": "Alcoa Corporation",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 14800790528.0
     },
     {
       "symbol": "AFI.AX",
       "name": "Australian Foundation Investment Company Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 8634930176.0
     },
     {
       "symbol": "AGL.AX",
       "name": "AGL Energy Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 6222912000.0
     },
     {
       "symbol": "AIA.AX",
       "name": "Auckland International Airport Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 12972034048.0
     },
     {
       "symbol": "ALD.AX",
       "name": "Ampol Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 8090356224.0
     },
     {
       "symbol": "ALK.AX",
       "name": "Alkane Resources Ltd",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2377196288.0
     },
     {
       "symbol": "ALL.AX",
       "name": "Aristocrat Leisure Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 41091764224.0
     },
     {
       "symbol": "ALQ.AX",
       "name": "ALS Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 8567318016.0
     },
     {
       "symbol": "ALX.AX",
       "name": "Atlas Arteria Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 5799438848.0
     },
     {
       "symbol": "AMC.AX",
       "name": "Amcor plc",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 29040857088.0
     },
     {
       "symbol": "AMP.AX",
       "name": "AMP Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 5094155264.0
     },
     {
       "symbol": "ANN.AX",
       "name": "Ansell Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 6546362880.0
     },
     {
       "symbol": "ANZ.AX",
       "name": "ANZ Group Holdings Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 112913637376.0
     },
     {
       "symbol": "APA.AX",
       "name": "APA Group",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 14581368832.0
     },
     {
       "symbol": "APE.AX",
       "name": "Eagers Automotive Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 4401604608.0
     },
     {
       "symbol": "ARB.AX",
       "name": "ARB Corporation Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1540920960.0
     },
     {
       "symbol": "ARG.AX",
       "name": "Argo Investments Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 7116886016.0
     },
     {
       "symbol": "ASB.AX",
       "name": "Austal Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1967429760.0
     },
     {
       "symbol": "ASX.AX",
       "name": "ASX Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 14222987264.0
     },
     {
       "symbol": "AUB.AX",
       "name": "AUB Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 4354669568.0
     },
     {
       "symbol": "AZJ.AX",
       "name": "Aurizon Holdings Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 6520574976.0
     },
     {
       "symbol": "BEN.AX",
       "name": "Bendigo and Adelaide Bank Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 5863839744.0
     },
     {
       "symbol": "BFL.AX",
       "name": "BSP Financial Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 3927469824.0
     },
     {
       "symbol": "BGA.AX",
       "name": "Bega Cheese Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2052075776.0
     },
     {
       "symbol": "BGL.AX",
       "name": "Bellevue Gold Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2259625984.0
     },
     {
       "symbol": "BHP.AX",
       "name": "BHP Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 292523999232.0
     },
     {
       "symbol": "BOQ.AX",
       "name": "Bank of Queensland Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 4575374336.0
     },
     {
       "symbol": "BPT.AX",
       "name": "Beach Energy Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2133047040.0
     },
     {
       "symbol": "BRG.AX",
       "name": "Breville Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 4329494016.0
     },
     {
       "symbol": "BSL.AX",
       "name": "BlueScope Steel Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 15315186688.0
     },
     {
       "symbol": "BWP.AX",
       "name": "BWP Trust",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 3039678720.0
     },
     {
       "symbol": "BXB.AX",
       "name": "Brambles Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 31699826688.0
     },
     {
       "symbol": "CAR.AX",
       "name": "CAR Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 10709969920.0
     },
     {
       "symbol": "CBA.AX",
       "name": "Commonwealth Bank of Australia",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 265432940544.0
     },
     {
       "symbol": "CDA.AX",
       "name": "Codan Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 12755247104.0
     },
     {
       "symbol": "CEN.AX",
       "name": "Contact Energy Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 8180000256.0
     },
     {
       "symbol": "CGF.AX",
       "name": "Challenger Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 7925124096.0
     },
     {
       "symbol": "CHC.AX",
       "name": "Charter Hall Group",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 9909291008.0
     },
     {
       "symbol": "CIA.AX",
       "name": "Champion Iron Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 980082112.0
     },
     {
       "symbol": "CIP.AX",
       "name": "Centuria Industrial REIT",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1860676480.0
     },
     {
       "symbol": "CLW.AX",
       "name": "Charter Hall Long WALE REIT",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2729312512.0
     },
     {
       "symbol": "CMM.AX",
       "name": "Capricorn Metals Ltd",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 7008634880.0
     },
     {
       "symbol": "CNU.AX",
       "name": "Chorus Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 3323576576.0
     },
     {
       "symbol": "COH.AX",
       "name": "Cochlear Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 10695337984.0
     },
     {
       "symbol": "COL.AX",
       "name": "Coles Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 31692750848.0
     },
     {
       "symbol": "CPU.AX",
       "name": "Computershare Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 29237465088.0
     },
     {
       "symbol": "CQR.AX",
       "name": "Charter Hall Retail REIT",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2429539840.0
     },
     {
       "symbol": "CSC.AX",
       "name": "Capstone Copper Corp.",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 7287043072.0
     },
     {
       "symbol": "CSL.AX",
       "name": "CSL Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 94232862720.0
     },
     {
       "symbol": "CTD.AX",
       "name": "Corporate Travel Management Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 604375616.0
     },
     {
       "symbol": "CWY.AX",
       "name": "Cleanaway Waste Management Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 6817119232.0
     },
     {
       "symbol": "CYL.AX",
       "name": "Catalyst Metals Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1264476032.0
     },
     {
       "symbol": "DBI.AX",
       "name": "Dalrymple Bay Infrastructure Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2796095744.0
     },
     {
       "symbol": "DNL.AX",
       "name": "Dyno Nobel Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 5972099584.0
     },
     {
       "symbol": "DOW.AX",
       "name": "Downer EDI Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 5242471424.0
     },
     {
       "symbol": "DRO.AX",
       "name": "DroneShield Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1454494720.0
     },
     {
       "symbol": "DRR.AX",
       "name": "Deterra Royalties Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1989157632.0
     },
     {
       "symbol": "DXS.AX",
       "name": "DEXUS",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 6791775744.0
     },
     {
       "symbol": "DYL.AX",
       "name": "Deep Yellow Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 731033792.0
     },
     {
       "symbol": "EBO.AX",
       "name": "EBOS Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 3997604352.0
     },
     {
       "symbol": "EDV.AX",
       "name": "Endeavour Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 5602663936.0
     },
     {
       "symbol": "EMR.AX",
       "name": "Emerald Resources NL",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 4697989632.0
     },
     {
       "symbol": "EOS.AX",
       "name": "Electro Optic Systems Holdings Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1755881088.0
     },
     {
       "symbol": "EVN.AX",
       "name": "Evolution Mining Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 25192499200.0
     },
     {
       "symbol": "EVT.AX",
       "name": "EVT Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2404685312.0
     },
     {
       "symbol": "FBU.AX",
       "name": "Fletcher Building Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 3130673920.0
     },
     {
       "symbol": "FLT.AX",
       "name": "Flight Centre Travel Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2246295808.0
     },
     {
       "symbol": "FMG.AX",
       "name": "Fortescue Ltd",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 41750765568.0
     },
     {
       "symbol": "FPH.AX",
       "name": "Fisher & Paykel Healthcare Corporation Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 24124764160.0
     },
     {
       "symbol": "FRW.AX",
       "name": "Freightways Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1856619648.0
     },
     {
       "symbol": "GDG.AX",
       "name": "Generation Development Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1033010048.0
     },
     {
       "symbol": "GGP.AX",
       "name": "Greatland Resources Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 7402932224.0
     },
     {
       "symbol": "GMD.AX",
       "name": "Genesis Minerals Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 14855967744.0
     },
     {
       "symbol": "GMG.AX",
       "name": "Goodman Group",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 59320049664.0
     },
     {
       "symbol": "GNE.AX",
       "name": "Genesis Energy Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2837739520.0
     },
     {
       "symbol": "GPT.AX",
       "name": "The GPT Group",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 9462952960.0
     },
     {
       "symbol": "GQG.AX",
       "name": "GQG Partners Inc.",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1347449472.0
     },
     {
       "symbol": "HDN.AX",
       "name": "HomeCo Daily Needs REIT",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2678047744.0
     },
     {
       "symbol": "HUB.AX",
       "name": "HUB24 Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 5804302336.0
     },
     {
       "symbol": "HVN.AX",
       "name": "Harvey Norman Holdings Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 4834505728.0
     },
     {
       "symbol": "IAG.AX",
       "name": "Insurance Australia Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 21824821248.0
     },
     {
       "symbol": "IFT.AX",
       "name": "Infratil Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 11754675200.0
     },
     {
       "symbol": "IGO.AX",
       "name": "IGO Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 3831775232.0
     },
     {
       "symbol": "ILU.AX",
       "name": "Iluka Resources Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2673746432.0
     },
     {
       "symbol": "IMD.AX",
       "name": "Imdex Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1977074816.0
     },
     {
       "symbol": "JBH.AX",
       "name": "JB Hi-Fi Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 7921246720.0
     },
     {
       "symbol": "JHX.AX",
       "name": "James Hardie Industries plc",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 21614274560.0
     },
     {
       "symbol": "L1G.AX",
       "name": "L1 Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 5980126208.0
     },
     {
       "symbol": "LLC.AX",
       "name": "Lendlease Group",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1216863488.0
     },
     {
       "symbol": "LNW.AX",
       "name": "Light & Wonder, Inc.",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 8892401664.0
     },
     {
       "symbol": "LOV.AX",
       "name": "Lovisa Holdings Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 3116181248.0
     },
     {
       "symbol": "LSF.AX",
       "name": "L1 Long Short Fund Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2850472960.0
     },
     {
       "symbol": "LTR.AX",
       "name": "Liontown Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1899228800.0
     },
     {
       "symbol": "LYC.AX",
       "name": "Lynas Rare Earths Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 15554918400.0
     },
     {
       "symbol": "MCY.AX",
       "name": "Mercury NZ Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 8564119040.0
     },
     {
       "symbol": "MEZ.AX",
       "name": "Meridian Energy Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 12785050624.0
     },
     {
       "symbol": "MFF.AX",
       "name": "MFF Capital Investments Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 3178550016.0
     },
     {
       "symbol": "MFG.AX",
@@ -513,177 +613,212 @@
     {
       "symbol": "MGR.AX",
       "name": "Mirvac Group",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 7629486592.0
     },
     {
       "symbol": "MIN.AX",
       "name": "Mineral Resources Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 8820470784.0
     },
     {
       "symbol": "MND.AX",
       "name": "Monadelphous Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 3426004480.0
     },
     {
       "symbol": "MPL.AX",
       "name": "Medibank Private Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 14623757312.0
     },
     {
       "symbol": "MQG.AX",
       "name": "Macquarie Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 87909572608.0
     },
     {
       "symbol": "MSB.AX",
       "name": "Mesoblast Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2282988544.0
     },
     {
       "symbol": "MTS.AX",
       "name": "Metcash Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 3167211520.0
     },
     {
       "symbol": "MXT.AX",
       "name": "Metrics Master Income Trust",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2005347072.0
     },
     {
       "symbol": "NAB.AX",
       "name": "National Australia Bank Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 110137901056.0
     },
     {
       "symbol": "NEM.AX",
       "name": "Newmont Corporation",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 169658679296.0
     },
     {
       "symbol": "NHC.AX",
       "name": "New Hope Corporation Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 4837183488.0
     },
     {
       "symbol": "NHF.AX",
       "name": "nib holdings limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 3488815872.0
     },
     {
       "symbol": "NIC.AX",
       "name": "Nickel Industries Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2431484160.0
     },
     {
       "symbol": "NST.AX",
       "name": "Northern Star Resources Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 31445301248.0
     },
     {
       "symbol": "NWH.AX",
       "name": "NRW Holdings Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 3428250368.0
     },
     {
       "symbol": "NWL.AX",
       "name": "Netwealth Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 4121889024.0
     },
     {
       "symbol": "NWS.AX",
       "name": "News Corporation",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 24616898560.0
     },
     {
       "symbol": "NXG.AX",
       "name": "NexGen Energy Ltd.",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 7864237568.0
     },
     {
       "symbol": "NXT.AX",
       "name": "NEXTDC Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 10146599936.0
     },
     {
       "symbol": "OBM.AX",
       "name": "Ora Banda Mining Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2869132288.0
     },
     {
       "symbol": "ORA.AX",
       "name": "Orora Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2016571008.0
     },
     {
       "symbol": "ORG.AX",
       "name": "Origin Energy Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 21258706944.0
     },
     {
       "symbol": "ORI.AX",
       "name": "Orica Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 10611081216.0
     },
     {
       "symbol": "PDI.AX",
       "name": "PDI Gold Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 4865155072.0
     },
     {
       "symbol": "PDN.AX",
       "name": "Paladin Energy Ltd",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 3742360320.0
     },
     {
       "symbol": "PLS.AX",
       "name": "PLS Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 8810116096.0
     },
     {
       "symbol": "PME.AX",
       "name": "Pro Medicus Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 28886990848.0
     },
     {
       "symbol": "PMV.AX",
       "name": "Premier Investments Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1781408768.0
     },
     {
       "symbol": "PNI.AX",
       "name": "Pinnacle Investment Management Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 3357926912.0
     },
     {
       "symbol": "PPT.AX",
       "name": "Perpetual Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2076504832.0
     },
     {
       "symbol": "PRN.AX",
       "name": "Perenti Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1861040640.0
     },
     {
       "symbol": "PRU.AX",
       "name": "Perseus Mining Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 8291872768.0
     },
     {
       "symbol": "PXA.AX",
       "name": "PEXA Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1250906496.0
     },
     {
       "symbol": "QAN.AX",
       "name": "Qantas Airways Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 14935276544.0
     },
     {
       "symbol": "QBE.AX",
       "name": "QBE Insurance Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 42448928768.0
     },
     {
       "symbol": "QUB.AX",
@@ -693,197 +828,236 @@
     {
       "symbol": "RDX.AX",
       "name": "Redox Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2000560256.0
     },
     {
       "symbol": "REA.AX",
       "name": "REA Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 21355012096.0
     },
     {
       "symbol": "REG.AX",
       "name": "Regis Healthcare Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1581888896.0
     },
     {
       "symbol": "REH.AX",
       "name": "Reece Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 10542675968.0
     },
     {
       "symbol": "RGN.AX",
       "name": "Region Group",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2780953600.0
     },
     {
       "symbol": "RHC.AX",
       "name": "Ramsay Health Care Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 13173456896.0
     },
     {
       "symbol": "RIO.AX",
       "name": "Rio Tinto Group",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 239940878336.0
     },
     {
       "symbol": "RMD.AX",
       "name": "ResMed Inc.",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 52465086464.0
     },
     {
       "symbol": "RMS.AX",
       "name": "Ramelius Resources Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 7157479936.0
     },
     {
       "symbol": "RRL.AX",
       "name": "Regis Resources Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 4999809536.0
     },
     {
       "symbol": "RSG.AX",
       "name": "Resolute Mining Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2596962560.0
     },
     {
       "symbol": "RWC.AX",
       "name": "Reliance Worldwide Corporation Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 3858173440.0
     },
     {
       "symbol": "RYM.AX",
       "name": "Ryman Healthcare Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1350919680.0
     },
     {
       "symbol": "S32.AX",
       "name": "South32 Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 20697954304.0
     },
     {
       "symbol": "SCG.AX",
       "name": "Scentre Group",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 18669041664.0
     },
     {
       "symbol": "SDF.AX",
       "name": "Steadfast Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 6416192000.0
     },
     {
       "symbol": "SEK.AX",
       "name": "SEEK Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 4907770880.0
     },
     {
       "symbol": "SFR.AX",
       "name": "Sandfire Resources Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 8742448128.0
     },
     {
       "symbol": "SGH.AX",
       "name": "SGH Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 33749506048.0
     },
     {
       "symbol": "SGM.AX",
       "name": "Sims Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 3812486912.0
     },
     {
       "symbol": "SGP.AX",
       "name": "Stockland",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 11161246720.0
     },
     {
       "symbol": "SHL.AX",
       "name": "Sonic Healthcare Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 11362530304.0
     },
     {
       "symbol": "SIG.AX",
       "name": "Sigma Healthcare Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 31167997952.0
     },
     {
       "symbol": "SMR.AX",
       "name": "Stanmore Resources Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2659105280.0
     },
     {
       "symbol": "SNZ.AX",
       "name": "Summerset Group Holdings Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1207488000.0
     },
     {
       "symbol": "SOL.AX",
       "name": "Washington H. Soul Pattinson and Company Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 18643396608.0
     },
     {
       "symbol": "SPK.AX",
       "name": "Spark New Zealand Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 3611225344.0
     },
     {
       "symbol": "STO.AX",
       "name": "Santos Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 30561542144.0
     },
     {
       "symbol": "SUL.AX",
       "name": "Super Retail Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2822831104.0
     },
     {
       "symbol": "SUN.AX",
       "name": "Suncorp Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 22610896896.0
     },
     {
       "symbol": "TAH.AX",
       "name": "Tabcorp Holdings Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1755223168.0
     },
     {
       "symbol": "TCL.AX",
       "name": "Transurban Group",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 46785519616.0
     },
     {
       "symbol": "TLC.AX",
       "name": "The Lottery Corporation Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 12397549568.0
     },
     {
       "symbol": "TLS.AX",
       "name": "Telstra Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 57551159296.0
     },
     {
       "symbol": "TLX.AX",
       "name": "Telix Pharmaceuticals Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 4614143488.0
     },
     {
       "symbol": "TNE.AX",
       "name": "Technology One Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 10433235968.0
     },
     {
       "symbol": "TPG.AX",
       "name": "TPG Telecom Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 8558808576.0
     },
     {
       "symbol": "TUA.AX",
       "name": "Tuas Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 962435264.0
     },
     {
       "symbol": "TWE.AX",
       "name": "Treasury Wine Estates Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 5419879424.0
     },
     {
       "symbol": "VAU.AX",
@@ -893,97 +1067,116 @@
     {
       "symbol": "VCX.AX",
       "name": "Vicinity Centres",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 11654361088.0
     },
     {
       "symbol": "VEA.AX",
       "name": "Viva Energy Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 3705145344.0
     },
     {
       "symbol": "VGN.AX",
       "name": "Virgin Australia Holdings Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2046845056.0
     },
     {
       "symbol": "VNT.AX",
       "name": "Ventia Services Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 4195894272.0
     },
     {
       "symbol": "WAF.AX",
       "name": "West African Resources Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 4637063168.0
     },
     {
       "symbol": "WAM.AX",
       "name": "WAM Capital Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1107837440.0
     },
     {
       "symbol": "WBC.AX",
       "name": "Westpac Banking Corporation",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 114551300096.0
     },
     {
       "symbol": "WDS.AX",
       "name": "Woodside Energy Group Ltd",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 61842784256.0
     },
     {
       "symbol": "WES.AX",
       "name": "Wesfarmers Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 84326350848.0
     },
     {
       "symbol": "WGX.AX",
       "name": "Westgold Resources Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 5547628032.0
     },
     {
       "symbol": "WHC.AX",
       "name": "Whitehaven Coal Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 6749052928.0
     },
     {
       "symbol": "WLE.AX",
       "name": "WAM Leaders Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1897599744.0
     },
     {
       "symbol": "WOR.AX",
       "name": "Worley Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 5256976896.0
     },
     {
       "symbol": "WOW.AX",
       "name": "Woolworths Group Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 44111949824.0
     },
     {
       "symbol": "WTC.AX",
       "name": "WiseTech Global Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 20035543040.0
     },
     {
       "symbol": "XRO.AX",
       "name": "Xero Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 14624531456.0
     },
     {
       "symbol": "YAL.AX",
       "name": "Yancoal Australia Ltd",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 8424403456.0
     },
     {
       "symbol": "ZIM.AX",
       "name": "Zimplats Holdings Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 1397136640.0
     },
     {
       "symbol": "ZIP.AX",
       "name": "Zip Co Limited",
-      "currency": "AUD"
+      "currency": "AUD",
+      "market_cap": 2746095104.0
     }
   ]
 }

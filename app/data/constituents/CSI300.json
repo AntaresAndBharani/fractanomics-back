@@ -8,1497 +8,1796 @@
     {
       "symbol": "000001.SZ",
       "name": "Ping An Bank Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 231318552576.0
     },
     {
       "symbol": "000002.SZ",
       "name": "China Vanke Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 34718363648.0
     },
     {
       "symbol": "000063.SZ",
       "name": "ZTE Corporation",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 133747638272.0
     },
     {
       "symbol": "000100.SZ",
       "name": "TCL Technology Group Corporation",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 101392441344.0
     },
     {
       "symbol": "000157.SZ",
       "name": "Zoomlion Heavy Industry Science and Technology Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 53880373248.0
     },
     {
       "symbol": "000166.SZ",
       "name": "Shenwan Hongyuan Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 106670161920.0
     },
     {
       "symbol": "000301.SZ",
       "name": "Jiangsu Eastern Shenghong Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 61087793152.0
     },
     {
       "symbol": "000333.SZ",
       "name": "Midea Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 701074505728.0
     },
     {
       "symbol": "000338.SZ",
       "name": "Weichai Power Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 163991371776.0
     },
     {
       "symbol": "000408.SZ",
       "name": "Zangge Mining Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 98198380544.0
     },
     {
       "symbol": "000425.SZ",
       "name": "XCMG Construction Machinery Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 74951745536.0
     },
     {
       "symbol": "000538.SZ",
       "name": "Yunnan Baiyao Group Co.,Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 102291783680.0
     },
     {
       "symbol": "000568.SZ",
       "name": "Luzhou Laojiao Co.,Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 133207080960.0
     },
     {
       "symbol": "000596.SZ",
       "name": "Anhui Gujing Distillery Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 56639492096.0
     },
     {
       "symbol": "000617.SZ",
       "name": "CNPC Capital Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 78001627136.0
     },
     {
       "symbol": "000625.SZ",
       "name": "Chongqing Changan Automobile Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 63244341248.0
     },
     {
       "symbol": "000630.SZ",
       "name": "Tongling Nonferrous Metals Group Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 59001675776.0
     },
     {
       "symbol": "000651.SZ",
       "name": "Gree Electric Appliances, Inc. of Zhuhai",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 220583378944.0
     },
     {
       "symbol": "000661.SZ",
       "name": "Changchun High-Tech Industry (Group) Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 27405244416.0
     },
     {
       "symbol": "000708.SZ",
       "name": "CITIC Special Steel Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 65108353024.0
     },
     {
       "symbol": "000725.SZ",
       "name": "BOE Technology Group Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 157548445696.0
     },
     {
       "symbol": "000768.SZ",
       "name": "AVIC Xi'an Aircraft Industry Group Company Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 57836687360.0
     },
     {
       "symbol": "000776.SZ",
       "name": "GF Securities Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 147576586240.0
     },
     {
       "symbol": "000786.SZ",
       "name": "Beijing New Building Materials Public Limited Company",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 27368925184.0
     },
     {
       "symbol": "000792.SZ",
       "name": "Qinghai Salt Lake Industry Co.,Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 125674856448.0
     },
     {
       "symbol": "000807.SZ",
       "name": "Yunnan Aluminium Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 70330179584.0
     },
     {
       "symbol": "000858.SZ",
       "name": "Wuliangye Yibin Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 296399568896.0
     },
     {
       "symbol": "000876.SZ",
       "name": "New Hope Liuhe Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 33295970304.0
     },
     {
       "symbol": "000895.SZ",
       "name": "Henan Shuanghui Investment & Development Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 93684441088.0
     },
     {
       "symbol": "000938.SZ",
       "name": "Unisplendour Corporation Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 67898294272.0
     },
     {
       "symbol": "000963.SZ",
       "name": "Huadong Medicine Co., Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 41844162560.0
     },
     {
       "symbol": "000975.SZ",
       "name": "Shanjin International Gold Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 70560825344.0
     },
     {
       "symbol": "000977.SZ",
       "name": "Inspur Electronic Information Industry Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 66786320384.0
     },
     {
       "symbol": "000983.SZ",
       "name": "Shanxi Coking Coal Energy Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 35936051200.0
     },
     {
       "symbol": "000999.SZ",
       "name": "China Resources Sanjiu Medical & Pharmaceutical Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 45266726912.0
     },
     {
       "symbol": "001391.SZ",
       "name": "Air China Cargo Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 44806598656.0
     },
     {
       "symbol": "001965.SZ",
       "name": "China Merchants Expressway Network & Technology Holdings Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 72435712000.0
     },
     {
       "symbol": "001979.SZ",
       "name": "China Merchants Shekou Industrial Zone Holdings Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 71677452288.0
     },
     {
       "symbol": "002001.SZ",
       "name": "Zhejiang NHU Company Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 80492912640.0
     },
     {
       "symbol": "002027.SZ",
       "name": "Focus Media Information Technology Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 81454006272.0
     },
     {
       "symbol": "002028.SZ",
       "name": "Sieyuan Electric Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 79670681600.0
     },
     {
       "symbol": "002049.SZ",
       "name": "Unigroup Guoxin Microelectronics Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 44227612672.0
     },
     {
       "symbol": "002050.SZ",
       "name": "Zhejiang Sanhua Intelligent Controls Co.,Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 148435845120.0
     },
     {
       "symbol": "002074.SZ",
       "name": "Gotion High-tech Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 40014692352.0
     },
     {
       "symbol": "002142.SZ",
       "name": "Bank of Ningbo Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 230003081216.0
     },
     {
       "symbol": "002179.SZ",
       "name": "Jonhon Optronic Technology Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 72563507200.0
     },
     {
       "symbol": "002230.SZ",
       "name": "iFLYTEK CO.,LTD",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 88708808704.0
     },
     {
       "symbol": "002236.SZ",
       "name": "Zhejiang Dahua Technology Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 48646619136.0
     },
     {
       "symbol": "002241.SZ",
       "name": "Goertek Inc.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 83238076416.0
     },
     {
       "symbol": "002252.SZ",
       "name": "Shanghai RAAS Blood Products Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 29996662784.0
     },
     {
       "symbol": "002304.SZ",
       "name": "Jiangsu Yanghe Distillery Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 60860383232.0
     },
     {
       "symbol": "002311.SZ",
       "name": "Guangdong Haid Group Co., Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 80890478592.0
     },
     {
       "symbol": "002352.SZ",
       "name": "S.F. Holding Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 172962414592.0
     },
     {
       "symbol": "002371.SZ",
       "name": "NAURA Technology Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 384396918784.0
     },
     {
       "symbol": "002384.SZ",
       "name": "Suzhou Dongshan Precision Manufacturing Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 139483693056.0
     },
     {
       "symbol": "002415.SZ",
       "name": "Hangzhou Hikvision Digital Technology Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 329477128192.0
     },
     {
       "symbol": "002422.SZ",
       "name": "Sichuan Kelun Pharmaceutical Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 69087625216.0
     },
     {
       "symbol": "002459.SZ",
       "name": "JA Solar Technology Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 16846638080.0
     },
     {
       "symbol": "002460.SZ",
       "name": "Ganfeng Lithium Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 71224713216.0
     },
     {
       "symbol": "002463.SZ",
       "name": "Wus Printed Circuit (Kunshan) Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 141213990912.0
     },
     {
       "symbol": "002466.SZ",
       "name": "Tianqi Lithium Corporation",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 55967141888.0
     },
     {
       "symbol": "002475.SZ",
       "name": "Luxshare Precision Industry Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 377676791808.0
     },
     {
       "symbol": "002493.SZ",
       "name": "Rongsheng Petrochemical Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 112281329664.0
     },
     {
       "symbol": "002594.SZ",
       "name": "BYD Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 680689991680.0
     },
     {
       "symbol": "002600.SZ",
       "name": "Lingyi iTech (Guangdong) Company",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 95334694912.0
     },
     {
       "symbol": "002601.SZ",
       "name": "LB Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 34333171712.0
     },
     {
       "symbol": "002625.SZ",
       "name": "Kuang-Chi Technologies Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 36477173760.0
     },
     {
       "symbol": "002648.SZ",
       "name": "Satellite Chemical Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 88123768832.0
     },
     {
       "symbol": "002709.SZ",
       "name": "Guangzhou Tinci Materials Technology Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 49802063872.0
     },
     {
       "symbol": "002714.SZ",
       "name": "Muyuan Foods Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 245121400832.0
     },
     {
       "symbol": "002736.SZ",
       "name": "Guosen Securities Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 92687777792.0
     },
     {
       "symbol": "002916.SZ",
       "name": "Shennan Circuits Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 130491654144.0
     },
     {
       "symbol": "002920.SZ",
       "name": "Huizhou Desay SV Automotive Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 48717541376.0
     },
     {
       "symbol": "002938.SZ",
       "name": "Avary Holding(Shenzhen)Co., Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 97614643200.0
     },
     {
       "symbol": "003816.SZ",
       "name": "CGN Power Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 233304571904.0
     },
     {
       "symbol": "300014.SZ",
       "name": "EVE Energy Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 90097639424.0
     },
     {
       "symbol": "300015.SZ",
       "name": "Aier Eye Hospital Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 82972139520.0
     },
     {
       "symbol": "300033.SZ",
       "name": "Hithink RoyalFlush Information Network Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 146915328000.0
     },
     {
       "symbol": "300059.SZ",
       "name": "East Money Information Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 284483158016.0
     },
     {
       "symbol": "300122.SZ",
       "name": "Chongqing Zhifei Biological Products Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 31669835776.0
     },
     {
       "symbol": "300124.SZ",
       "name": "Shenzhen Inovance Technology Co.,Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 157033906176.0
     },
     {
       "symbol": "300251.SZ",
       "name": "Beijing Enlight Media Co., Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 32152129536.0
     },
     {
       "symbol": "300274.SZ",
       "name": "Sungrow Power Supply Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 136624635904.0
     },
     {
       "symbol": "300308.SZ",
       "name": "Zhongji Innolight Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 470578987008.0
     },
     {
       "symbol": "300316.SZ",
       "name": "Zhejiang Jingsheng Mechanical & Electrical Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 40870547456.0
     },
     {
       "symbol": "300347.SZ",
       "name": "Hangzhou Tigermed Consulting Co., Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 35676536832.0
     },
     {
       "symbol": "300394.SZ",
       "name": "Suzhou TFC Optical Communication Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 149519400960.0
     },
     {
       "symbol": "300408.SZ",
       "name": "Chaozhou Three-Circle (Group) Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 125513728000.0
     },
     {
       "symbol": "300413.SZ",
       "name": "Mango Excellent Media Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 45234028544.0
     },
     {
       "symbol": "300418.SZ",
       "name": "Kunlun Tech Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 44950515712.0
     },
     {
       "symbol": "300433.SZ",
       "name": "Lens Technology Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 132390821888.0
     },
     {
       "symbol": "300442.SZ",
       "name": "Range Intelligent Computing Technology Group Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 75635621888.0
     },
     {
       "symbol": "300476.SZ",
       "name": "Victory Giant Technology (HuiZhou) Co.,Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 118268321792.0
     },
     {
       "symbol": "300498.SZ",
       "name": "Wens Foodstuff Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 113449492480.0
     },
     {
       "symbol": "300502.SZ",
       "name": "Eoptolink Technology Inc., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 242516918272.0
     },
     {
       "symbol": "300628.SZ",
       "name": "Yealink Network Technology Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 56707264512.0
     },
     {
       "symbol": "300661.SZ",
       "name": "SG Micro Corp",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 48495722496.0
     },
     {
       "symbol": "300750.SZ",
       "name": "Contemporary Amperex Technology Co., Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 961357348864.0
     },
     {
       "symbol": "300759.SZ",
       "name": "Pharmaron Beijing Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 90578075648.0
     },
     {
       "symbol": "300760.SZ",
       "name": "Shenzhen Mindray Bio-Medical Electronics Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 222425792512.0
     },
     {
       "symbol": "300782.SZ",
       "name": "Maxscend Microelectronics Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 27645376512.0
     },
     {
       "symbol": "300803.SZ",
       "name": "Beijing Compass Technology Development Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 39186276352.0
     },
     {
       "symbol": "300832.SZ",
       "name": "Shenzhen New Industries Biomedical Engineering Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 48085991424.0
     },
     {
       "symbol": "300866.SZ",
       "name": "Anker Innovations Technology Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 75270660096.0
     },
     {
       "symbol": "300896.SZ",
       "name": "Imeik Technology Development Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 25311825920.0
     },
     {
       "symbol": "300979.SZ",
       "name": "Huali Industrial Group Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 47251832832.0
     },
     {
       "symbol": "300999.SZ",
       "name": "Yihai Kerry Arawana Holdings Co., Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 134130171904.0
     },
     {
       "symbol": "301236.SZ",
       "name": "iSoftStone Information Technology (Group) Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 35403472896.0
     },
     {
       "symbol": "301269.SZ",
       "name": "Empyrean Technology Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 54130016256.0
     },
     {
       "symbol": "302132.SZ",
       "name": "AVIC Chengdu Aircraft Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 142556069888.0
     },
     {
       "symbol": "600000.SS",
       "name": "Shanghai Pudong Development Bank Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 354374123520.0
     },
     {
       "symbol": "600009.SS",
       "name": "Shanghai International Airport Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 61511098368.0
     },
     {
       "symbol": "600010.SS",
       "name": "Inner Mongolia Baotou Steel Union Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 84120420352.0
     },
     {
       "symbol": "600011.SS",
       "name": "Huaneng Power International, Inc.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 117668085760.0
     },
     {
       "symbol": "600015.SS",
       "name": "Hua Xia Bank Co., Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 107903213568.0
     },
     {
       "symbol": "600016.SS",
       "name": "China Minsheng Banking Corp., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 152362811392.0
     },
     {
       "symbol": "600018.SS",
       "name": "Shanghai International Port (Group) Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 138515595264.0
     },
     {
       "symbol": "600019.SS",
       "name": "Baoshan Iron & Steel Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 131345981440.0
     },
     {
       "symbol": "600023.SS",
       "name": "Zhejiang Zheneng Electric Power Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 72675336192.0
     },
     {
       "symbol": "600025.SS",
       "name": "Huaneng Lancang River Hydropower Inc.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 215561748480.0
     },
     {
       "symbol": "600026.SS",
       "name": "COSCO SHIPPING Energy Transportation Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 91424604160.0
     },
     {
       "symbol": "600027.SS",
       "name": "Huadian Power International Corporation Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 58407227392.0
     },
     {
       "symbol": "600028.SS",
       "name": "China Petroleum & Chemical Corporation",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 696336056320.0
     },
     {
       "symbol": "600029.SS",
       "name": "China Southern Airlines Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 94230405120.0
     },
     {
       "symbol": "600030.SS",
       "name": "CITIC Securities Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 391700480000.0
     },
     {
       "symbol": "600031.SS",
       "name": "Sany Heavy Industry Co.,Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 163671080960.0
     },
     {
       "symbol": "600036.SS",
       "name": "China Merchants Bank Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 1082688012288.0
     },
     {
       "symbol": "600039.SS",
       "name": "Sichuan Road & Bridge Group Co.,Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 77564674048.0
     },
     {
       "symbol": "600048.SS",
       "name": "Poly Developments and Holdings Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 65837436928.0
     },
     {
       "symbol": "600050.SS",
       "name": "China United Network Communications Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 131935870976.0
     },
     {
       "symbol": "600061.SS",
       "name": "SDIC Capital Co.,Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 38172160000.0
     },
     {
       "symbol": "600066.SS",
       "name": "Yutong Bus Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 73945571328.0
     },
     {
       "symbol": "600085.SS",
       "name": "Beijing Tongrentang Co., Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 33669593088.0
     },
     {
       "symbol": "600089.SS",
       "name": "TBEA Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 91217920000.0
     },
     {
       "symbol": "600104.SS",
       "name": "SAIC Motor Corporation Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 106676174848.0
     },
     {
       "symbol": "600111.SS",
       "name": "China Northern Rare Earth (Group) High-Tech Co.,Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 126455005184.0
     },
     {
       "symbol": "600115.SS",
       "name": "China Eastern Airlines Corporation Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 80399368192.0
     },
     {
       "symbol": "600150.SS",
       "name": "China CSSC Holdings Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 275889258496.0
     },
     {
       "symbol": "600160.SS",
       "name": "Zhejiang Juhua Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 70220398592.0
     },
     {
       "symbol": "600161.SS",
       "name": "Beijing Tiantan Biological Products Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 22146560000.0
     },
     {
       "symbol": "600176.SS",
       "name": "China Jushi Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 109005414400.0
     },
     {
       "symbol": "600183.SS",
       "name": "Shengyi Technology Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 145497325568.0
     },
     {
       "symbol": "600188.SS",
       "name": "Yankuang Energy Group Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 183774756864.0
     },
     {
       "symbol": "600196.SS",
       "name": "Shanghai Fosun Pharmaceutical (Group) Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 56906850304.0
     },
     {
       "symbol": "600219.SS",
       "name": "Shandong Nanshan Aluminium Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 47383052288.0
     },
     {
       "symbol": "600233.SS",
       "name": "YTO Express Group Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 65181794304.0
     },
     {
       "symbol": "600276.SS",
       "name": "Jiangsu Hengrui Pharmaceuticals Co.,Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 298010279936.0
     },
     {
       "symbol": "600309.SS",
       "name": "Wanhua Chemical Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 213686009856.0
     },
     {
       "symbol": "600346.SS",
       "name": "Hengli Petrochemical Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 114033426432.0
     },
     {
       "symbol": "600362.SS",
       "name": "Jiangxi Copper Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 100800053248.0
     },
     {
       "symbol": "600372.SS",
       "name": "AVIC Airborne Systems Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 51340693504.0
     },
     {
       "symbol": "600377.SS",
       "name": "Jiangsu Expressway Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 70175825920.0
     },
     {
       "symbol": "600406.SS",
       "name": "NARI Technology Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 200713584640.0
     },
     {
       "symbol": "600415.SS",
       "name": "Zhejiang China Commodities City Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 70299230208.0
     },
     {
       "symbol": "600426.SS",
       "name": "Shandong Hualu-Hengsheng Chemical Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 51148943360.0
     },
     {
       "symbol": "600436.SS",
       "name": "Zhangzhou Pientzehuang Pharmaceutical Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 82280398848.0
     },
     {
       "symbol": "600438.SS",
       "name": "Tongwei Co.,Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 53888839680.0
     },
     {
       "symbol": "600460.SS",
       "name": "Hangzhou Silan Microelectronics Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 37275209728.0
     },
     {
       "symbol": "600482.SS",
       "name": "China Shipbuilding Industry Group Power Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 67208134656.0
     },
     {
       "symbol": "600489.SS",
       "name": "Zhongjin Gold Corp.,Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 93165338624.0
     },
     {
       "symbol": "600515.SS",
       "name": "Hainan Airport Infrastructure Co., Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 26963730432.0
     },
     {
       "symbol": "600519.SS",
       "name": "Kweichow Moutai Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 1912624906240.0
     },
     {
       "symbol": "600522.SS",
       "name": "Jiangsu Zhongtian Technology Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 74163396608.0
     },
     {
       "symbol": "600547.SS",
       "name": "Shandong Gold Mining Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 111375900672.0
     },
     {
       "symbol": "600570.SS",
       "name": "Hundsun Technologies Inc.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 45671006208.0
     },
     {
       "symbol": "600584.SS",
       "name": "JCET Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 93103235072.0
     },
     {
       "symbol": "600585.SS",
       "name": "Anhui Conch Cement Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 94037213184.0
     },
     {
       "symbol": "600588.SS",
       "name": "Yonyou Network Technology Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 32939855872.0
     },
     {
       "symbol": "600600.SS",
       "name": "Tsingtao Brewery Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 77936467968.0
     },
     {
       "symbol": "600660.SS",
       "name": "Fuyao Glass Industry Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 151051960320.0
     },
     {
       "symbol": "600674.SS",
       "name": "Sichuan Chuantou Energy Co.Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 88864079872.0
     },
     {
       "symbol": "600690.SS",
       "name": "Haier Smart Home Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 216098029568.0
     },
     {
       "symbol": "600741.SS",
       "name": "HUAYU Automotive Systems Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 51830784000.0
     },
     {
       "symbol": "600760.SS",
       "name": "AVIC Shenyang Aircraft Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 121987006464.0
     },
     {
       "symbol": "600795.SS",
       "name": "GD Power Development Co.,Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 93993705472.0
     },
     {
       "symbol": "600803.SS",
       "name": "ENN Natural Gas Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 68001214464.0
     },
     {
       "symbol": "600809.SS",
       "name": "Shanxi Xinghuacun Fen Wine Factory Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 185190563840.0
     },
     {
       "symbol": "600845.SS",
       "name": "Shanghai Baosight Software Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 51785224192.0
     },
     {
       "symbol": "600875.SS",
       "name": "Dongfang Electric Corporation Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 70550552576.0
     },
     {
       "symbol": "600886.SS",
       "name": "SDIC Power Holdings Co., Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 125350379520.0
     },
     {
       "symbol": "600887.SS",
       "name": "Inner Mongolia Yili Industrial Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 214872506368.0
     },
     {
       "symbol": "600893.SS",
       "name": "AECC Aviation Power Co.,Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 89830522880.0
     },
     {
       "symbol": "600900.SS",
       "name": "China Yangtze Power Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 747259363328.0
     },
     {
       "symbol": "600905.SS",
       "name": "China Three Gorges Renewables (Group) Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 88907595776.0
     },
     {
       "symbol": "600918.SS",
       "name": "Zhongtai Securities Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 40348356608.0
     },
     {
       "symbol": "600919.SS",
       "name": "Bank of Jiangsu Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 245907750912.0
     },
     {
       "symbol": "600926.SS",
       "name": "Bank of Hangzhou Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 128742285312.0
     },
     {
       "symbol": "600930.SS",
       "name": "Huadian New Energy Group Corporation Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 171445731328.0
     },
     {
       "symbol": "600938.SS",
       "name": "CNOOC Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 1434454065152.0
     },
     {
       "symbol": "600941.SS",
       "name": "China Mobile Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 2272798179328.0
     },
     {
       "symbol": "600958.SS",
       "name": "Orient Securities Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 83585884160.0
     },
     {
       "symbol": "600989.SS",
       "name": "Ningxia Baofeng Energy Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 158180573184.0
     },
     {
       "symbol": "600999.SS",
       "name": "China Merchants Securities Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 132795965440.0
     },
     {
       "symbol": "601006.SS",
       "name": "Daqin Railway Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 93265846272.0
     },
     {
       "symbol": "601009.SS",
       "name": "Bank of Nanjing Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 158871846912.0
     },
     {
       "symbol": "601012.SS",
       "name": "LONGi Green Energy Technology Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 80327548928.0
     },
     {
       "symbol": "601018.SS",
       "name": "Ningbo Zhoushan Port Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 72759410688.0
     },
     {
       "symbol": "601021.SS",
       "name": "Spring Airlines Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 45296836608.0
     },
     {
       "symbol": "601058.SS",
       "name": "Sailun Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 43074117632.0
     },
     {
       "symbol": "601066.SS",
       "name": "CSC Financial Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 137643261952.0
     },
     {
       "symbol": "601077.SS",
       "name": "Chongqing Rural Commercial Bank Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 79953281024.0
     },
     {
       "symbol": "601088.SS",
       "name": "China Shenhua Energy Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 1116937519104.0
     },
     {
       "symbol": "601100.SS",
       "name": "Jiangsu Hengli Hydraulic Co.,Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 151995465728.0
     },
     {
       "symbol": "601111.SS",
       "name": "Air China Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 129922834432.0
     },
     {
       "symbol": "601117.SS",
       "name": "China National Chemical Engineering Co., Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 44204257280.0
     },
     {
       "symbol": "601127.SS",
       "name": "Seres Group Co.,Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 71212351488.0
     },
     {
       "symbol": "601136.SS",
       "name": "Capital Securities Corporation Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 33073340416.0
     },
     {
       "symbol": "601138.SS",
       "name": "Foxconn Industrial Internet Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 742565871616.0
     },
     {
       "symbol": "601166.SS",
       "name": "Industrial Bank Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 416908443648.0
     },
     {
       "symbol": "601169.SS",
       "name": "Bank of Beijing Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 129183637504.0
     },
     {
       "symbol": "601186.SS",
       "name": "China Railway Construction Corporation Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 82020433920.0
     },
     {
       "symbol": "601211.SS",
       "name": "Guotai Haitong Securities Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 265842966528.0
     },
     {
       "symbol": "601225.SS",
       "name": "Shaanxi Coal Industry Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 284063465472.0
     },
     {
       "symbol": "601229.SS",
       "name": "Bank of Shanghai Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 133873614848.0
     },
     {
       "symbol": "601236.SS",
       "name": "Hongta Securities Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 29614303232.0
     },
     {
       "symbol": "601238.SS",
       "name": "Guangzhou Automobile Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 43439501312.0
     },
     {
       "symbol": "601288.SS",
       "name": "Agricultural Bank of China Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 2596874223616.0
     },
     {
       "symbol": "601298.SS",
       "name": "Qingdao Port International Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 70168797184.0
     },
     {
       "symbol": "601318.SS",
       "name": "Ping An Insurance (Group) Company of China, Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 982520627200.0
     },
     {
       "symbol": "601319.SS",
       "name": "The People's Insurance Company (Group) of China Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 310894657536.0
     },
     {
       "symbol": "601328.SS",
       "name": "Bank of Communications Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 766997692416.0
     },
     {
       "symbol": "601336.SS",
       "name": "New China Life Insurance Company Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 162528378880.0
     },
     {
       "symbol": "601360.SS",
       "name": "360 Security Technology Inc.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 64395927552.0
     },
     {
       "symbol": "601377.SS",
       "name": "Industrial Securities Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 44734410752.0
     },
     {
       "symbol": "601390.SS",
       "name": "China Railway Group Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 107201822720.0
     },
     {
       "symbol": "601398.SS",
       "name": "Industrial and Commercial Bank of China Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 3111426457600.0
     },
     {
       "symbol": "601456.SS",
       "name": "Guolian Minsheng Securities Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 45059747840.0
     },
     {
       "symbol": "601600.SS",
       "name": "Aluminum Corporation of China Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 138883088384.0
     },
     {
       "symbol": "601601.SS",
       "name": "China Pacific Insurance (Group) Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 299385028608.0
     },
     {
       "symbol": "601607.SS",
       "name": "Shanghai Pharmaceuticals Holding Co., Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 59370872832.0
     },
     {
       "symbol": "601618.SS",
       "name": "Metallurgical Corporation of China Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 52349796352.0
     },
     {
       "symbol": "601628.SS",
       "name": "China Life Insurance Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 975697608704.0
     },
     {
       "symbol": "601633.SS",
       "name": "Great Wall Motor Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 104765841408.0
     },
     {
       "symbol": "601658.SS",
       "name": "Postal Savings Bank of China Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 673733279744.0
     },
     {
       "symbol": "601668.SS",
       "name": "China State Construction Engineering Corporation Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 195445440512.0
     },
     {
       "symbol": "601669.SS",
       "name": "Power Construction Corporation of China, Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 79240331264.0
     },
     {
       "symbol": "601688.SS",
       "name": "Huatai Securities Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 152915083264.0
     },
     {
       "symbol": "601689.SS",
       "name": "Ningbo Tuopu Group Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 91236368384.0
     },
     {
       "symbol": "601698.SS",
       "name": "China Satellite Communications Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 85839511552.0
     },
     {
       "symbol": "601728.SS",
       "name": "China Telecom Corporation Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 640548995072.0
     },
     {
       "symbol": "601766.SS",
       "name": "CRRC Corporation Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 193143357440.0
     },
     {
       "symbol": "601788.SS",
       "name": "Everbright Securities Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 61092937728.0
     },
     {
       "symbol": "601800.SS",
       "name": "China Communications Construction Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 105065340928.0
     },
     {
       "symbol": "601808.SS",
       "name": "China Oilfield Services Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 60837801984.0
     },
     {
       "symbol": "601816.SS",
       "name": "Beijing-Shanghai High-Speed Railway Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 262730891264.0
     },
     {
       "symbol": "601818.SS",
       "name": "China Everbright Bank Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 189664608256.0
     },
     {
       "symbol": "601825.SS",
       "name": "Shanghai Rural Commercial Bank Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 95865774080.0
     },
     {
       "symbol": "601838.SS",
       "name": "Bank of Chengdu Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 88286609408.0
     },
     {
       "symbol": "601857.SS",
       "name": "PetroChina Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 2300573646848.0
     },
     {
       "symbol": "601868.SS",
       "name": "China Energy Engineering Corporation Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 103079624704.0
     },
     {
       "symbol": "601872.SS",
       "name": "China Merchants Energy Shipping Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 123055964160.0
     },
     {
       "symbol": "601877.SS",
       "name": "Zhejiang Chint Electrics Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 48996491264.0
     },
     {
       "symbol": "601878.SS",
       "name": "Zheshang Securities Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 37685977088.0
     },
     {
       "symbol": "601881.SS",
       "name": "China Galaxy Securities Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 120606449664.0
     },
     {
       "symbol": "601888.SS",
       "name": "China Tourism Group Duty Free Corporation Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 108668764160.0
     },
     {
       "symbol": "601898.SS",
       "name": "China Coal Energy Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 188803350528.0
     },
     {
       "symbol": "601899.SS",
       "name": "Zijin Mining Group Company Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 659033948160.0
     },
     {
       "symbol": "601901.SS",
       "name": "Founder Securities Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 56389894144.0
     },
     {
       "symbol": "601916.SS",
       "name": "China Zheshang Bank Co., Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 81295327232.0
     },
     {
       "symbol": "601919.SS",
       "name": "COSCO SHIPPING Holdings Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 96316792832.0
     },
     {
       "symbol": "601939.SS",
       "name": "China Construction Bank Corporation",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 3026716196864.0
     },
     {
       "symbol": "601985.SS",
       "name": "China National Nuclear Power Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 194367619072.0
     },
     {
       "symbol": "601988.SS",
       "name": "Bank of China Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 2197488664576.0
     },
     {
       "symbol": "601995.SS",
       "name": "China International Capital Corporation Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 203915722752.0
     },
     {
       "symbol": "601998.SS",
       "name": "China CITIC Bank Corporation Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 525290307584.0
     },
     {
       "symbol": "603019.SS",
       "name": "Dawning Information Industry Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 114451898368.0
     },
     {
       "symbol": "603195.SS",
       "name": "Goneo Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 76502179840.0
     },
     {
       "symbol": "603259.SS",
       "name": "WuXi AppTec Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 474052001792.0
     },
     {
       "symbol": "603260.SS",
       "name": "Hoshine Silicon Industry Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 31151155200.0
     },
     {
       "symbol": "603288.SS",
       "name": "Foshan Haitian Flavouring and Food Company Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 208922050560.0
     },
     {
       "symbol": "603296.SS",
       "name": "Huaqin Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 104711675904.0
     },
     {
       "symbol": "603369.SS",
       "name": "Jiangsu King's Luck Brewery Joint-Stock Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 40408788992.0
     },
     {
       "symbol": "603392.SS",
       "name": "Beijing Wantai Biological Pharmacy Enterprise Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 24529219584.0
     },
     {
       "symbol": "603501.SS",
       "name": "OmniVision Integrated Circuits Group, Inc.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 103487569920.0
     },
     {
       "symbol": "603799.SS",
       "name": "Zhejiang Huayou Cobalt Co., Ltd",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 64001228800.0
     },
     {
       "symbol": "603893.SS",
       "name": "Rockchip Electronics Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 99074834432.0
     },
     {
       "symbol": "603986.SS",
       "name": "GigaDevice Semiconductor Inc.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 149401518080.0
     },
     {
       "symbol": "603993.SS",
       "name": "CMOC Group Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 268147949568.0
     },
     {
       "symbol": "605117.SS",
       "name": "Ningbo Deye Technology Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 80089440256.0
     },
     {
       "symbol": "605499.SS",
       "name": "Eastroc Beverage (Group) Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 88816091136.0
     },
     {
       "symbol": "688008.SS",
       "name": "Montage Technology Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 172645089280.0
     },
     {
       "symbol": "688009.SS",
       "name": "China Railway Signal & Communication Corporation Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 55702450176.0
     },
     {
       "symbol": "688012.SS",
       "name": "Advanced Micro-Fabrication Equipment Inc. China",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 246194225152.0
     },
     {
       "symbol": "688036.SS",
       "name": "Shenzhen Transsion Holdings Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 74199605248.0
     },
     {
       "symbol": "688041.SS",
       "name": "Hygon Information Technology Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 420889886720.0
     },
     {
       "symbol": "688047.SS",
       "name": "Loongson Technology Corporation Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 33603801088.0
     },
     {
       "symbol": "688082.SS",
       "name": "ACM Research (Shanghai), Inc.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 119375511552.0
     },
     {
       "symbol": "688111.SS",
       "name": "Beijing Kingsoft Office Software, Inc.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 100992524288.0
     },
     {
       "symbol": "688126.SS",
       "name": "National Silicon Industry Group Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 85930606592.0
     },
     {
       "symbol": "688169.SS",
       "name": "Beijing Roborock Technology Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 45056692224.0
     },
     {
       "symbol": "688187.SS",
       "name": "Zhuzhou CRRC Times Electric Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 65670209536.0
     },
     {
       "symbol": "688223.SS",
       "name": "Jinko Solar Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 38911262720.0
     },
     {
       "symbol": "688256.SS",
       "name": "Cambricon Technologies Corporation Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 565968633856.0
     },
     {
       "symbol": "688271.SS",
       "name": "Shanghai United Imaging Healthcare Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 98008866816.0
     },
     {
       "symbol": "688303.SS",
       "name": "Xinjiang Daqo New Energy Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 37296422912.0
     },
     {
       "symbol": "688396.SS",
       "name": "China Resources Microelectronics Limited",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 62239952896.0
     },
     {
       "symbol": "688472.SS",
       "name": "CSI Solar Co., Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 24518332416.0
     },
     {
       "symbol": "688506.SS",
       "name": "Sichuan Biokin Pharmaceutical Co.,Ltd.",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 98078179328.0
     },
     {
       "symbol": "688981.SS",
       "name": "Semiconductor Manufacturing International Corporation",
-      "currency": "CNY"
+      "currency": "CNY",
+      "market_cap": 991958532096.0
     }
   ]
 }

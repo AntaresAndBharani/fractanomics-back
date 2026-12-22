@@ -8,152 +8,182 @@
     {
       "symbol": "AAPL",
       "name": "Apple Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 5003139350528.0
     },
     {
       "symbol": "AMGN",
       "name": "Amgen Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 254982963200.0
     },
     {
       "symbol": "AMZN",
       "name": "Amazon.com, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 2943011782656.0
     },
     {
       "symbol": "AXP",
       "name": "American Express Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 200548679680.0
     },
     {
       "symbol": "BA",
       "name": "The Boeing Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 127671607296.0
     },
     {
       "symbol": "CAT",
       "name": "Caterpillar Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 261965791232.0
     },
     {
       "symbol": "CRM",
       "name": "Salesforce, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 123236728832.0
     },
     {
       "symbol": "CSCO",
       "name": "Cisco Systems, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 515869376512.0
     },
     {
       "symbol": "CVX",
       "name": "Chevron Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 406699769856.0
     },
     {
       "symbol": "DIS",
       "name": "The Walt Disney Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 224674217984.0
     },
     {
       "symbol": "GOOGL",
       "name": "Alphabet Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 3565259849728.0
     },
     {
       "symbol": "GS",
       "name": "The Goldman Sachs Group, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 234399252480.0
     },
     {
       "symbol": "HD",
       "name": "The Home Depot, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 326537150464.0
     },
     {
       "symbol": "HON",
       "name": "Honeywell International Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 72708423680.0
     },
     {
       "symbol": "IBM",
       "name": "International Business Machines Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 268499369984.0
     },
     {
       "symbol": "JNJ",
       "name": "Johnson & Johnson",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 614899253248.0
     },
     {
       "symbol": "JPM",
       "name": "JPMorgan Chase & Co.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 814578270208.0
     },
     {
       "symbol": "KO",
       "name": "The Coca-Cola Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 399904833536.0
     },
     {
       "symbol": "MCD",
       "name": "McDonald's Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 200598142976.0
     },
     {
       "symbol": "MMM",
       "name": "3M Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 95561383936.0
     },
     {
       "symbol": "MRK",
       "name": "Merck & Co., Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 338687754240.0
     },
     {
       "symbol": "MSFT",
       "name": "Microsoft Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 3430901874688.0
     },
     {
       "symbol": "NKE",
       "name": "NIKE, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 47878930432.0
     },
     {
       "symbol": "NVDA",
       "name": "NVIDIA Corporation",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 3264719880192.0
     },
     {
       "symbol": "PG",
       "name": "The Procter & Gamble Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 403039289344.0
     },
     {
       "symbol": "SHW",
       "name": "The Sherwin-Williams Company",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 82137522176.0
     },
     {
       "symbol": "TRV",
       "name": "The Travelers Companies, Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 78279262208.0
     },
     {
       "symbol": "UNH",
       "name": "UnitedHealth Group Incorporated",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 311215521792.0
     },
     {
       "symbol": "V",
       "name": "Visa Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 817812144128.0
     },
     {
       "symbol": "WMT",
       "name": "Walmart Inc.",
-      "currency": "USD"
+      "currency": "USD",
+      "market_cap": 965142773760.0
     }
   ]
 }

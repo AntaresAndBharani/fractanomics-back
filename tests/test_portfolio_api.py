@@ -536,12 +536,14 @@ async def test_portfolio_watchlists_roundtrip_and_invariants(tmp_path: Path) -> 
                 "id": "default",
                 "name": "Pinned",
                 "symbols": ["US500", "BTCUSD"],
+                "rules": [],
                 "is_default": True,
             },
             {
                 "id": "wl_macro-1",
                 "name": "Macro & Metals",
                 "symbols": ["XAUUSD", "XAGUSD", "NG=F"],
+                "rules": [],
                 "is_default": False,
             },
         ]
@@ -549,6 +551,55 @@ async def test_portfolio_watchlists_roundtrip_and_invariants(tmp_path: Path) -> 
         get_res = await client.get("/api/v1/portfolio", headers={"X-Portfolio-Key": VALID_KEY})
         assert get_res.status_code == 200
         assert get_res.json()["portfolio"]["watchlists"] == saved["watchlists"]
+
+        # Persist large watchlist (>100 symbols) and live index rules
+        rules_res = await client.put(
+            "/api/v1/portfolio",
+            headers={"X-Portfolio-Key": VALID_KEY, "If-Match": etag},
+            json={
+                **_portfolio_payload(),
+                "watchlists": [
+                    {
+                        "id": "default",
+                        "name": "Pinned",
+                        "symbols": [f"SYM{i}" for i in range(150)],
+                        "rules": [
+                            {
+                                "index_id": "US500",
+                                "mode": "top_pct",
+                                "value": 25,
+                                "excluded_symbols": ["tsla", "TSLA"],
+                            },
+                            {
+                                "index_id": "IBEX35",
+                                "mode": "all",
+                                "value": None,
+                                "excluded_symbols": [],
+                            },
+                        ],
+                        "is_default": True,
+                    }
+                ],
+            },
+        )
+        assert rules_res.status_code == 200
+        etag = rules_res.headers["etag"]
+        saved_rules_wl = rules_res.json()["portfolio"]["watchlists"][0]
+        assert len(saved_rules_wl["symbols"]) == 150
+        assert saved_rules_wl["rules"] == [
+            {
+                "index_id": "US500",
+                "mode": "top_pct",
+                "value": 25,
+                "excluded_symbols": ["TSLA"],
+            },
+            {
+                "index_id": "IBEX35",
+                "mode": "all",
+                "value": None,
+                "excluded_symbols": [],
+            },
+        ]
 
         # Reject duplicate watchlist id
         dup_id_res = await client.put(
@@ -592,7 +643,7 @@ async def test_portfolio_watchlists_roundtrip_and_invariants(tmp_path: Path) -> 
         )
         assert two_default_res.status_code == 422
 
-        # Reject blank name, bad id, extra field, >20 lists, >100 symbols
+        # Reject blank name, bad id, extra field, >20 lists, >1000 symbols, invalid rules
         for bad_watchlists in (
             [{"id": "a", "name": "   ", "symbols": [], "is_default": True}],
             [{"id": "bad id!", "name": "Valid", "symbols": [], "is_default": True}],
@@ -613,11 +664,50 @@ async def test_portfolio_watchlists_roundtrip_and_invariants(tmp_path: Path) -> 
                 {
                     "id": "a",
                     "name": "Big",
-                    "symbols": [f"SYM{i}" for i in range(101)],
+                    "symbols": [f"SYM{i}" for i in range(1001)],
                     "is_default": True,
                 }
             ],
             [{"id": "a", "name": "BadSym", "symbols": ["../bad"], "is_default": True}],
+            [
+                {
+                    "id": "a",
+                    "name": "BadRuleAllValue",
+                    "symbols": [],
+                    "rules": [{"index_id": "US500", "mode": "all", "value": 10}],
+                    "is_default": True,
+                }
+            ],
+            [
+                {
+                    "id": "a",
+                    "name": "BadRulePct",
+                    "symbols": [],
+                    "rules": [{"index_id": "US500", "mode": "top_pct", "value": 101}],
+                    "is_default": True,
+                }
+            ],
+            [
+                {
+                    "id": "a",
+                    "name": "BadRuleTopN",
+                    "symbols": [],
+                    "rules": [{"index_id": "US500", "mode": "top_n", "value": None}],
+                    "is_default": True,
+                }
+            ],
+            [
+                {
+                    "id": "a",
+                    "name": "DupRuleIdx",
+                    "symbols": [],
+                    "rules": [
+                        {"index_id": "US500", "mode": "top_n", "value": 5},
+                        {"index_id": "US500", "mode": "top_n", "value": 10},
+                    ],
+                    "is_default": True,
+                }
+            ],
         ):
             bad_res = await client.put(
                 "/api/v1/portfolio",

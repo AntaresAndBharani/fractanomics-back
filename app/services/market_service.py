@@ -94,6 +94,7 @@ def _spec_to_catalog_item(spec: InstrumentSpec, *, curated: bool = True) -> Cata
         curated=curated,
         indices=list(spec.indices),
         country=spec.country,
+        market_cap=spec.market_cap,
     )
 
 

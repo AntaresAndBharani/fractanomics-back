@@ -8,177 +8,212 @@
     {
       "symbol": "ACS.MC",
       "name": "ACS, Actividades de Construcción y Servicios, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 22461857792.0
     },
     {
       "symbol": "ACX.MC",
       "name": "Acerinox, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 3842028032.0
     },
     {
       "symbol": "AENA.MC",
       "name": "Aena S.M.E., S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 42360000512.0
     },
     {
       "symbol": "AMS.MC",
       "name": "Amadeus IT Group, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 26190694400.0
     },
     {
       "symbol": "ANA.MC",
       "name": "Acciona, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 9794944000.0
     },
     {
       "symbol": "ANE.MC",
       "name": "Corporación Acciona Energías Renovables, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 6309241344.0
     },
     {
       "symbol": "BBVA.MC",
       "name": "Banco Bilbao Vizcaya Argentaria, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 117397577728.0
     },
     {
       "symbol": "BKT.MC",
       "name": "Bankinter, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 11772920832.0
     },
     {
       "symbol": "CABK.MC",
       "name": "CaixaBank, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 74656104448.0
     },
     {
       "symbol": "CLNX.MC",
       "name": "Cellnex Telecom, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 17357590528.0
     },
     {
       "symbol": "COL.MC",
       "name": "Colonial SFL, Socimi S. A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 3158631168.0
     },
     {
       "symbol": "ELE.MC",
       "name": "Endesa, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 44620570624.0
     },
     {
       "symbol": "ENG.MC",
       "name": "Enagás, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 4617687040.0
     },
     {
       "symbol": "FDR.MC",
       "name": "Fluidra, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 3502872832.0
     },
     {
       "symbol": "FER.MC",
       "name": "Ferrovial N.V.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 41293045760.0
     },
     {
       "symbol": "GRF.MC",
       "name": "Grifols, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 6605036544.0
     },
     {
       "symbol": "IAG.MC",
       "name": "International Consolidated Airlines Group S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 23614980096.0
     },
     {
       "symbol": "IBE.MC",
       "name": "Iberdrola, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 157191258112.0
     },
     {
       "symbol": "IDR.MC",
       "name": "Indra Sistemas, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 12310996992.0
     },
     {
       "symbol": "ITX.MC",
       "name": "Industria de Diseño Textil, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 184034754560.0
     },
     {
       "symbol": "LOG.MC",
       "name": "Logista Integral, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 4919281664.0
     },
     {
       "symbol": "MAP.MC",
       "name": "Mapfre, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 12430749696.0
     },
     {
       "symbol": "MRL.MC",
       "name": "MERLIN Properties SOCIMI, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 7002958336.0
     },
     {
       "symbol": "MTS.MC",
       "name": "ArcelorMittal S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 42469285888.0
     },
     {
       "symbol": "NTGY.MC",
       "name": "Naturgy Energy Group, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 29181399040.0
     },
     {
       "symbol": "PUIG.MC",
       "name": "Puig Brands, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 12020653056.0
     },
     {
       "symbol": "RED.MC",
       "name": "Redeia Corporación, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 9140754432.0
     },
     {
       "symbol": "REP.MC",
       "name": "Repsol, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 29221156864.0
     },
     {
       "symbol": "ROVI.MC",
       "name": "Laboratorios Farmaceuticos Rovi, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 3569790208.0
     },
     {
       "symbol": "SAB.MC",
       "name": "Banco de Sabadell, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 15987594240.0
     },
     {
       "symbol": "SAN.MC",
       "name": "Banco Santander, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 152471912448.0
     },
     {
       "symbol": "SCYR.MC",
       "name": "Sacyr, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 3600353280.0
     },
     {
       "symbol": "SLR.MC",
       "name": "Solaria Energía y Medio Ambiente, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 1864769280.0
     },
     {
       "symbol": "TEF.MC",
       "name": "Telefónica, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 20728860672.0
     },
     {
       "symbol": "UNI.MC",
       "name": "Unicaja Banco, S.A.",
-      "currency": "EUR"
+      "currency": "EUR",
+      "market_cap": 7909143040.0
     }
   ]
 }

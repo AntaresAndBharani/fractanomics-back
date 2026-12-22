@@ -94,3 +94,12 @@ def test_multi_index_deduplication_and_uk_currency_normalization() -> None:
     assert san is not None
     assert san.currency == "EUR"
     assert "IBEX35" in san.indices
+
+
+def test_constituent_market_cap_coverage() -> None:
+    for idx_sym in CURATED_INDEX_ORDER:
+        constituents = get_index_constituents(idx_sym)
+        with_mc = [c for c in constituents if c.market_cap is not None and c.market_cap > 0]
+        assert len(with_mc) >= int(len(constituents) * 0.9), (
+            f"{idx_sym} has only {len(with_mc)}/{len(constituents)} constituents with market_cap"
+        )
