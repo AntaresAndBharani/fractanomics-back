@@ -103,7 +103,7 @@ def is_bundle_fresh(
 
 def _encode_bundle_gzip(bundle: CandleBundleResponse) -> bytes:
     raw = bundle.model_dump_json().encode("utf-8")
-    return gzip.compress(raw, compresslevel=6)
+    return gzip.compress(raw, compresslevel=5)
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,6 +198,7 @@ class MarketService:
         ondemand_history_ttl_seconds: int = 86400,
         ondemand_http_timeout_seconds: float = 15.0,
         bundle_build_concurrency: int = 24,
+        bundle_part_size: int = 75,
         bundle_sync_window_end_hour_utc: int = 2,
         bundle_sync_window_ttl_seconds: int = 1800,
         bundle_refresh_cooldown_seconds: int = 60,
@@ -219,6 +220,7 @@ class MarketService:
         self._ondemand_history_ttl_seconds = ondemand_history_ttl_seconds
         self._ondemand_http_timeout_seconds = ondemand_http_timeout_seconds
         self._bundle_build_concurrency = max(1, bundle_build_concurrency)
+        self._bundle_part_size = max(1, bundle_part_size)
         self._bundle_sync_window_end_hour_utc = min(23, max(0, bundle_sync_window_end_hour_utc))
         self._bundle_sync_window_ttl_seconds = max(60, bundle_sync_window_ttl_seconds)
         self._bundle_refresh_cooldown_seconds = max(0, bundle_refresh_cooldown_seconds)
@@ -999,15 +1001,32 @@ class MarketService:
         self,
         scope: str,
         *,
+        part: int = 0,
         force_refresh: bool = False,
     ) -> BundleBlob:
-        """Return a pre-gzipped 1D market bundle built only from persisted snapshots."""
+        """Return a pre-gzipped 1D market bundle (or bounded part) from persisted snapshots."""
         try:
-            canonical_scope, specs = resolve_bundle_scope(scope)
+            canonical_scope, all_specs = resolve_bundle_scope(scope)
         except ValueError as exc:
             raise BundleScopeNotFoundError(str(exc)) from exc
 
-        lock = self._bundle_locks.setdefault(canonical_scope, asyncio.Lock())
+        total_scope_symbols = len(all_specs)
+        total_parts = max(
+            1, (total_scope_symbols + self._bundle_part_size - 1) // self._bundle_part_size
+        )
+        if part < 0 or part >= total_parts:
+            raise BundleScopeNotFoundError(
+                f"Invalid bundle part {part} for scope '{canonical_scope}' "
+                f"(valid range: 0..{total_parts - 1})."
+            )
+
+        start = part * self._bundle_part_size
+        specs = all_specs[start : start + self._bundle_part_size]
+        storage_key = (
+            canonical_scope if total_parts == 1 else f"{canonical_scope}__p{part}of{total_parts}"
+        )
+
+        lock = self._bundle_locks.setdefault(storage_key, asyncio.Lock())
         async with lock:
             now_utc = self._utc_clock()
             if now_utc.tzinfo is None:
@@ -1015,7 +1034,7 @@ class MarketService:
             else:
                 now_utc = now_utc.astimezone(UTC)
 
-            existing = await self._load_bundle_safe(canonical_scope)
+            existing = await self._load_bundle_safe(storage_key)
             if existing is not None:
                 fresh = is_bundle_fresh(
                     existing.updated_at,
@@ -1026,7 +1045,7 @@ class MarketService:
                 if not force_refresh and fresh:
                     return existing
                 if force_refresh and self._bundle_refresh_cooldown_seconds > 0:
-                    last_forced = self._bundle_last_forced_rebuild.get(canonical_scope)
+                    last_forced = self._bundle_last_forced_rebuild.get(storage_key)
                     now_mono = self._monotonic_clock()
                     if (
                         last_forced is not None
@@ -1077,11 +1096,12 @@ class MarketService:
                 if existing is not None:
                     logger.warning(
                         "All snapshot reads missed for bundle '%s'; serving prior cached bundle",
-                        canonical_scope,
+                        storage_key,
                     )
                     return existing
                 raise HistoryUnavailableError(
-                    f"No persisted 1D snapshots are available for bundle scope '{canonical_scope}'."
+                    f"No persisted 1D snapshots are available for bundle scope "
+                    f"'{canonical_scope}' (part {part})."
                 )
 
             bundle = CandleBundleResponse(
@@ -1089,23 +1109,26 @@ class MarketService:
                 trading_day_utc=now_utc.strftime("%Y-%m-%d"),
                 built_at=now_utc,
                 symbol_count=len(assets),
+                part=part,
+                total_parts=total_parts,
+                total_scope_symbols=total_scope_symbols,
                 missing_symbols=missing_symbols,
                 assets=assets,
             )
             payload_gz = await asyncio.to_thread(_encode_bundle_gzip, bundle)
 
             if force_refresh:
-                self._bundle_last_forced_rebuild[canonical_scope] = self._monotonic_clock()
+                self._bundle_last_forced_rebuild[storage_key] = self._monotonic_clock()
 
             valid_ratio = (len(assets) / len(specs)) if specs else 1.0
             if valid_ratio >= _BUNDLE_MIN_VALID_RATIO_TO_CACHE:
-                saved = await self._save_bundle_safe(canonical_scope, payload_gz, now_utc)
+                saved = await self._save_bundle_safe(storage_key, payload_gz, now_utc)
                 if saved is not None:
                     return saved
             else:
                 logger.warning(
                     "Skipping persistent write for degraded bundle '%s' (%d/%d assets present)",
-                    canonical_scope,
+                    storage_key,
                     len(assets),
                     len(specs),
                 )

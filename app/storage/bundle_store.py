@@ -23,7 +23,7 @@ from app.storage.gcs_auth import (
 )
 
 _DEFAULT_STORAGE_BASE_URL = "https://storage.googleapis.com"
-_BUNDLE_SCOPE_RE = re.compile(r"^(index:[A-Z0-9_-]{1,32}|tab:[a-z_]{1,32})$")
+_BUNDLE_SCOPE_RE = re.compile(r"^(index:[A-Z0-9_-]{1,32}|tab:[a-z_]{1,32})(__p\d{1,3}of\d{1,3})?$")
 
 
 class BundleStoreError(Exception):

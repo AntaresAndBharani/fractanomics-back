@@ -118,8 +118,11 @@ def test_is_bundle_fresh_utc_window() -> None:
 
 
 def test_encode_compact_candle_flags() -> None:
-    plain = Candle(time=1, open=2, high=3, low=1, close=2.5, volume=10)
-    assert encode_compact_candle(plain) == [1, 2, 3, 1, 2.5, 10]
+    plain = Candle(time=1, open=86.4000015258789, high=3, low=1, close=2.5, volume=10.4)
+    assert encode_compact_candle(plain) == [1, 86.4, 3, 1, 2.5, 10]
+
+    sub_cent = Candle(time=1, open=0.000123456, high=0.0002, low=0.0001, close=0.00015, volume=0.5)
+    assert encode_compact_candle(sub_cent) == [1, 0.00012346, 0.0002, 0.0001, 0.00015, 0.5]
 
     flagged = Candle(
         time=1,
@@ -270,3 +273,41 @@ def test_bundle_endpoint_gzip_etag_304_and_errors() -> None:
         )
         assert res_304.status_code == 304
         assert res_304.headers["etag"] == etag
+
+
+def test_bundle_multipart_slicing_and_bounds() -> None:
+    _, specs = resolve_bundle_scope("tab:crypto_etfs")
+    snaps = {s.symbol.upper(): _make_snapshot(s.symbol) for s in specs}
+    bundle_store = _FakeBundleStore()
+    app = create_app(
+        settings=Settings(app_env="test", bundle_part_size=5),
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(500))),
+        candle_store=_FakeCandleStore(snaps),
+        bundle_store=bundle_store,
+    )
+    expected_parts = (len(specs) + 4) // 5
+
+    with TestClient(app) as client:
+        seen_symbols: set[str] = set()
+        for part in range(expected_parts):
+            res = client.get(
+                "/api/v1/markets/candles/bundle",
+                params={"scope": "tab:crypto_etfs", "part": part},
+            )
+            assert res.status_code == 200
+            body = res.json()
+            assert body["part"] == part
+            assert body["total_parts"] == expected_parts
+            assert body["total_scope_symbols"] == len(specs)
+            seen_symbols.update(body["assets"].keys())
+        assert seen_symbols == {s.symbol for s in specs}
+        assert set(bundle_store.blobs.keys()) == {
+            f"tab:crypto_etfs__p{p}of{expected_parts}" for p in range(expected_parts)
+        }
+
+        oob = client.get(
+            "/api/v1/markets/candles/bundle",
+            params={"scope": "tab:crypto_etfs", "part": expected_parts},
+        )
+        assert oob.status_code == 404
+        assert oob.json()["detail"]["code"] == "INVALID_BUNDLE_SCOPE"

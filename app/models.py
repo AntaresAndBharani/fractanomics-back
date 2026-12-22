@@ -158,22 +158,30 @@ CANDLE_FLAG_BITS: dict[CandleFlag, int] = {
 }
 
 
+def _compact_price(value: float) -> float:
+    return round(value, 4) if abs(value) >= 1.0 else round(value, 8)
+
+
+def _compact_volume(value: float) -> int | float:
+    return int(round(value)) if abs(value) >= 1.0 else round(value, 6)
+
+
 def encode_compact_candle(candle: Candle) -> list[int | float]:
     """Encode a candle as `[t, o, h, l, c, v]` (or with trailing flag bitmask when non-empty)."""
     mask = 0
     for flag in candle.flags:
         mask |= CANDLE_FLAG_BITS.get(flag, 0)
+    base: list[int | float] = [
+        candle.time,
+        _compact_price(candle.open),
+        _compact_price(candle.high),
+        _compact_price(candle.low),
+        _compact_price(candle.close),
+        _compact_volume(candle.volume),
+    ]
     if mask:
-        return [
-            candle.time,
-            candle.open,
-            candle.high,
-            candle.low,
-            candle.close,
-            candle.volume,
-            mask,
-        ]
-    return [candle.time, candle.open, candle.high, candle.low, candle.close, candle.volume]
+        base.append(mask)
+    return base
 
 
 class CandleBundleAsset(BaseModel):
@@ -198,6 +206,9 @@ class CandleBundleResponse(BaseModel):
     trading_day_utc: str
     built_at: datetime
     symbol_count: int
+    part: int = 0
+    total_parts: int = 1
+    total_scope_symbols: int | None = None
     missing_symbols: list[str] = Field(default_factory=list)
     assets: dict[str, CandleBundleAsset]
 

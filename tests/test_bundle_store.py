@@ -28,6 +28,9 @@ def test_bundle_object_key_validation_and_sanitization() -> None:
     assert _bundle_object_key("", "index:IBEX35") == (
         "candles-ondemand/bundles/1D/index__IBEX35.json.gz"
     )
+    assert _bundle_object_key("cert", "index:US500__p0of7") == (
+        "cert/candles-ondemand/bundles/1D/index__US500__p0of7.json.gz"
+    )
 
     for bad in ("../evil", "index:US500/../../etc", "tab:UPPER", "unknown:foo", "index:"):
         with pytest.raises(ValueError):
