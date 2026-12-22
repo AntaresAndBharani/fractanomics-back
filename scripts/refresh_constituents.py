@@ -490,7 +490,12 @@ async def _fetch_market_caps(
                 continue
             try:
                 data = resp.json()
-                quotes = data.get("quoteResponse", {}).get("result") or []
+                if not isinstance(data, dict):
+                    break
+                quote_response = data.get("quoteResponse")
+                if not isinstance(quote_response, dict):
+                    break
+                quotes = quote_response.get("result") or []
                 for q in quotes:
                     if not isinstance(q, dict):
                         continue
@@ -552,6 +557,28 @@ async def _run(
                     items_list = kept
                 else:
                     items_list = [dict(x) for x in fetched_items]
+                # Carry forward previously enriched market_cap so a failed or skipped
+                # Yahoo enrichment never strips existing values from the registry.
+                previous_caps: dict[str, float] = {}
+                if out_path.is_file():
+                    try:
+                        prev_payload = json.loads(out_path.read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        prev_payload = {}
+                    prev_items = (
+                        prev_payload.get("constituents") if isinstance(prev_payload, dict) else None
+                    )
+                    for prev in prev_items if isinstance(prev_items, list) else []:
+                        if not isinstance(prev, dict) or not prev.get("symbol"):
+                            continue
+                        prev_mc = _parse_market_cap(prev.get("market_cap"))
+                        if prev_mc is not None:
+                            previous_caps[str(prev["symbol"])] = prev_mc
+                for entry in items_list:
+                    if _parse_market_cap(entry.get("market_cap")) is None:
+                        carried = previous_caps.get(str(entry.get("symbol")))
+                        if carried is not None:
+                            entry["market_cap"] = carried
                 payload = {
                     "index": meta.index,
                     "name": meta.name,
