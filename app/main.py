@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import gzip
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -28,6 +30,7 @@ from app.providers.base import MarketDataProvider
 from app.providers.binance import BinanceProvider
 from app.providers.yahoo import YahooFinanceProvider
 from app.services.market_service import (
+    BundleScopeNotFoundError,
     HistoryUnavailableError,
     MarketService,
     SymbolNotFoundError,
@@ -42,11 +45,13 @@ from app.services.portfolio_service import (
     validate_and_hash_key,
 )
 from app.storage import (
+    BundleStore,
     CandleStore,
     GcsTokenProvider,
     PortfolioConflictError,
     PortfolioStore,
     PortfolioStoreError,
+    build_bundle_store,
     build_candle_store,
     build_ondemand_candle_store,
     build_portfolio_store,
@@ -67,11 +72,30 @@ def _require_portfolio_key_hash(
         ) from exc
 
 
+def _etag_matches(if_none_match: str | None, current_etag: str) -> bool:
+    if not if_none_match:
+        return False
+    target = current_etag.strip()
+    if target.startswith("W/"):
+        target = target[2:].strip()
+    target = target.strip('"')
+    for candidate in if_none_match.split(","):
+        cleaned = candidate.strip()
+        if cleaned == "*":
+            return True
+        if cleaned.startswith("W/"):
+            cleaned = cleaned[2:].strip()
+        if cleaned.strip('"') == target:
+            return True
+    return False
+
+
 def create_app(
     settings: Settings | None = None,
     http_client: httpx.AsyncClient | None = None,
     candle_store: CandleStore | None = None,
     ondemand_candle_store: CandleStore | None = None,
+    bundle_store: BundleStore | None = None,
     portfolio_store: PortfolioStore | None = None,
 ) -> FastAPI:
     """Create and configure the Fractanomics FastAPI application."""
@@ -98,15 +122,17 @@ def create_app(
         if candle_store is not None
         else build_ondemand_candle_store(cfg, client, token_provider=token_provider)
     )
+    b_store = bundle_store or build_bundle_store(cfg, client, token_provider=token_provider)
     pf_store = portfolio_store or build_portfolio_store(cfg, client, token_provider=token_provider)
     logger.info(
         "Initialized stores: candle=%s (bucket=%s, prefix=%s), "
-        "ondemand=%s (prefix=%s), portfolio=%s (bucket=%s, prefix=%s)",
+        "ondemand=%s (prefix=%s), bundle=%s, portfolio=%s (bucket=%s, prefix=%s)",
         type(store).__name__,
         cfg.history_gcs_bucket or "<none>",
         cfg.history_gcs_prefix,
         type(ondemand_store).__name__,
         cfg.effective_ondemand_gcs_prefix,
+        type(b_store).__name__,
         type(pf_store).__name__,
         cfg.effective_portfolio_gcs_bucket or "<none>",
         cfg.effective_portfolio_gcs_prefix,
@@ -115,6 +141,7 @@ def create_app(
         providers=providers,
         candle_store=store,
         ondemand_candle_store=ondemand_store,
+        bundle_store=b_store,
         quote_ttl_seconds=cfg.quote_ttl_seconds,
         quote_concurrency=cfg.quote_concurrency,
         history_cache_ttl_seconds=cfg.history_cache_ttl_seconds,
@@ -126,6 +153,10 @@ def create_app(
         search_cache_ttl_seconds=cfg.search_cache_ttl_seconds,
         ondemand_history_ttl_seconds=cfg.ondemand_history_ttl_seconds,
         ondemand_http_timeout_seconds=cfg.ondemand_http_timeout_seconds,
+        bundle_build_concurrency=cfg.bundle_build_concurrency,
+        bundle_sync_window_end_hour_utc=cfg.bundle_sync_window_end_hour_utc,
+        bundle_sync_window_ttl_seconds=cfg.bundle_sync_window_ttl_seconds,
+        bundle_refresh_cooldown_seconds=cfg.bundle_refresh_cooldown_seconds,
     )
     portfolio_service = PortfolioService(store=pf_store)
 
@@ -155,7 +186,7 @@ def create_app(
         allow_credentials=False,
         allow_methods=["GET", "PUT", "OPTIONS"],
         allow_headers=["*"],
-        expose_headers=["ETag"],
+        expose_headers=["ETag", "X-Bundle-Built-At"],
         max_age=600,
     )
 
@@ -194,6 +225,60 @@ def create_app(
         limit: Annotated[int, Query(ge=1, le=30, description="Max results")] = 15,
     ) -> MarketSearchResponse:
         return await market_service.search_markets(q, limit=limit)
+
+    @app.get("/api/v1/markets/candles/bundle", tags=["markets"])
+    async def get_market_candles_bundle(
+        request: Request,
+        scope: Annotated[
+            str,
+            Query(
+                min_length=3,
+                max_length=64,
+                description="Curated market bundle scope (e.g. index:US500, tab:indices)",
+            ),
+        ],
+        refresh: Annotated[
+            bool,
+            Query(description="Bypass cached bundle (rate-limited per scope)"),
+        ] = False,
+        if_none_match: Annotated[str | None, Header(alias="If-None-Match")] = None,
+    ) -> Response:
+        try:
+            blob = await market_service.get_candles_bundle(scope=scope, force_refresh=refresh)
+        except BundleScopeNotFoundError as exc:
+            raise HTTPException(
+                status_code=404,
+                detail={"code": "INVALID_BUNDLE_SCOPE", "message": str(exc)},
+            ) from exc
+        except HistoryUnavailableError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail={"code": "HISTORY_UNAVAILABLE", "message": str(exc)},
+            ) from exc
+
+        base_headers = {
+            "ETag": blob.etag,
+            "Vary": "Accept-Encoding",
+            "Cache-Control": "no-store" if refresh else "public, max-age=300",
+            "X-Bundle-Built-At": blob.updated_at.isoformat(),
+        }
+        if not refresh and _etag_matches(if_none_match, blob.etag):
+            return Response(status_code=304, headers=base_headers)
+
+        accept_encoding = request.headers.get("accept-encoding", "").lower()
+        if "gzip" in accept_encoding:
+            return Response(
+                content=blob.payload_gz,
+                media_type="application/json",
+                headers={**base_headers, "Content-Encoding": "gzip"},
+            )
+
+        plain_bytes = await asyncio.to_thread(gzip.decompress, blob.payload_gz)
+        return Response(
+            content=plain_bytes,
+            media_type="application/json",
+            headers=base_headers,
+        )
 
     @app.get("/api/v1/markets", response_model=MarketsResponse, tags=["markets"])
     async def list_markets(

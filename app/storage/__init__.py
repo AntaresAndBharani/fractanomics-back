@@ -1,3 +1,12 @@
+from app.storage.bundle_store import (
+    BundleBlob,
+    BundleStore,
+    BundleStoreError,
+    GcsBundleStore,
+    LocalFileBundleStore,
+    NullBundleStore,
+    build_bundle_store,
+)
 from app.storage.candle_store import (
     CandleStore,
     CandleStoreError,
@@ -20,20 +29,27 @@ from app.storage.portfolio_store import (
 )
 
 __all__ = [
+    "BundleBlob",
+    "BundleStore",
+    "BundleStoreError",
     "CandleStore",
     "CandleStoreError",
+    "GcsBundleStore",
     "GcsCandleStore",
     "GcsPortfolioStore",
     "GcsTokenError",
     "GcsTokenProvider",
+    "LocalFileBundleStore",
     "LocalFileCandleStore",
     "LocalFilePortfolioStore",
+    "NullBundleStore",
     "NullCandleStore",
     "NullPortfolioStore",
     "PortfolioConflictError",
     "PortfolioStore",
     "PortfolioStoreError",
     "StoredPortfolio",
+    "build_bundle_store",
     "build_candle_store",
     "build_ondemand_candle_store",
     "build_portfolio_store",

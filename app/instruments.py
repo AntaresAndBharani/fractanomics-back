@@ -486,3 +486,54 @@ def find_curated_by_upstream(upstream_symbol: str) -> InstrumentSpec | None:
 def get_index_constituents(index_symbol: str) -> tuple[InstrumentSpec, ...]:
     """Return curated constituent stocks belonging to `index_symbol`."""
     return tuple(_BY_INDEX.get(index_symbol.strip().upper(), ()))
+
+
+BUNDLE_ASSET_CLASS_GROUPS: tuple[CatalogGroup, ...] = (
+    "indices",
+    "crypto",
+    "commodities",
+    "etfs",
+    "crypto_etfs",
+)
+
+
+def resolve_bundle_scope(raw_scope: str) -> tuple[str, tuple[InstrumentSpec, ...]]:
+    """Resolve a curated market bundle scope (e.g. `index:US500`, `tab:indices`).
+
+    Returns `(canonical_scope, specs)`. Raises `ValueError` for unknown or invalid scopes.
+    """
+    cleaned = raw_scope.strip()
+    prefix, sep, rest = cleaned.partition(":")
+    if not sep:
+        raise ValueError(
+            f"Invalid bundle scope '{raw_scope}'. Expected 'index:<INDEX>' or 'tab:<GROUP>'."
+        )
+
+    prefix_low = prefix.strip().lower()
+    target = rest.strip()
+    if not target:
+        raise ValueError(f"Invalid bundle scope '{raw_scope}'. Missing scope target.")
+
+    if prefix_low == "index":
+        index_key = target.upper()
+        if index_key not in _BY_INDEX or index_key not in CURATED_INDEX_ORDER:
+            raise ValueError(f"Unknown index bundle scope '{raw_scope}'.")
+        deduped: list[InstrumentSpec] = []
+        seen: set[str] = set()
+        for spec in _BY_INDEX[index_key]:
+            sym = spec.symbol.upper()
+            if sym not in seen:
+                seen.add(sym)
+                deduped.append(spec)
+        return f"index:{index_key}", tuple(deduped)
+
+    if prefix_low in ("tab", "group"):
+        group_key = target.lower()
+        if group_key not in BUNDLE_ASSET_CLASS_GROUPS:
+            raise ValueError(f"Unknown group bundle scope '{raw_scope}'.")
+        specs = tuple(spec for spec in CORE_INSTRUMENTS if spec.group == group_key)
+        return f"tab:{group_key}", specs
+
+    raise ValueError(
+        f"Invalid bundle scope '{raw_scope}'. Expected 'index:<INDEX>' or 'tab:<GROUP>'."
+    )
