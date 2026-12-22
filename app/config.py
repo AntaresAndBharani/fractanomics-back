@@ -61,6 +61,10 @@ class Settings(BaseSettings):
     derived_cache_max_entries: int = 320
     quote_cache_max_entries: int = 2048
     search_cache_ttl_seconds: int = 300
+    bundle_build_concurrency: int = 24
+    bundle_sync_window_end_hour_utc: int = 2
+    bundle_sync_window_ttl_seconds: int = 1800
+    bundle_refresh_cooldown_seconds: int = 60
     sync_http_timeout_seconds: float = 30.0
     sync_concurrency: int = 6
     sync_request_delay_seconds: float = 0.0

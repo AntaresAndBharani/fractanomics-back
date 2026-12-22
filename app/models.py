@@ -152,6 +152,56 @@ class CandlesResponse(BaseModel):
     candles: list[Candle]
 
 
+CANDLE_FLAG_BITS: dict[CandleFlag, int] = {
+    "synthetic_ohlc": 1,
+    "roll_suspect": 2,
+}
+
+
+def encode_compact_candle(candle: Candle) -> list[int | float]:
+    """Encode a candle as `[t, o, h, l, c, v]` (or with trailing flag bitmask when non-empty)."""
+    mask = 0
+    for flag in candle.flags:
+        mask |= CANDLE_FLAG_BITS.get(flag, 0)
+    if mask:
+        return [
+            candle.time,
+            candle.open,
+            candle.high,
+            candle.low,
+            candle.close,
+            candle.volume,
+            mask,
+        ]
+    return [candle.time, candle.open, candle.high, candle.low, candle.close, candle.volume]
+
+
+class CandleBundleAsset(BaseModel):
+    """Compact 1D full-history entry stored inside a market candle bundle."""
+
+    name: str
+    category: str
+    provider: str
+    upstream_symbol: str
+    decimals: int
+    currency: str = "USD"
+    updated_at: datetime
+    c: list[list[int | float]]
+
+
+class CandleBundleResponse(BaseModel):
+    """Compact 1D market candle bundle returned by GET /api/v1/markets/candles/bundle."""
+
+    schema_version: Literal[1] = 1
+    scope: str
+    interval: Literal["1D"] = "1D"
+    trading_day_utc: str
+    built_at: datetime
+    symbol_count: int
+    missing_symbols: list[str] = Field(default_factory=list)
+    assets: dict[str, CandleBundleAsset]
+
+
 class HealthResponse(BaseModel):
     """Liveness/readiness health payload."""
 

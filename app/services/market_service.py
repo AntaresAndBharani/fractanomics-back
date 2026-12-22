@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import asyncio
+import gzip
+import hashlib
 import logging
+import time
 from collections import OrderedDict
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -15,11 +18,14 @@ from app.instruments import (
     InstrumentSpec,
     find_curated_by_upstream,
     get_instrument,
+    resolve_bundle_scope,
     validate_dynamic_symbol,
 )
 from app.models import (
     CURRENT_SCHEMA_VERSION,
     Candle,
+    CandleBundleAsset,
+    CandleBundleResponse,
     CandlesResponse,
     CatalogInstrument,
     CatalogResponse,
@@ -29,6 +35,7 @@ from app.models import (
     MarketSearchResponse,
     MarketsResponse,
     SearchResultItem,
+    encode_compact_candle,
 )
 from app.providers.base import MarketDataProvider, ProviderError, QuoteSnapshot
 from app.providers.binance import BinanceProvider
@@ -44,15 +51,28 @@ from app.providers.resample import (
     resample_daily_candles,
 )
 from app.providers.yahoo import UnsupportedInstrumentError, YahooFinanceProvider
-from app.storage import CandleStore, CandleStoreError, NullCandleStore
+from app.storage import (
+    BundleBlob,
+    BundleStore,
+    BundleStoreError,
+    CandleStore,
+    CandleStoreError,
+    NullBundleStore,
+    NullCandleStore,
+)
 
 logger = logging.getLogger(__name__)
 
 _BINANCE_CATALOG_TTL_SECONDS = 21_600  # 6 hours
+_BUNDLE_MIN_VALID_RATIO_TO_CACHE = 0.5
 
 
 class SymbolNotFoundError(Exception):
     """Raised when a requested instrument symbol is invalid or disallowed."""
+
+
+class BundleScopeNotFoundError(Exception):
+    """Raised when a requested market candle bundle scope is invalid or unknown."""
 
 
 class UpstreamUnavailableError(Exception):
@@ -61,6 +81,29 @@ class UpstreamUnavailableError(Exception):
 
 class HistoryUnavailableError(Exception):
     """Raised when persistent 1D history snapshot has not been synced for an instrument."""
+
+
+def is_bundle_fresh(
+    built_at: datetime,
+    now_utc: datetime,
+    *,
+    sync_end_hour_utc: int = 2,
+    sync_window_ttl_seconds: int = 1800,
+) -> bool:
+    """Return True if a stored market bundle is still fresh under the UTC daily sync window."""
+    built_utc = (
+        built_at.replace(tzinfo=UTC) if built_at.tzinfo is None else built_at.astimezone(UTC)
+    )
+    now = now_utc.replace(tzinfo=UTC) if now_utc.tzinfo is None else now_utc.astimezone(UTC)
+    cutoff_today = now.replace(hour=sync_end_hour_utc, minute=0, second=0, microsecond=0)
+    if now >= cutoff_today:
+        return built_utc >= cutoff_today
+    return (now - built_utc).total_seconds() < sync_window_ttl_seconds
+
+
+def _encode_bundle_gzip(bundle: CandleBundleResponse) -> bytes:
+    raw = bundle.model_dump_json().encode("utf-8")
+    return gzip.compress(raw, compresslevel=6)
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,6 +185,7 @@ class MarketService:
         providers: dict[str, MarketDataProvider],
         candle_store: CandleStore | None = None,
         ondemand_candle_store: CandleStore | None = None,
+        bundle_store: BundleStore | None = None,
         quote_ttl_seconds: int = 60,
         quote_concurrency: int = 12,
         history_cache_ttl_seconds: int = 600,
@@ -153,12 +197,19 @@ class MarketService:
         search_cache_ttl_seconds: int = 300,
         ondemand_history_ttl_seconds: int = 86400,
         ondemand_http_timeout_seconds: float = 15.0,
+        bundle_build_concurrency: int = 24,
+        bundle_sync_window_end_hour_utc: int = 2,
+        bundle_sync_window_ttl_seconds: int = 1800,
+        bundle_refresh_cooldown_seconds: int = 60,
+        utc_clock: Callable[[], datetime] | None = None,
+        monotonic_clock: Callable[[], float] | None = None,
         quote_cache: TtlStaleCache[ResolvedQuote] | None = None,
         daily_cache: TtlStaleCache[DailyHistorySnapshot] | None = None,
     ) -> None:
         self._providers = providers
         self._candle_store: CandleStore = candle_store or NullCandleStore()
         self._ondemand_candle_store: CandleStore = ondemand_candle_store or NullCandleStore()
+        self._bundle_store: BundleStore = bundle_store or NullBundleStore()
         self._quote_ttl_seconds = quote_ttl_seconds
         self._quote_semaphore = asyncio.Semaphore(max(1, quote_concurrency))
         self._history_cache_ttl_seconds = history_cache_ttl_seconds
@@ -167,6 +218,14 @@ class MarketService:
         self._search_cache_ttl_seconds = search_cache_ttl_seconds
         self._ondemand_history_ttl_seconds = ondemand_history_ttl_seconds
         self._ondemand_http_timeout_seconds = ondemand_http_timeout_seconds
+        self._bundle_build_concurrency = max(1, bundle_build_concurrency)
+        self._bundle_sync_window_end_hour_utc = min(23, max(0, bundle_sync_window_end_hour_utc))
+        self._bundle_sync_window_ttl_seconds = max(60, bundle_sync_window_ttl_seconds)
+        self._bundle_refresh_cooldown_seconds = max(0, bundle_refresh_cooldown_seconds)
+        self._utc_clock: Callable[[], datetime] = utc_clock or (lambda: datetime.now(UTC))
+        self._monotonic_clock: Callable[[], float] = monotonic_clock or time.monotonic
+        self._bundle_locks: dict[str, asyncio.Lock] = {}
+        self._bundle_last_forced_rebuild: dict[str, float] = {}
         self._quote_cache = quote_cache or TtlStaleCache[ResolvedQuote](
             stale_max_age_seconds=stale_max_age_seconds,
             max_entries=quote_cache_max_entries,
@@ -895,3 +954,161 @@ class MarketService:
                 break
 
         return MarketSearchResponse(query=cleaned, results=combined[:bounded_limit])
+
+    async def _load_bundle_safe(self, scope: str) -> BundleBlob | None:
+        try:
+            return await self._bundle_store.load_bundle(scope)
+        except BundleStoreError as exc:
+            logger.warning("Bundle store read failed for '%s': %s", scope, exc)
+            return None
+
+    async def _save_bundle_safe(
+        self,
+        scope: str,
+        payload_gz: bytes,
+        built_at: datetime,
+    ) -> BundleBlob | None:
+        try:
+            return await self._bundle_store.save_bundle(scope, payload_gz, built_at)
+        except BundleStoreError as exc:
+            logger.warning("Bundle store write skipped for '%s': %s", scope, exc)
+            return None
+
+    async def _load_snapshot_for_bundle(
+        self,
+        spec: InstrumentSpec,
+    ) -> DailyHistorySnapshot | None:
+        try:
+            stored = await self._candle_store.load_daily(spec.symbol)
+            if stored is not None and stored.candles:
+                return stored
+        except CandleStoreError as exc:
+            logger.warning("Bundle snapshot read failed for '%s': %s", spec.symbol, exc)
+        if spec.asset_class == "equity":
+            try:
+                ondemand = await self._ondemand_candle_store.load_daily(spec.symbol)
+                if ondemand is not None and ondemand.candles:
+                    return ondemand
+            except CandleStoreError as exc:
+                logger.warning(
+                    "Bundle on-demand fallback read failed for '%s': %s", spec.symbol, exc
+                )
+        return None
+
+    async def get_candles_bundle(
+        self,
+        scope: str,
+        *,
+        force_refresh: bool = False,
+    ) -> BundleBlob:
+        """Return a pre-gzipped 1D market bundle built only from persisted snapshots."""
+        try:
+            canonical_scope, specs = resolve_bundle_scope(scope)
+        except ValueError as exc:
+            raise BundleScopeNotFoundError(str(exc)) from exc
+
+        lock = self._bundle_locks.setdefault(canonical_scope, asyncio.Lock())
+        async with lock:
+            now_utc = self._utc_clock()
+            if now_utc.tzinfo is None:
+                now_utc = now_utc.replace(tzinfo=UTC)
+            else:
+                now_utc = now_utc.astimezone(UTC)
+
+            existing = await self._load_bundle_safe(canonical_scope)
+            if existing is not None:
+                fresh = is_bundle_fresh(
+                    existing.updated_at,
+                    now_utc,
+                    sync_end_hour_utc=self._bundle_sync_window_end_hour_utc,
+                    sync_window_ttl_seconds=self._bundle_sync_window_ttl_seconds,
+                )
+                if not force_refresh and fresh:
+                    return existing
+                if force_refresh and self._bundle_refresh_cooldown_seconds > 0:
+                    last_forced = self._bundle_last_forced_rebuild.get(canonical_scope)
+                    now_mono = self._monotonic_clock()
+                    if (
+                        last_forced is not None
+                        and (now_mono - last_forced) < self._bundle_refresh_cooldown_seconds
+                    ):
+                        return existing
+
+            sem = asyncio.Semaphore(self._bundle_build_concurrency)
+
+            async def _fetch_one(
+                spec: InstrumentSpec,
+            ) -> tuple[InstrumentSpec, CandleBundleAsset | None]:
+                # Convert each snapshot to its compact asset while still holding a semaphore
+                # slot so full `Candle` object graphs are released early (bounded peak RAM).
+                async with sem:
+                    snapshot = await self._load_snapshot_for_bundle(spec)
+                    if snapshot is None or not snapshot.candles:
+                        return spec, None
+                    base_candles = (
+                        annotate_daily_candles(snapshot.candles, asset_class=spec.asset_class)
+                        if snapshot.schema_version < CURRENT_SCHEMA_VERSION
+                        else snapshot.candles
+                    )
+                    # `model_construct` skips re-validating (and copying) the compact tuples.
+                    asset = CandleBundleAsset.model_construct(
+                        name=spec.name,
+                        category=spec.category,
+                        provider=snapshot.provider,
+                        upstream_symbol=snapshot.upstream_symbol,
+                        decimals=spec.decimals,
+                        currency=spec.currency,
+                        updated_at=snapshot.synced_at,
+                        c=[encode_compact_candle(bar) for bar in base_candles],
+                    )
+                    return spec, asset
+
+            results = await asyncio.gather(*(_fetch_one(spec) for spec in specs))
+
+            assets: dict[str, CandleBundleAsset] = {}
+            missing_symbols: list[str] = []
+            for spec, asset in results:
+                if asset is None:
+                    missing_symbols.append(spec.symbol)
+                    continue
+                assets[spec.symbol] = asset
+
+            if specs and not assets:
+                if existing is not None:
+                    logger.warning(
+                        "All snapshot reads missed for bundle '%s'; serving prior cached bundle",
+                        canonical_scope,
+                    )
+                    return existing
+                raise HistoryUnavailableError(
+                    f"No persisted 1D snapshots are available for bundle scope '{canonical_scope}'."
+                )
+
+            bundle = CandleBundleResponse(
+                scope=canonical_scope,
+                trading_day_utc=now_utc.strftime("%Y-%m-%d"),
+                built_at=now_utc,
+                symbol_count=len(assets),
+                missing_symbols=missing_symbols,
+                assets=assets,
+            )
+            payload_gz = await asyncio.to_thread(_encode_bundle_gzip, bundle)
+
+            if force_refresh:
+                self._bundle_last_forced_rebuild[canonical_scope] = self._monotonic_clock()
+
+            valid_ratio = (len(assets) / len(specs)) if specs else 1.0
+            if valid_ratio >= _BUNDLE_MIN_VALID_RATIO_TO_CACHE:
+                saved = await self._save_bundle_safe(canonical_scope, payload_gz, now_utc)
+                if saved is not None:
+                    return saved
+            else:
+                logger.warning(
+                    "Skipping persistent write for degraded bundle '%s' (%d/%d assets present)",
+                    canonical_scope,
+                    len(assets),
+                    len(specs),
+                )
+
+            digest = hashlib.sha256(payload_gz).hexdigest()[:16]
+            return BundleBlob(payload_gz=payload_gz, etag=f'"{digest}"', updated_at=now_utc)
