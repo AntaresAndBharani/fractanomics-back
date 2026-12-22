@@ -1100,7 +1100,8 @@ class MarketService:
                     )
                     return existing
                 raise HistoryUnavailableError(
-                    f"No persisted 1D snapshots are available for bundle scope '{storage_key}'."
+                    f"No persisted 1D snapshots are available for bundle scope "
+                    f"'{canonical_scope}' (part {part})."
                 )
 
             bundle = CandleBundleResponse(
