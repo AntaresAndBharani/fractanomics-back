@@ -1038,33 +1038,40 @@ class MarketService:
 
             async def _fetch_one(
                 spec: InstrumentSpec,
-            ) -> tuple[InstrumentSpec, DailyHistorySnapshot | None]:
+            ) -> tuple[InstrumentSpec, CandleBundleAsset | None]:
+                # Convert each snapshot to its compact asset while still holding a semaphore
+                # slot so full `Candle` object graphs are released early (bounded peak RAM).
                 async with sem:
-                    return spec, await self._load_snapshot_for_bundle(spec)
+                    snapshot = await self._load_snapshot_for_bundle(spec)
+                    if snapshot is None or not snapshot.candles:
+                        return spec, None
+                    base_candles = (
+                        annotate_daily_candles(snapshot.candles, asset_class=spec.asset_class)
+                        if snapshot.schema_version < CURRENT_SCHEMA_VERSION
+                        else snapshot.candles
+                    )
+                    # `model_construct` skips re-validating (and copying) the compact tuples.
+                    asset = CandleBundleAsset.model_construct(
+                        name=spec.name,
+                        category=spec.category,
+                        provider=snapshot.provider,
+                        upstream_symbol=snapshot.upstream_symbol,
+                        decimals=spec.decimals,
+                        currency=spec.currency,
+                        updated_at=snapshot.synced_at,
+                        c=[encode_compact_candle(bar) for bar in base_candles],
+                    )
+                    return spec, asset
 
             results = await asyncio.gather(*(_fetch_one(spec) for spec in specs))
 
             assets: dict[str, CandleBundleAsset] = {}
             missing_symbols: list[str] = []
-            for spec, snapshot in results:
-                if snapshot is None or not snapshot.candles:
+            for spec, asset in results:
+                if asset is None:
                     missing_symbols.append(spec.symbol)
                     continue
-                base_candles = (
-                    annotate_daily_candles(snapshot.candles, asset_class=spec.asset_class)
-                    if snapshot.schema_version < CURRENT_SCHEMA_VERSION
-                    else snapshot.candles
-                )
-                assets[spec.symbol] = CandleBundleAsset(
-                    name=spec.name,
-                    category=spec.category,
-                    provider=snapshot.provider,
-                    upstream_symbol=snapshot.upstream_symbol,
-                    decimals=spec.decimals,
-                    currency=spec.currency,
-                    updated_at=snapshot.synced_at,
-                    c=[encode_compact_candle(bar) for bar in base_candles],
-                )
+                assets[spec.symbol] = asset
 
             if specs and not assets:
                 if existing is not None:

@@ -250,7 +250,7 @@ class GcsBundleStore:
         except httpx.HTTPError as exc:
             raise BundleStoreError(f"GCS read failed for bundle '{scope}': {exc}") from exc
 
-        if response.status_code == 401 and not self._token_provider._static_access_token:
+        if response.status_code == 401 and not self._token_provider.has_static_token:
             token = await self._get_access_token(force_refresh=True)
             headers["Authorization"] = f"Bearer {token}"
             try:
@@ -294,7 +294,7 @@ class GcsBundleStore:
         except httpx.HTTPError as exc:
             raise BundleStoreError(f"GCS write failed for bundle '{scope}': {exc}") from exc
 
-        if response.status_code == 401 and not self._token_provider._static_access_token:
+        if response.status_code == 401 and not self._token_provider.has_static_token:
             token = await self._get_access_token(force_refresh=True)
             headers["Authorization"] = f"Bearer {token}"
             try:
