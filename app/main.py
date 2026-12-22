@@ -154,6 +154,7 @@ def create_app(
         ondemand_history_ttl_seconds=cfg.ondemand_history_ttl_seconds,
         ondemand_http_timeout_seconds=cfg.ondemand_http_timeout_seconds,
         bundle_build_concurrency=cfg.bundle_build_concurrency,
+        bundle_part_size=cfg.bundle_part_size,
         bundle_sync_window_end_hour_utc=cfg.bundle_sync_window_end_hour_utc,
         bundle_sync_window_ttl_seconds=cfg.bundle_sync_window_ttl_seconds,
         bundle_refresh_cooldown_seconds=cfg.bundle_refresh_cooldown_seconds,
@@ -237,6 +238,10 @@ def create_app(
                 description="Curated market bundle scope (e.g. index:US500, tab:indices)",
             ),
         ],
+        part: Annotated[
+            int,
+            Query(ge=0, le=99, description="Zero-based bundle part index for large scopes"),
+        ] = 0,
         refresh: Annotated[
             bool,
             Query(description="Bypass cached bundle (rate-limited per scope)"),
@@ -244,7 +249,9 @@ def create_app(
         if_none_match: Annotated[str | None, Header(alias="If-None-Match")] = None,
     ) -> Response:
         try:
-            blob = await market_service.get_candles_bundle(scope=scope, force_refresh=refresh)
+            blob = await market_service.get_candles_bundle(
+                scope=scope, part=part, force_refresh=refresh
+            )
         except BundleScopeNotFoundError as exc:
             raise HTTPException(
                 status_code=404,
