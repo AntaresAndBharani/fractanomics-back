@@ -66,6 +66,8 @@ class Settings(BaseSettings):
     bundle_sync_window_end_hour_utc: int = 2
     bundle_sync_window_ttl_seconds: int = 1800
     bundle_refresh_cooldown_seconds: int = 60
+    horizon_concurrency: int = 24
+    horizon_cache_max_entries: int = 128
     sync_http_timeout_seconds: float = 30.0
     sync_concurrency: int = 6
     sync_request_delay_seconds: float = 0.0

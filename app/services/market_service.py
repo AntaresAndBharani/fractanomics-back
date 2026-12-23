@@ -997,6 +997,28 @@ class MarketService:
                 )
         return None
 
+    async def load_daily_snapshot_for_strategy(
+        self,
+        symbol: str,
+    ) -> tuple[str, DailyHistorySnapshot | None]:
+        """Load persisted 1D snapshot without polluting _daily_cache (bounded 1Gi RAM).
+
+        Returns (currency_code, snapshot). Makes zero upstream HTTP calls.
+        """
+        spec = get_instrument(symbol)
+        if spec is not None:
+            snap = await self._load_snapshot_for_bundle(spec)
+            currency = (snap.currency if snap and snap.currency else spec.currency) or "USD"
+            return currency.strip().upper() or "USD", snap
+        try:
+            ondemand = await self._ondemand_candle_store.load_daily(symbol)
+            if ondemand is not None and ondemand.candles:
+                currency = (ondemand.currency or "USD").strip().upper() or "USD"
+                return currency, ondemand
+        except CandleStoreError as exc:
+            logger.warning("Horizon on-demand read failed for '%s': %s", symbol, exc)
+        return "USD", None
+
     async def get_candles_bundle(
         self,
         scope: str,
