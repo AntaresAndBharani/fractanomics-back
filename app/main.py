@@ -12,11 +12,14 @@ import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.config import Settings
 from app.instruments import CatalogGroup
 from app.models import (
+    BuyHoldHorizonsStreamRequest,
     CandlesResponse,
     CatalogResponse,
     HealthResponse,
@@ -29,6 +32,7 @@ from app.models import (
 from app.providers.base import MarketDataProvider
 from app.providers.binance import BinanceProvider
 from app.providers.yahoo import YahooFinanceProvider
+from app.services.horizon_service import HorizonService
 from app.services.market_service import (
     BundleScopeNotFoundError,
     HistoryUnavailableError,
@@ -48,16 +52,32 @@ from app.storage import (
     BundleStore,
     CandleStore,
     GcsTokenProvider,
+    HorizonStore,
     PortfolioConflictError,
     PortfolioStore,
     PortfolioStoreError,
     build_bundle_store,
     build_candle_store,
+    build_horizon_store,
     build_ondemand_candle_store,
     build_portfolio_store,
 )
 
 logger = logging.getLogger(__name__)
+
+
+class _SelectiveGZipMiddleware:
+    """Wrap GZipMiddleware while bypassing NDJSON streaming endpoints ending in /stream."""
+
+    def __init__(self, app: ASGIApp, *, minimum_size: int = 1000, compresslevel: int = 6) -> None:
+        self._app = app
+        self._gzip = GZipMiddleware(app, minimum_size=minimum_size, compresslevel=compresslevel)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope.get("path", "").endswith("/stream"):
+            await self._app(scope, receive, send)
+            return
+        await self._gzip(scope, receive, send)
 
 
 def _require_portfolio_key_hash(
@@ -96,6 +116,7 @@ def create_app(
     candle_store: CandleStore | None = None,
     ondemand_candle_store: CandleStore | None = None,
     bundle_store: BundleStore | None = None,
+    horizon_store: HorizonStore | None = None,
     portfolio_store: PortfolioStore | None = None,
 ) -> FastAPI:
     """Create and configure the Fractanomics FastAPI application."""
@@ -123,16 +144,18 @@ def create_app(
         else build_ondemand_candle_store(cfg, client, token_provider=token_provider)
     )
     b_store = bundle_store or build_bundle_store(cfg, client, token_provider=token_provider)
+    h_store = horizon_store or build_horizon_store(cfg, client, token_provider=token_provider)
     pf_store = portfolio_store or build_portfolio_store(cfg, client, token_provider=token_provider)
     logger.info(
         "Initialized stores: candle=%s (bucket=%s, prefix=%s), "
-        "ondemand=%s (prefix=%s), bundle=%s, portfolio=%s (bucket=%s, prefix=%s)",
+        "ondemand=%s (prefix=%s), bundle=%s, horizon=%s, portfolio=%s (bucket=%s, prefix=%s)",
         type(store).__name__,
         cfg.history_gcs_bucket or "<none>",
         cfg.history_gcs_prefix,
         type(ondemand_store).__name__,
         cfg.effective_ondemand_gcs_prefix,
         type(b_store).__name__,
+        type(h_store).__name__,
         type(pf_store).__name__,
         cfg.effective_portfolio_gcs_bucket or "<none>",
         cfg.effective_portfolio_gcs_prefix,
@@ -159,6 +182,14 @@ def create_app(
         bundle_sync_window_ttl_seconds=cfg.bundle_sync_window_ttl_seconds,
         bundle_refresh_cooldown_seconds=cfg.bundle_refresh_cooldown_seconds,
     )
+    horizon_service = HorizonService(
+        market_service=market_service,
+        horizon_store=h_store,
+        concurrency=cfg.horizon_concurrency,
+        cache_max_entries=cfg.horizon_cache_max_entries,
+        sync_window_end_hour_utc=cfg.bundle_sync_window_end_hour_utc,
+        sync_window_ttl_seconds=cfg.bundle_sync_window_ttl_seconds,
+    )
     portfolio_service = PortfolioService(store=pf_store)
 
     @asynccontextmanager
@@ -179,13 +210,14 @@ def create_app(
         lifespan=lifespan,
     )
 
-    # Register GZip before CORS so CORSMiddleware stays outermost (headers on all responses).
-    app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
+    # Register SelectiveGZip before CORS so CORSMiddleware stays outermost
+    # and /stream NDJSON responses bypass gzip buffering.
+    app.add_middleware(_SelectiveGZipMiddleware, minimum_size=1000, compresslevel=6)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.cors_origins,
         allow_credentials=False,
-        allow_methods=["GET", "PUT", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "OPTIONS"],
         allow_headers=["*"],
         expose_headers=["ETag", "X-Bundle-Built-At"],
         max_age=600,
@@ -451,6 +483,22 @@ def create_app(
         response.headers["ETag"] = f'"{stored.version}"'
         response.headers["Cache-Control"] = "no-store"
         return PortfolioEnvelopeResponse(version=stored.version, portfolio=stored.document)
+
+    @app.post(
+        "/api/v1/strategies/buy-hold-horizons/stream",
+        tags=["strategies"],
+    )
+    async def stream_buy_hold_horizons(
+        payload: BuyHoldHorizonsStreamRequest,
+    ) -> StreamingResponse:
+        return StreamingResponse(
+            horizon_service.stream_horizons(payload),
+            media_type="application/x-ndjson",
+            headers={
+                "Cache-Control": "no-store",
+                "X-Accel-Buffering": "no",
+            },
+        )
 
     return app
 

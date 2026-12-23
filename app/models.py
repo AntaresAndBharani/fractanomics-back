@@ -476,3 +476,84 @@ class PortfolioEnvelopeResponse(BaseModel):
 
     version: str
     portfolio: PortfolioDocument
+
+
+HorizonId = Literal["ytd", "y1", "y2", "y3", "y5", "y10", "y20"]
+HorizonStatus = Literal["pending", "ready", "zero_entries", "no_eligible_assets", "error"]
+
+HORIZON_ORDER: tuple[HorizonId, ...] = ("ytd", "y1", "y2", "y3", "y5", "y10", "y20")
+
+
+class BuyHoldHorizonsParamsRequest(BaseModel):
+    """Strategy parameters for multi-horizon B&H simulation (intentionally excludes startDate)."""
+
+    model_config = ConfigDict(allow_inf_nan=False, extra="ignore")
+
+    allocation: float = Field(default=100.0, ge=10.0, le=10_000_000.0)
+    fee_pct: float = Field(default=0.0, ge=0.0, le=5.0)
+    sl_pct: float = Field(default=50.0, ge=1.0, le=99.0)
+    time_stop_bars: int = Field(default=252, ge=5, le=2500)
+    re_arm_depth: float = Field(default=1.5, ge=1.0, le=4.0)
+
+
+class BuyHoldHorizonsStreamRequest(BaseModel):
+    """Request payload for POST /api/v1/strategies/buy-hold-horizons/stream."""
+
+    model_config = ConfigDict(allow_inf_nan=False, extra="ignore")
+
+    strategy_id: Literal["norm200_1s"] = "norm200_1s"
+    scope_kind: Literal["market", "watchlist"] = "watchlist"
+    scope_id: str = Field(min_length=1, max_length=128)
+    symbols: list[str] = Field(default_factory=list, max_length=2000)
+    excluded_symbols: list[str] = Field(default_factory=list, max_length=2000)
+    params: BuyHoldHorizonsParamsRequest = Field(default_factory=BuyHoldHorizonsParamsRequest)
+    horizon_ids: list[HorizonId] | None = Field(default=None, max_length=7)
+
+    @field_validator("symbols", "excluded_symbols")
+    @classmethod
+    def _normalize_symbol_list(cls, value: list[str]) -> list[str]:
+        seen: set[str] = set()
+        out: list[str] = []
+        for raw in value:
+            cleaned = raw.strip().upper()
+            if not cleaned or cleaned in seen:
+                continue
+            validate_dynamic_symbol(cleaned)
+            seen.add(cleaned)
+            out.append(cleaned)
+        return out
+
+
+class BuyHoldHorizonDescriptor(BaseModel):
+    """Horizon header descriptor emitted in stream meta frames."""
+
+    horizon_id: HorizonId
+    horizon_label: str
+    requested_start_date: str
+
+
+class BuyHoldHorizonResult(BaseModel):
+    """Aggregated pooled Buy & Hold Profit metrics for a single horizon."""
+
+    horizon_id: HorizonId
+    horizon_label: str
+    requested_start_date: str
+    effective_start_date: str | None = None
+    end_date: str | None = None
+    elapsed_years: float | None = None
+    capital_span_days: int | None = None
+    status: HorizonStatus
+    return_basis: Literal["split_adj_price_only"] = "split_adj_price_only"
+    entries_count: int = 0
+    capital_deployed: float = 0.0
+    entry_fees: float = 0.0
+    current_value: float = 0.0
+    bh_profit: float = 0.0
+    total_return_pct: float | None = None
+    xirr_pct: float | None = None
+    eligible_count: int = 0
+    market_total_assets: int = 0
+    excluded_count: int = 0
+    excluded_symbols: list[str] = Field(default_factory=list)
+    missing_data_count: int = 0
+    error: str | None = None
