@@ -21,7 +21,7 @@ from app.models import (
     HorizonId,
 )
 from app.services.market_service import MarketService, is_bundle_fresh
-from app.storage.horizon_store import HorizonStore, HorizonStoreError, NullHorizonStore
+from app.storage.horizon_store import HorizonStore, NullHorizonStore
 from app.strategies.norm200 import (
     CALENDAR_DAYS_PER_YEAR,
     DAY_SECONDS,
@@ -173,7 +173,7 @@ class HorizonService:
     ) -> _CachedHorizonEntry | None:
         try:
             blob = await self._horizon_store.load_cache(cache_key)
-        except HorizonStoreError as exc:
+        except Exception as exc:  # cache is best-effort; never fail the stream on read errors
             logger.warning("Horizon store read failed for '%s': %s", cache_key[:12], exc)
             return None
         if blob is None:
@@ -219,7 +219,7 @@ class HorizonService:
         }
         try:
             await self._horizon_store.save_cache(cache_key, payload, entry.built_at)
-        except HorizonStoreError as exc:
+        except Exception as exc:  # cache is best-effort; never fail the stream on write errors
             logger.warning("Horizon store write skipped for '%s': %s", cache_key[:12], exc)
 
     def _resolve_currency_metadata(
@@ -501,11 +501,16 @@ class HorizonService:
             sym: str,
         ) -> tuple[str, str | None, list[tuple[HorizonId, Any]] | None]:
             async with sem:
-                ccy, snap = await self._market_service.load_daily_snapshot_for_strategy(sym)
-                if snap is None or not snap.candles:
+                try:
+                    ccy, snap = await self._market_service.load_daily_snapshot_for_strategy(sym)
+                    if snap is None or not snap.candles:
+                        return sym, None, None
+                    # Offload CPU-bound indicator + state-machine work; release candles right after.
+                    sym_results = await asyncio.to_thread(_simulate_symbol, snap.candles)
+                except Exception as exc:
+                    # One bad symbol must not abort the whole NDJSON stream (no `done` frame).
+                    logger.warning("Horizon simulation skipped for '%s': %s", sym, exc)
                     return sym, None, None
-                # Offload CPU-bound indicator + state-machine work; release candles right after.
-                sym_results = await asyncio.to_thread(_simulate_symbol, snap.candles)
                 return sym, ccy, sym_results
 
         tasks = [asyncio.create_task(_process_one(sym)) for sym in included_symbols]

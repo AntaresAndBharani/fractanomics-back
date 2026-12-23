@@ -198,3 +198,67 @@ async def test_stream_horizons_empty_selection_and_validation() -> None:
             },
         )
         assert bad.status_code == 422
+
+
+class _ExplodingCandleStore(NullCandleStore):
+    async def load_daily(self, symbol: str) -> DailyHistorySnapshot | None:
+        raise RuntimeError(f"boom {symbol}")
+
+
+@pytest.mark.asyncio
+async def test_stream_horizons_survives_unexpected_symbol_failure() -> None:
+    store = _ExplodingCandleStore()
+    app = create_app(
+        settings=Settings(app_env="test"),
+        candle_store=store,
+        ondemand_candle_store=store,
+    )
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.post(
+            "/api/v1/strategies/buy-hold-horizons/stream",
+            json={"scope_id": "wl-boom", "symbols": ["BOOMX"]},
+        )
+        assert resp.status_code == 200
+        frames = _parse_ndjson(resp.text)
+        assert frames[-1]["type"] == "done"
+        assert frames[-1]["completed_horizons"] == 7
+        assert frames[-1]["failed_horizons"] == 0
+        h_frames = [f["horizon"] for f in frames if f["type"] == "horizon"]
+        assert len(h_frames) == 7
+        assert all(h["status"] == "no_eligible_assets" for h in h_frames)
+        assert all(h["missing_data_count"] == 1 for h in h_frames)
+
+
+class _BrokenHorizonStore:
+    async def load_cache(self, cache_key: str) -> None:
+        raise EOFError("truncated gzip")
+
+    async def save_cache(self, cache_key: str, payload: dict[str, Any], built_at: datetime) -> None:
+        raise ValueError("Out of range float values are not JSON compliant")
+
+
+@pytest.mark.asyncio
+async def test_stream_horizons_survives_unexpected_cache_store_failures() -> None:
+    fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    wave_candles = [Candle.model_validate(c) for c in fixture["cases"][0]["candles"]]
+    store = _FakeCandleStore({"AAPL": _make_snapshot("AAPL", "USD", wave_candles)})
+    app = create_app(
+        settings=Settings(app_env="test"),
+        candle_store=store,
+        ondemand_candle_store=store,
+        horizon_store=_BrokenHorizonStore(),
+    )
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.post(
+            "/api/v1/strategies/buy-hold-horizons/stream",
+            json={"scope_id": "wl-broken-cache", "symbols": ["AAPL"]},
+        )
+        assert resp.status_code == 200
+        frames = _parse_ndjson(resp.text)
+        assert frames[0]["type"] == "meta"
+        assert frames[0]["cache_hit"] is False
+        assert frames[-1]["type"] == "done"
+        assert frames[-1]["completed_horizons"] == 7
+        assert frames[-1]["failed_horizons"] == 0
