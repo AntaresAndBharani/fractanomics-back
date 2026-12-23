@@ -189,13 +189,9 @@ def test_start_year_matches_full_ytd_when_all_bars_in_start_year() -> None:
 
 
 def test_start_year_excludes_dec31_signal_filled_next_year_and_includes_dec31_fill() -> None:
-    # Bar 0: 2023-12-27 (z = -1.5, below -1)
-    # Bar 1: 2023-12-28 (z = -0.5, cross up >= -1 -> pending entry for 2023-12-29)
-    # Wait: simplify so signal on 2023-12-30 fills on 2023-12-31 open!
-    # Bar 0: 2023-12-29 (z = -1.5, below -1)
-    # Bar 1: 2023-12-30 (z = -0.5, cross up >= -1 with speed > avg -> pending entry for 2023-12-31)
-    # Bar 2: 2023-12-31 (fills bar 1 entry at open=100, close=120 -> MUST be in 2023!)
-    # Bar 3: 2024-01-02 (z crosses up after re-arm on 2023-12-31? Test separate next-year fill!)
+    # Dec 30 close signals (z crosses up through -1 with speed > avg) -> fills on the
+    # Dec 31 open (still start-year 2023) and is marked to the Dec 31 close of 120.
+    # A second signal on Jan 2 fills on Jan 3 (2024) and must not count toward 2023.
     dates = ["2023-12-28", "2023-12-29", "2023-12-30", "2023-12-31", "2024-01-02", "2024-01-03"]
     times = [iso_date_to_epoch(d) for d in dates]
     opens = [100.0, 100.0, 100.0, 100.0, 130.0, 140.0]
@@ -203,8 +199,7 @@ def test_start_year_excludes_dec31_signal_filled_next_year_and_includes_dec31_fi
     lows = [95.0, 95.0, 95.0, 95.0, 125.0, 135.0]
     closes = [100.0, 100.0, 100.0, 120.0, 140.0, 200.0]
 
-    # Bar 0: -1.5; Bar 1: -1.5; Bar 2 (Dec 30): -0.5 (signals -> fills Dec 31 open=100, close=120)
-    # Verify Dec 31 fill is included and marked to Dec 31 close=120.
+    # z: Dec 30 = -0.5 signals the Dec 31 fill; Dec 31 = -2.0 re-arms; Jan 2 = -0.5 signals again.
     z_scores = [-1.5, -1.5, -0.5, -2.0, -0.5, 0.2]
     norm_stats = {
         t: RollingLogStat(time=t, value=1.0, mean_ln=0.0, std_ln=0.1, z_score=z, window_size=20)
