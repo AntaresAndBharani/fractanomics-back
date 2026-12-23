@@ -551,6 +551,13 @@ class BuyHoldHorizonResult(BaseModel):
     bh_profit: float = 0.0
     total_return_pct: float | None = None
     xirr_pct: float | None = None
+    start_year_end_date: str | None = None
+    start_year_entries_count: int = 0
+    start_year_capital_deployed: float = 0.0
+    start_year_entry_fees: float = 0.0
+    start_year_current_value: float = 0.0
+    start_year_bh_profit: float = 0.0
+    start_year_return_pct: float | None = None
     eligible_count: int = 0
     market_total_assets: int = 0
     excluded_count: int = 0

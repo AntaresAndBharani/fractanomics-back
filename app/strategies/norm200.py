@@ -105,6 +105,12 @@ class BuyHoldHorizonAssetResult:
     current_value: float
     bh_profit: float
     cashflows_by_date: dict[str, float] = field(default_factory=dict)
+    start_year_end_date: str | None = None
+    start_year_entry_count: int = 0
+    start_year_capital_deployed: float = 0.0
+    start_year_entry_fees: float = 0.0
+    start_year_current_value: float = 0.0
+    start_year_bh_profit: float = 0.0
 
 
 @dataclass(slots=True)
@@ -347,6 +353,8 @@ def simulate_buy_hold_horizon(
         )
 
     start_epoch = iso_date_to_epoch(requested_start_date)
+    start_year = int(requested_start_date[:4])
+    next_year_epoch = iso_date_to_epoch(f"{start_year + 1}-01-01")
     # Locate first closed bar >= requested_start_date.
     first_bar_idx: int | None = None
     for idx, bar_time in enumerate(prepared.times):
@@ -389,6 +397,7 @@ def simulate_buy_hold_horizon(
     isos = prepared.isos
     opens = prepared.opens
     lows = prepared.lows
+    closes = prepared.closes
     norm_stats = prepared.norm_stats_by_time
     speed_by_time = prepared.speed200_by_time
     speed_avg_by_time = prepared.speed200_avg20_by_time
@@ -406,11 +415,19 @@ def simulate_buy_hold_horizon(
     first_entry_date: str | None = None
     cashflows_by_date: dict[str, float] = {}
 
+    start_year_entry_count = 0
+    start_year_qty = 0.0
+    start_year_capital_deployed = 0.0
+    start_year_entry_fees = 0.0
+    start_year_last_close: float | None = None
+    start_year_end_date: str | None = None
+
     for i in range(n):
         bar_time = times[i]
         bar_open = opens[i]
         bar_low = lows[i]
         in_window = bar_time >= start_epoch
+        in_start_year = in_window and bar_time < next_year_epoch
 
         # 1. Existing open cohorts: intrabar Initial Stop-Loss check (SL beats Exit)
         if open_cohorts:
@@ -452,6 +469,11 @@ def simulate_buy_hold_horizon(
             cashflows_by_date[entry_iso] = cashflows_by_date.get(entry_iso, 0.0) - (
                 allocation + fee
             )
+            if in_start_year:
+                start_year_entry_count += 1
+                start_year_qty += qty
+                start_year_capital_deployed += allocation
+                start_year_entry_fees += fee
 
             # Immediate entry-bar intrabar SL check: if hit, cohort closes on entry bar.
             if bar_low > initial_stop:
@@ -462,6 +484,12 @@ def simulate_buy_hold_horizon(
                         active_stop_price=initial_stop,
                     )
                 )
+
+        if in_start_year:
+            bar_close = closes[i]
+            if math.isfinite(bar_close) and bar_close > 0.0:
+                start_year_last_close = bar_close
+                start_year_end_date = isos[i]
 
         # 3. End-of-bar signal evaluation
         if in_window and i > 0:
@@ -580,11 +608,27 @@ def simulate_buy_hold_horizon(
             current_value=0.0,
             bh_profit=0.0,
             cashflows_by_date={},
+            start_year_end_date=start_year_end_date,
         )
 
     current_value = total_qty * last_close
     bh_profit = current_value - capital_deployed - entry_fees
     cashflows_by_date[end_date] = cashflows_by_date.get(end_date, 0.0) + current_value
+
+    if start_year_entry_count > 0 and start_year_qty > 0.0 and start_year_last_close is not None:
+        start_year_current_value = start_year_qty * start_year_last_close
+        start_year_bh_profit = (
+            start_year_current_value - start_year_capital_deployed - start_year_entry_fees
+        )
+        out_sy_entries = start_year_entry_count
+        out_sy_capital = start_year_capital_deployed
+        out_sy_fees = start_year_entry_fees
+    else:
+        start_year_current_value = 0.0
+        start_year_bh_profit = 0.0
+        out_sy_entries = 0
+        out_sy_capital = 0.0
+        out_sy_fees = 0.0
 
     return BuyHoldHorizonAssetResult(
         eligible=True,
@@ -597,6 +641,12 @@ def simulate_buy_hold_horizon(
         current_value=current_value,
         bh_profit=bh_profit,
         cashflows_by_date=cashflows_by_date,
+        start_year_end_date=start_year_end_date,
+        start_year_entry_count=out_sy_entries,
+        start_year_capital_deployed=out_sy_capital,
+        start_year_entry_fees=out_sy_fees,
+        start_year_current_value=start_year_current_value,
+        start_year_bh_profit=start_year_bh_profit,
     )
 
 
