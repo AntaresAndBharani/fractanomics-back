@@ -44,7 +44,7 @@ _HORIZON_OFFSETS: tuple[tuple[HorizonId, str, int], ...] = (
     ("y10", "Y-10", 10),
     ("y20", "Y-20", 20),
 )
-_CACHE_SCHEMA_VERSION = 1
+_CACHE_SCHEMA_VERSION = 2
 _MIN_VALID_RATIO_TO_CACHE = 0.5
 _MAX_EXCLUDED_SYMBOLS_LIST = 2000
 
@@ -83,6 +83,12 @@ class _HorizonAccumulator:
     entry_fees: float = 0.0
     current_value: float = 0.0
     bh_profit: float = 0.0
+    start_year_end_date: str | None = None
+    start_year_entries_count: int = 0
+    start_year_capital_deployed: float = 0.0
+    start_year_entry_fees: float = 0.0
+    start_year_current_value: float = 0.0
+    start_year_bh_profit: float = 0.0
     effective_start_date: str | None = None
     end_date: str | None = None
     first_entry_date: str | None = None
@@ -186,6 +192,8 @@ class HorizonService:
         ):
             return None
         data = blob.payload
+        if data.get("schema_version") != _CACHE_SCHEMA_VERSION:
+            return None
         results_by_id = data.get("results_by_id")
         ref_date = data.get("reference_end_date")
         currencies = data.get("distinct_currencies")
@@ -298,6 +306,7 @@ class HorizonService:
                 bh_profit=0.0,
                 total_return_pct=None,
                 xirr_pct=None,
+                start_year_end_date=acc.start_year_end_date,
                 eligible_count=acc.eligible_count,
                 market_total_assets=market_total_assets,
                 excluded_count=total_excluded,
@@ -313,6 +322,12 @@ class HorizonService:
             end_ep = iso_date_to_epoch(acc.end_date)
             capital_span_days = max(0, (end_ep - first_ep) // DAY_SECONDS)
             xirr_pct = solve_xirr_pct_brent(acc.cashflows_by_date)
+
+        start_year_return_pct: float | None = None
+        if acc.start_year_entries_count > 0 and acc.start_year_capital_deployed > 0.0:
+            start_year_return_pct = round(
+                (acc.start_year_bh_profit / acc.start_year_capital_deployed) * 100.0, 6
+            )
 
         return BuyHoldHorizonResult(
             horizon_id=acc.descriptor.horizon_id,
@@ -330,6 +345,13 @@ class HorizonService:
             bh_profit=round(acc.bh_profit, 6),
             total_return_pct=round(total_return_pct, 6),
             xirr_pct=round(xirr_pct, 6) if xirr_pct is not None else None,
+            start_year_end_date=acc.start_year_end_date,
+            start_year_entries_count=acc.start_year_entries_count,
+            start_year_capital_deployed=round(acc.start_year_capital_deployed, 6),
+            start_year_entry_fees=round(acc.start_year_entry_fees, 6),
+            start_year_current_value=round(acc.start_year_current_value, 6),
+            start_year_bh_profit=round(acc.start_year_bh_profit, 6),
+            start_year_return_pct=start_year_return_pct,
             eligible_count=acc.eligible_count,
             market_total_assets=market_total_assets,
             excluded_count=total_excluded,
@@ -541,6 +563,17 @@ class HorizonService:
                             acc.end_date is None or res.end_date > acc.end_date
                         ):
                             acc.end_date = res.end_date
+                        if res.start_year_end_date is not None and (
+                            acc.start_year_end_date is None
+                            or res.start_year_end_date > acc.start_year_end_date
+                        ):
+                            acc.start_year_end_date = res.start_year_end_date
+                        if res.start_year_entry_count > 0:
+                            acc.start_year_entries_count += res.start_year_entry_count
+                            acc.start_year_capital_deployed += res.start_year_capital_deployed
+                            acc.start_year_entry_fees += res.start_year_entry_fees
+                            acc.start_year_current_value += res.start_year_current_value
+                            acc.start_year_bh_profit += res.start_year_bh_profit
                         if res.entry_count > 0:
                             acc.entries_count += res.entry_count
                             acc.capital_deployed += res.capital_deployed

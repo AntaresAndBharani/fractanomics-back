@@ -262,3 +262,128 @@ async def test_stream_horizons_survives_unexpected_cache_store_failures() -> Non
         assert frames[-1]["type"] == "done"
         assert frames[-1]["completed_horizons"] == 7
         assert frames[-1]["failed_horizons"] == 0
+
+
+@pytest.mark.asyncio
+async def test_horizon_service_pools_start_year_metrics_and_rejects_v1_cache(
+    tmp_path: Path,
+) -> None:
+    from app.models import BuyHoldHorizonsStreamRequest
+    from app.services.horizon_service import HorizonService
+    from app.services.market_service import MarketService
+
+    fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    wave_candles = [Candle.model_validate(c) for c in fixture["cases"][0]["candles"]]
+    crash_candles = [Candle.model_validate(c) for c in fixture["cases"][2]["candles"]]
+    store = _FakeCandleStore(
+        {
+            "AAPL": _make_snapshot("AAPL", "USD", wave_candles),
+            "MSFT": _make_snapshot("MSFT", "USD", crash_candles),
+        }
+    )
+    h_store = LocalFileHorizonStore(base_dir=tmp_path, prefix="test")
+    market_svc = MarketService(
+        providers={},
+        candle_store=store,
+        ondemand_candle_store=store,
+    )
+    fixed_now = datetime(2024, 6, 15, 12, 0, tzinfo=UTC)
+    svc = HorizonService(
+        market_service=market_svc,
+        horizon_store=h_store,
+        utc_clock=lambda: fixed_now,
+    )
+
+    req = BuyHoldHorizonsStreamRequest(
+        strategy_id="norm200_1s",
+        scope_kind="watchlist",
+        scope_id="wl-sy",
+        symbols=["AAPL", "MSFT"],
+    )
+    chunks = [chunk async for chunk in svc.stream_horizons(req)]
+    frames = _parse_ndjson(b"".join(chunks).decode("utf-8"))
+    by_id = {f["horizon"]["horizon_id"]: f["horizon"] for f in frames if f["type"] == "horizon"}
+
+    # With ref_date 2024-06-14:
+    # y2 -> 2022-01-01 (pooled across both AAPL and MSFT)
+    y2 = by_id["y2"]
+    assert y2["status"] == "ready"
+    assert y2["start_year_end_date"] is not None
+    assert y2["start_year_end_date"].startswith("2022")
+    assert y2["start_year_entries_count"] > 0
+    assert y2["start_year_capital_deployed"] > 0.0
+    assert y2["start_year_return_pct"] == pytest.approx(
+        (y2["start_year_bh_profit"] / y2["start_year_capital_deployed"]) * 100.0,
+        abs=1e-4,
+    )
+
+    # Second identical call hits cache and preserves all 7 start_year_* fields
+    chunks_cached = [chunk async for chunk in svc.stream_horizons(req)]
+    frames_cached = _parse_ndjson(b"".join(chunks_cached).decode("utf-8"))
+    assert frames_cached[0]["cache_hit"] is True
+    cached_y2 = next(
+        f["horizon"]
+        for f in frames_cached
+        if f["type"] == "horizon" and f["horizon"]["horizon_id"] == "y2"
+    )
+    for field in (
+        "start_year_end_date",
+        "start_year_entries_count",
+        "start_year_capital_deployed",
+        "start_year_entry_fees",
+        "start_year_current_value",
+        "start_year_bh_profit",
+        "start_year_return_pct",
+    ):
+        assert cached_y2[field] == y2[field]
+
+    # Directly verify _finalize_horizon guards 0-entry start year on a ready horizon
+    from app.models import BuyHoldHorizonDescriptor
+    from app.services.horizon_service import _HorizonAccumulator
+
+    acc_zero_sy = _HorizonAccumulator(
+        descriptor=BuyHoldHorizonDescriptor(
+            horizon_id="y2",
+            horizon_label="Y-2",
+            requested_start_date="2022-01-01",
+        ),
+        eligible_count=1,
+        entries_count=2,
+        capital_deployed=200.0,
+        current_value=260.0,
+        bh_profit=60.0,
+        start_year_end_date="2022-12-30",
+        start_year_entries_count=0,
+        start_year_capital_deployed=0.0,
+        start_year_bh_profit=0.0,
+        effective_start_date="2022-01-03",
+        end_date="2024-06-14",
+        first_entry_date="2023-02-14",
+        cashflows_by_date={"2023-02-14": -100.0, "2023-06-01": -100.0, "2024-06-14": 260.0},
+    )
+    finalized_zero_sy = svc._finalize_horizon(
+        acc_zero_sy, market_total_assets=1, user_excluded_count=0
+    )
+    assert finalized_zero_sy.status == "ready"
+    assert finalized_zero_sy.entries_count == 2
+    assert finalized_zero_sy.start_year_entries_count == 0
+    assert finalized_zero_sy.start_year_bh_profit == 0.0
+    assert finalized_zero_sy.start_year_return_pct is None
+    assert finalized_zero_sy.start_year_end_date == "2022-12-30"
+
+    # Inject stale schema_version=1 blob under current key and confirm
+    # _load_persistent_cache rejects it.
+    cache_key = svc._build_cache_key(req, ["AAPL", "MSFT"], "2024-06-14")
+    await h_store.save_cache(
+        cache_key,
+        {
+            "schema_version": 1,
+            "reference_end_date": "2024-06-14",
+            "currency_code": "USD",
+            "is_multi_currency": False,
+            "distinct_currencies": ["USD"],
+            "results_by_id": {},
+        },
+        fixed_now,
+    )
+    assert await svc._load_persistent_cache(cache_key, fixed_now) is None
