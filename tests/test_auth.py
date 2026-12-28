@@ -655,3 +655,27 @@ def test_csrf_rejects_spoofed_x_forwarded_host_and_forgot_ignores_it(tmp_path: P
         )
         assert res.status_code == 403
         assert res.json()["detail"]["code"] == "CSRF_REJECTED"
+
+
+def test_change_password_is_ip_rate_limited(tmp_path: Path) -> None:
+    from tests.auth_helpers import authenticate_test_app
+
+    cfg = _make_settings(tmp_path).model_copy(update={"auth_ip_rate_limit_max": 2})
+    app = authenticate_test_app(
+        create_app(
+            settings=cfg,
+            auth_store=LocalFileAuthStore(tmp_path / "auth", prefix="test"),
+            auth_mailer=ConsoleMailer(),
+        )
+    )
+    payload = {"current_password": "WrongPassword123", "new_password": "AnotherStrong123"}
+    with TestClient(app) as client:
+        for _ in range(2):
+            res = client.post("/api/v1/auth/change-password", json=payload)
+            assert res.status_code == 400
+            assert res.json()["detail"]["code"] == "INVALID_CURRENT_PASSWORD"
+        limited = client.post("/api/v1/auth/change-password", json=payload)
+        assert limited.status_code == 429
+        assert limited.json()["detail"]["code"] == "RATE_LIMITED"
+        assert limited.headers["Cache-Control"] == "no-store"
+        assert int(limited.headers["Retry-After"]) >= 1

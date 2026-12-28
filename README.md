@@ -19,12 +19,17 @@ Supported calendar timeframes (derived dynamically from stored `1D` full history
 
 ## API Endpoints
 
-- `GET /health` & `GET /api/v1/health` — Readiness/liveness check (`status`, `service`, `environment`, `timestamp`)
+- `GET /health` & `GET /api/v1/health` — Public readiness/liveness check (`status`, `service`, `environment`, `timestamp`)
+- `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all`, `GET /api/v1/auth/me`, `POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/reset-password`, `POST /api/v1/auth/change-password` — Session-based portal authentication (Argon2id passwords, HttpOnly `SameSite=Lax` opaque session cookie, strict `Origin`/`Referer` CSRF checks, lockout + rate limits, non-enumerating single-use email reset links). Accounts are provisioned with `python -m app.cli.seed_user --username <name> --email <email>` and persisted in the dedicated private `AUTH_GCS_BUCKET` (never `HISTORY_GCS_BUCKET`).
+
+The market, strategy, and portfolio endpoints below require a valid session cookie and return `401 AUTH_REQUIRED` otherwise:
+
 - `GET /api/v1/markets/catalog` — Static 108-instrument curated catalog metadata (`currency`, `group`, `asset_class`, `default_pinned`) with zero upstream calls
 - `GET /api/v1/markets/search?q=...&limit=15` — Keyless multi-asset discovery across curated catalog, Yahoo Finance (`INDEX`, `ETF`, `FUTURE`, `CRYPTOCURRENCY`), and Binance `SPOT` `USDT` pairs
 - `GET /api/v1/markets?symbols=...` — Live cached watchlist quote summary (scoped via optional `?symbols=` list or full 108-instrument batch)
 - `GET /api/v1/markets/{symbol}/candles?interval=1D` — Full-history OHLCV candles (`1D`–`3Y`, GZip compressed, served from GCS/local `1D` snapshot for curated assets and lazy GCS/TTL cache for eligible on-demand tickers)
-- `GET /api/v1/portfolio` & `PUT /api/v1/portfolio` — Workspace portfolio & synced watchlist persistence via CAS (`X-Portfolio-Key` capability header + `If-Match` / `ETag`, stored under `{prefix}/portfolios/{sha256}.json`)
+- `GET /api/v1/portfolio` & `PUT /api/v1/portfolio` — Workspace portfolio & synced watchlist persistence via CAS (account-owned: key derived server-side from the authenticated `user_id`; `If-Match` / `ETag`, stored under `{prefix}/portfolios/{sha256}.json`)
+- `POST /api/v1/portfolio/import-legacy` — One-time migration of a legacy `X-Portfolio-Key` portfolio into the authenticated account (`409` if the account already has a portfolio)
 - `GET /docs` — Interactive OpenAPI / Swagger UI
 
 ## Local Development & Verification

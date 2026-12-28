@@ -657,6 +657,8 @@ def create_app(
         user: Annotated[AuthenticatedUser, Depends(require_authenticated_user)],
     ) -> AuthUserResponse:
         _verify_csrf_origin(request, allowed_origins)
+        # Bound current-password guessing from a hijacked session (Argon2 verify is costly).
+        _enforce_ip_rate_limit(request, "change-password")
         try:
             result = await auth_service.change_password(
                 user_id=user.user_id,
