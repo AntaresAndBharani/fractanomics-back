@@ -28,6 +28,7 @@ from app.models import (
     MarketsResponse,
     PortfolioDocument,
     PortfolioEnvelopeResponse,
+    RecentEntriesStreamRequest,
 )
 from app.providers.base import MarketDataProvider
 from app.providers.binance import BinanceProvider
@@ -48,6 +49,7 @@ from app.services.portfolio_service import (
     parse_if_match_version,
     validate_and_hash_key,
 )
+from app.services.recent_entries_service import RecentEntriesService
 from app.storage import (
     BundleStore,
     CandleStore,
@@ -61,6 +63,7 @@ from app.storage import (
     build_horizon_store,
     build_ondemand_candle_store,
     build_portfolio_store,
+    build_recent_entries_store,
 )
 
 logger = logging.getLogger(__name__)
@@ -117,6 +120,7 @@ def create_app(
     ondemand_candle_store: CandleStore | None = None,
     bundle_store: BundleStore | None = None,
     horizon_store: HorizonStore | None = None,
+    recent_entries_store: HorizonStore | None = None,
     portfolio_store: PortfolioStore | None = None,
 ) -> FastAPI:
     """Create and configure the Fractanomics FastAPI application."""
@@ -145,6 +149,9 @@ def create_app(
     )
     b_store = bundle_store or build_bundle_store(cfg, client, token_provider=token_provider)
     h_store = horizon_store or build_horizon_store(cfg, client, token_provider=token_provider)
+    re_store = recent_entries_store or build_recent_entries_store(
+        cfg, client, token_provider=token_provider
+    )
     pf_store = portfolio_store or build_portfolio_store(cfg, client, token_provider=token_provider)
     logger.info(
         "Initialized stores: candle=%s (bucket=%s, prefix=%s), "
@@ -187,6 +194,15 @@ def create_app(
         horizon_store=h_store,
         concurrency=cfg.horizon_concurrency,
         cache_max_entries=cfg.horizon_cache_max_entries,
+        sync_window_end_hour_utc=cfg.bundle_sync_window_end_hour_utc,
+        sync_window_ttl_seconds=cfg.bundle_sync_window_ttl_seconds,
+    )
+    recent_entries_service = RecentEntriesService(
+        market_service=market_service,
+        store=re_store,
+        concurrency=cfg.recent_entries_concurrency,
+        cache_max_entries=cfg.recent_entries_cache_max_entries,
+        refresh_cooldown_seconds=cfg.recent_entries_refresh_cooldown_seconds,
         sync_window_end_hour_utc=cfg.bundle_sync_window_end_hour_utc,
         sync_window_ttl_seconds=cfg.bundle_sync_window_ttl_seconds,
     )
@@ -493,6 +509,22 @@ def create_app(
     ) -> StreamingResponse:
         return StreamingResponse(
             horizon_service.stream_horizons(payload),
+            media_type="application/x-ndjson",
+            headers={
+                "Cache-Control": "no-store",
+                "X-Accel-Buffering": "no",
+            },
+        )
+
+    @app.post(
+        "/api/v1/strategies/recent-entries/stream",
+        tags=["strategies"],
+    )
+    async def stream_recent_entries(
+        payload: RecentEntriesStreamRequest,
+    ) -> StreamingResponse:
+        return StreamingResponse(
+            recent_entries_service.stream_recent_entries(payload),
             media_type="application/x-ndjson",
             headers={
                 "Cache-Control": "no-store",

@@ -349,3 +349,30 @@ def build_horizon_store(
             folder="candles-ondemand/horizons/1D",
         )
     return NullHorizonStore()
+
+
+RECENT_ENTRIES_FOLDER = "candles-ondemand/recent-entries/1D"
+
+
+def build_recent_entries_store(
+    settings: Settings,
+    client: httpx.AsyncClient,
+    token_provider: GcsTokenProvider | None = None,
+) -> HorizonStore:
+    """Instantiate the persistent recent-entries cache store under the on-demand prefix."""
+    if settings.history_gcs_bucket.strip():
+        return GcsHorizonStore(
+            client=client,
+            bucket=settings.history_gcs_bucket,
+            prefix=settings.effective_ondemand_gcs_prefix,
+            access_token=settings.gcs_access_token,
+            token_provider=token_provider,
+            folder=RECENT_ENTRIES_FOLDER,
+        )
+    if settings.history_local_dir.strip():
+        return LocalFileHorizonStore(
+            base_dir=settings.history_local_dir,
+            prefix=settings.effective_ondemand_gcs_prefix,
+            folder=RECENT_ENTRIES_FOLDER,
+        )
+    return NullHorizonStore()
