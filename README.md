@@ -58,6 +58,7 @@ docker build -t fractanomics-back:local .
 2. **Feature branches -> PR to `main`:** `.github/workflows/ci.yml` (`CI`) validates linting, typing, unit tests, bootstrap dry-run scripts, and Docker build; `.github/workflows/pr-preview.yml` deploys an ephemeral `--no-traffic` tagged revision on `fractanomics-back-cert` (auto-cleaned on close).
 3. **Squash-merge to `main`:** `.github/workflows/deploy-cert.yml` builds an immutable `@sha256` digest, deploys `fractanomics-back-cert` (`1Gi`), updates the `fractanomics-back-sync-cert` Cloud Run Job (`1Gi`, `900s`, `python -m app.sync`), upserts the daily `00:15 UTC` Cloud Scheduler trigger, and runs the sync job backfill.
 4. **Promote to `prod`:** Trigger `.github/workflows/promote-prod.yml` via `workflow_dispatch` (gated by `prod` GitHub Environment approval) to promote the verified `cert` digest to both `fractanomics-back-prod` and `fractanomics-back-sync-prod` with zero rebuild.
+5. **Automated Claude Workflows:** Interactive `@claude` assistant ([`.github/workflows/claude.yml`](.github/workflows/claude.yml)), automated PR review & auto-fix ([`.github/workflows/pr-review.yml`](.github/workflows/pr-review.yml)), and scheduled **Mon/Wed/Fri** (`06:00 UTC`) Claude Opus (High) security audit & remediation PRs ([`.github/workflows/security-review.yml`](.github/workflows/security-review.yml); see [`docs/security-review-workflow.md`](docs/security-review-workflow.md)).
 
 > **Note:** Both `fractanomics-back` and `fractanomics-front` use Git **SHA-256** repositories; all workflows use `actions/checkout@v7`.
 
