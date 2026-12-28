@@ -1,0 +1,79 @@
+# Scheduled Security Review Workflow
+
+Automated **Security Expert & Remediation** workflow powered by the **Claude GitHub App** (`anthropics/claude-code-action@v1`) running the latest **Claude Opus** model (`--model opus`) at **High effort** (`--effort high`) every **Monday, Wednesday, and Friday**.
+
+## Schedule & Triggers
+
+| Trigger | Configuration | Purpose |
+| :--- | :--- | :--- |
+| Scheduled | `cron: "0 6 * * 1,3,5"` (Mon / Wed / Fri at `06:00 UTC`) | Runs after the daily `00:15–01:00 UTC` candle/stock sync jobs and is staggered 20 minutes before `fractanomics-front` (`06:20 UTC`). |
+| Manual (`workflow_dispatch`) | `dry_run` (`false`), `open_as_draft` (`true`) | Allows on-demand audits, dry-run Step Summary checks, or non-draft PR creation. |
+
+## Files
+
+- [`.github/workflows/security-review.yml`](../.github/workflows/security-review.yml) — GitHub Actions workflow (`actions/checkout@v7` & `actions/setup-python@v7` for SHA-256 Git compliance).
+- [`.github/workflows/prompts/security-review.md`](../.github/workflows/prompts/security-review.md) — Tailored FastAPI/GCS/GCP security audit prompt, severity rubric, verification rules, and JSON output schema.
+- [`.github/workflows/scripts/security_review_publish.py`](../.github/workflows/scripts/security_review_publish.py) — Shared stdlib Python publisher that classifies findings, syncs labels, writes `$GITHUB_STEP_SUMMARY`, and opens/updates the rolling PR or tracking issue.
+
+## Workflow Lifecycle
+
+1. **Token Check:** Gracefully skips with a `::notice::` if `CLAUDE_CODE_OAUTH_TOKEN` is missing.
+2. **Environment Setup:** Checks out `main` (`fetch-depth: 0`), records `BASE_SHA`, installs Python 3.12 + `.[dev]`, and best-effort installs `pip-audit`.
+3. **Audit & Remediation (Claude Opus High):**
+   - Scans the repository using `--model opus --effort high --max-turns 40 --permission-mode default --allowedTools "Read,Write,Edit,MultiEdit,Grep,Glob,Bash" --disallowedTools "Agent,Task"`.
+   - Applies safe, minimal in-place fixes for confirmed vulnerabilities with focused regression tests in `tests/`.
+   - Runs `ruff check .`, `ruff format --check .`, `mypy app`, and `pytest -v` synchronously.
+   - Emits `security_review_output.json` in the repo root (never runs `git commit`, `git push`, or `gh pr create` itself).
+4. **Deterministic Publication (`security_review_publish.py`):**
+   - Copies `security_review_output.json` to `/tmp/security_review_output.json` and deletes the workspace copy before staging.
+   - Recomputes severity counts and always renders all four sections (**Critical**, **High**, **Medium**, **Low**) in `$GITHUB_STEP_SUMMARY`.
+   - **Code fixes present:** Commits and pushes to the rolling branch `security/automated-audit` (skipping redundant pushes when the tree is unchanged) and opens/updates a **Draft PR** targeting `main` with PR template sections (`Change Summary`, `Vulnerability Classification`, `Pre-PR Audit & Blast-Radius`, `Verification Checklist`).
+   - **Manual-action-only findings (no code diff):** Creates or updates a single deduplicated tracking issue marked with `<!-- automated-security-audit-unfixed -->`.
+   - **Zero findings:** Writes a clean Step Summary and exits green without creating a branch or PR.
+5. **Safe PR Review Integration:** Because remediation PRs open as **Draft** by default, `CI` and `PR Preview` run immediately while `PR Review` waits. After a human reviews the findings and clicks **Ready for review**, `PR Review` takes over its normal approval/merge gate.
+
+## Severity Classification & Labels
+
+| Severity | Label | Color | Definition |
+| :--- | :--- | :--- | :--- |
+| 🔴 **Critical** | `severity:critical` | `#B60205` | Unauthenticated RCE, direct credential exposure, complete cross-tenant compromise, or trivial SSRF/arbitrary file access. |
+| 🟠 **High** | `severity:high` | `#D93F0B` | Exploitable auth/capability bypass, path traversal, severe injection, reachable high CVE, or write-permission Actions injection. |
+| 🟡 **Medium** | `severity:medium` | `#FBCA04` | Partial DoS/resource exhaustion, missing defense-in-depth headers/validation with real impact, moderate runtime CVE, or broad IAM/workflow permissions. |
+| 🔵 **Low** | `severity:low` | `#0E8A16` | Minor hardening improvements, low-risk info leakage, non-reachable dev-only CVE, or defensive logging/input hygiene. |
+
+All remediation PRs and tracking issues also carry `security` (`#B60205`) and `automated-security-audit` (`#5319E7`). Labels are created/updated idempotently (`--force`) and stale `severity:*` labels are removed when a rolling PR is updated.
+
+## Backend Audit Scope (`fractanomics-back`)
+
+- FastAPI input validation, SSRF safety (`YahooFinanceProvider`, `BinanceProvider`), path traversal (`LocalFile*Store` and GCS prefixes), ReDoS, unbounded cache/lock/stream DoS, `256 KiB` portfolio cap, error/info disclosure.
+- `X-Portfolio-Key` entropy, hashing/log hygiene, `If-Match`/`ETag` CAS integrity, strict `cert/*` vs `prod/*` vs `pr-previews/pr-N` prefix isolation.
+- `pyproject.toml` dependency CVEs (`pip-audit`) and non-root `Dockerfile` hardening.
+- `.github/workflows/` expression injection/permissions/SHA-256 actions and `infra/bootstrap-gcp-github.{sh,ps1}` WIF/IAM least privilege.
+
+## Required Secrets & Permissions
+
+- **Secret names only** (never commit values):
+  - `CLAUDE_CODE_OAUTH_TOKEN` — Claude GitHub App OAuth token for `anthropics/claude-code-action@v1`.
+  - `ORCHESTRATION_PAT` *(optional, recommended)* — Enables opening PRs that trigger `CI` and `PR Preview`; falls back to `GITHUB_TOKEN`.
+- **Workflow permissions:** `contents: write`, `issues: write`, `pull-requests: write`, `id-token: write`, `actions: read`.
+
+## Manual Execution
+
+```bash
+# Dry-run scan (Step Summary only, no branch/PR/issue)
+gh workflow run security-review.yml -R AntaresAndBharani/fractanomics-back -f dry_run=true
+
+# Live scan opening a Draft remediation PR if fixes are produced
+gh workflow run security-review.yml -R AntaresAndBharani/fractanomics-back -f dry_run=false -f open_as_draft=true
+```
+
+## Cross-Repository Rollout Blueprint
+
+To adopt this workflow in another `AntaresAndBharani` repository:
+
+1. Copy `.github/workflows/scripts/security_review_publish.py` verbatim.
+2. Copy `.github/workflows/security-review.yml` and stagger its Mon/Wed/Fri UTC cron by 20–30 minutes from existing repos to avoid concurrent Opus quota spikes.
+3. Adjust checkout/setup action versions for the target repo's Git object format (`@v7` for SHA-256 repos, `@v4`+ for SHA-1 repos) and install that stack's test/lint/audit tools.
+4. Tailor `.github/workflows/prompts/security-review.md` to the repository's threat model, architecture invariants, and verification commands.
+5. Update `docs/architecture.md` (View 2 Mermaid diagram and Automation & Pipeline Matrix) and `README.md` in the same PR.
+6. Ensure `CLAUDE_CODE_OAUTH_TOKEN` (and optionally `ORCHESTRATION_PAT`) are configured in the repository's GitHub Actions secrets.
