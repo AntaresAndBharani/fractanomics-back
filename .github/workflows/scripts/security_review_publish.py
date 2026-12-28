@@ -5,7 +5,8 @@ normalizes findings into the four required severity buckets (Critical, High, Med
 always writes ``$GITHUB_STEP_SUMMARY``, and either:
 
 - exits cleanly without touching Git/GitHub when ``dry_run`` is enabled or no findings exist,
-- pushes/updates the rolling remediation branch and opens/updates a PR (Draft by default)
+- pushes/updates the rolling remediation branch and opens/updates a PR
+  (Ready for review by default; Draft optional via ``OPEN_AS_DRAFT=true``)
   when code fixes were made, or
 - creates/updates a single deduplicated tracking issue when findings require manual action.
 """
@@ -253,7 +254,7 @@ def _render_verification_checklist(report: dict[str, Any], repo_kind: str) -> st
 def render_pr_body(
     report: dict[str, Any],
     *,
-    open_as_draft: bool = True,
+    open_as_draft: bool = False,
     repo_kind: str = "back",
 ) -> str:
     """Render a PR body aligned with ``.github/pull_request_template.md``."""
@@ -261,7 +262,8 @@ def render_pr_body(
         "## Change Summary",
         report["summary"],
         "",
-        "- **Triggered by:** Scheduled Security Review workflow (Claude Opus latest, High effort)",
+        "- **Triggered by:** Scheduled Security Review workflow "
+        "(Claude Opus latest, Medium effort)",
         "- **Rolling Branch:** `security/automated-audit`",
     ]
     if open_as_draft:
@@ -292,7 +294,7 @@ def render_pr_body(
             "",
             "## Pre-PR Audit & Blast-Radius",
             f"- **Behavioral Delta:** {behavioral_delta}",
-            "- **Audit Outcome:** Automated scheduled Claude Opus (High) security review "
+            "- **Audit Outcome:** Automated scheduled Claude Opus (Medium) security review "
             f"(Critical: {counts['critical']}, High: {counts['high']}, "
             f"Medium: {counts['medium']}, Low: {counts['low']}).",
             f"- **Residual Risks / Assumptions:** {report['residual_risks']}",
@@ -334,7 +336,7 @@ def render_step_summary(
 ) -> str:
     """Render the workflow run summary for ``$GITHUB_STEP_SUMMARY``."""
     lines = [
-        "## Scheduled Security Review (Claude Opus High)",
+        "## Scheduled Security Review (Claude Opus Medium)",
         "",
         f"- **Mode:** `{'dry-run' if dry_run else 'live'}`",
         f"- **Action Taken:** {action_taken}",
@@ -501,7 +503,7 @@ def main() -> int:
     base_branch = os.environ.get("BASE_BRANCH", DEFAULT_BASE_BRANCH).strip() or DEFAULT_BASE_BRANCH
     base_sha = os.environ.get("BASE_SHA", "").strip()
     dry_run = _as_bool(os.environ.get("DRY_RUN", "false"))
-    open_as_draft = _as_bool(os.environ.get("OPEN_AS_DRAFT", "true"))
+    open_as_draft = _as_bool(os.environ.get("OPEN_AS_DRAFT", "false"))
     repo_kind = os.environ.get("REPO_KIND", "back").strip().lower()
 
     raw_data = json.loads(report_path.read_text(encoding="utf-8"))

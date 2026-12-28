@@ -108,15 +108,20 @@ def test_render_pr_body_matches_template_sections_and_draft_note() -> None:
         }
     )
 
-    body = pub.render_pr_body(report, open_as_draft=True, repo_kind="back")
+    body = pub.render_pr_body(report, repo_kind="back")
     assert "## Change Summary" in body
-    assert "Draft PR Review Gate" in body
+    assert "Draft PR Review Gate" not in body
+    assert "Medium effort" in body
+    assert "Claude Opus (Medium)" in body
     assert "## Vulnerability Classification (Critical / High / Medium / Low)" in body
     assert "## Pre-PR Audit & Blast-Radius" in body
     assert "- **Architecture Impact:** None" in body
     assert "## Verification Checklist" in body
     assert "- [x] `ruff check .` (`pass`)" in body
     assert "- [x] `pytest -v` (`pass`) — 120 passed" in body
+
+    draft_body = pub.render_pr_body(report, open_as_draft=True, repo_kind="back")
+    assert "Draft PR Review Gate" in draft_body
 
 
 def test_compute_target_labels_includes_only_present_severities() -> None:
@@ -214,8 +219,14 @@ def test_main_dry_run_never_pushes_or_creates_pr(
     assert all(cmd[0] != "gh" and "push" not in cmd for cmd in calls)
 
 
-def test_main_fixable_findings_opens_draft_pr_with_labels(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    "open_as_draft_env,expect_draft", [(None, False), ("false", False), ("true", True)]
+)
+def test_main_fixable_findings_opens_pr_with_labels(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    open_as_draft_env: str | None,
+    expect_draft: bool,
 ) -> None:
     pub = _load_publisher()
     report_path = tmp_path / "report.json"
@@ -259,14 +270,19 @@ def test_main_fixable_findings_opens_draft_pr_with_labels(
     monkeypatch.setenv("REPO", "AntaresAndBharani/fractanomics-back")
     monkeypatch.setenv("BASE_SHA", "abc123")
     monkeypatch.setenv("DRY_RUN", "false")
-    monkeypatch.setenv("OPEN_AS_DRAFT", "true")
+    if open_as_draft_env is None:
+        monkeypatch.delenv("OPEN_AS_DRAFT", raising=False)
+    else:
+        monkeypatch.setenv("OPEN_AS_DRAFT", open_as_draft_env)
     monkeypatch.setattr(pub.subprocess, "run", fake_run)
 
     assert pub.main() == 0
     pr_creates = [cmd for cmd in calls if cmd[:3] == ["gh", "pr", "create"]]
     assert len(pr_creates) == 1
     cmd = pr_creates[0]
-    assert "--draft" in cmd
+    assert ("--draft" in cmd) is expect_draft
+    body = cmd[cmd.index("--body") + 1]
+    assert ("Draft PR Review Gate" in body) is expect_draft
     assert "security/automated-audit" in cmd
     assert "severity:high" in cmd
     assert "security" in cmd
@@ -399,11 +415,11 @@ def test_security_review_workflow_contract() -> None:
     assert "actions/setup-python@v7" in text
     assert "anthropics/claude-code-action@v1" in text
     assert "CLAUDE_CODE_OAUTH_TOKEN" in text
-    assert "--model opus --effort high" in text
+    assert "--model opus --effort medium" in text
     assert "--max-turns 120" in text
     assert '--disallowedTools "Agent,Task"' in text
-    assert "format('{0}', inputs.open_as_draft)" in text
-    assert "format('{0}', inputs.dry_run)" in text
+    assert "format('{0}', inputs.open_as_draft) || 'false'" in text
+    assert "format('{0}', inputs.dry_run) || 'false'" in text
     assert "rm -f security_review_output.json" in text
 
     # Ensure workflow inputs are never interpolated directly inside run: blocks.
