@@ -34,7 +34,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      GH_TOKEN: ${{ secrets.ORCHESTRATION_PAT || secrets.GITHUB_TOKEN }}
       REPO: ${{ github.repository }}
       BRANCH_NAME: security/automated-audit
       BASE_BRANCH: main
@@ -112,6 +111,8 @@ jobs:
       - name: Publish security report and open/update remediation PR
         if: steps.token_check.outputs.skip != 'true' && steps.claude.outcome == 'success' && hashFiles('security_review_output.json') != ''
         env:
+          # Scoped to the publisher step; the Claude step only receives the action's own github_token input.
+          GH_TOKEN: ${{ secrets.ORCHESTRATION_PAT || secrets.GITHUB_TOKEN }}
           BASE_SHA: ${{ steps.base.outputs.sha }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.dry_run) || 'false' }}
           OPEN_AS_DRAFT: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.open_as_draft) || 'true' }}

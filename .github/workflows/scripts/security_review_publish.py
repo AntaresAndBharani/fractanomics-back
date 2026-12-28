@@ -466,6 +466,8 @@ def _find_open_unfixed_issue(repo: str) -> dict[str, Any] | None:
             "open",
             "--label",
             "automated-security-audit",
+            "--limit",
+            "200",
             "--json",
             "number,url,body,labels",
         ],
