@@ -32,3 +32,6 @@ Thumbs.db
 
 # Local daily history snapshot storage
 .data/
+
+# Ephemeral automated security review report
+security_review_output.json

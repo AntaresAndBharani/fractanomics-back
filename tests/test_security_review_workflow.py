@@ -400,6 +400,7 @@ def test_security_review_workflow_contract() -> None:
     assert "anthropics/claude-code-action@v1" in text
     assert "CLAUDE_CODE_OAUTH_TOKEN" in text
     assert "--model opus --effort high" in text
+    assert "--max-turns 120" in text
     assert '--disallowedTools "Agent,Task"' in text
     assert "format('{0}', inputs.open_as_draft)" in text
     assert "format('{0}', inputs.dry_run)" in text
