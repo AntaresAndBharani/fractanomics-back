@@ -92,7 +92,7 @@ jobs:
             Read and follow all instructions in .github/workflows/prompts/security-review.md.
             Audit this repository for security vulnerabilities synchronously in the foreground (do not spawn subagents or background Bash tasks), fix confirmed vulnerabilities safely in the working tree with regression tests, run verification (ruff, mypy, pytest), and write your final structured report to security_review_output.json in the repository root.
             Do NOT run git commit, git push, or gh pr create; the publisher step immediately after you handles Git/GitHub operations.
-          claude_args: '--model opus --effort high --max-turns 40 --permission-mode default --allowedTools "Read,Write,Edit,MultiEdit,Grep,Glob,Bash" --disallowedTools "Agent,Task"'
+          claude_args: '--model opus --effort high --max-turns 120 --permission-mode default --allowedTools "Read,Write,Edit,MultiEdit,Grep,Glob,Bash" --disallowedTools "Agent,Task"'
           additional_permissions: |
             actions: read
 
