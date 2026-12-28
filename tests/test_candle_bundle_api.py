@@ -20,6 +20,7 @@ from app.models import (
 )
 from app.services.market_service import MarketService, is_bundle_fresh
 from app.storage.bundle_store import BundleBlob
+from tests.auth_helpers import authenticate_test_app
 
 
 class _FakeCandleStore:
@@ -227,11 +228,15 @@ def test_bundle_endpoint_gzip_etag_304_and_errors() -> None:
     _, specs = resolve_bundle_scope("tab:crypto_etfs")
     snaps = {s.symbol.upper(): _make_snapshot(s.symbol) for s in specs}
     bundle_store = _FakeBundleStore()
-    app = create_app(
-        settings=Settings(app_env="test"),
-        http_client=httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(500))),
-        candle_store=_FakeCandleStore(snaps),
-        bundle_store=bundle_store,
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(app_env="test"),
+            http_client=httpx.AsyncClient(
+                transport=httpx.MockTransport(lambda _: httpx.Response(500))
+            ),
+            candle_store=_FakeCandleStore(snaps),
+            bundle_store=bundle_store,
+        )
     )
 
     with TestClient(app) as client:
@@ -279,11 +284,15 @@ def test_bundle_multipart_slicing_and_bounds() -> None:
     _, specs = resolve_bundle_scope("tab:crypto_etfs")
     snaps = {s.symbol.upper(): _make_snapshot(s.symbol) for s in specs}
     bundle_store = _FakeBundleStore()
-    app = create_app(
-        settings=Settings(app_env="test", bundle_part_size=5),
-        http_client=httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(500))),
-        candle_store=_FakeCandleStore(snaps),
-        bundle_store=bundle_store,
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(app_env="test", bundle_part_size=5),
+            http_client=httpx.AsyncClient(
+                transport=httpx.MockTransport(lambda _: httpx.Response(500))
+            ),
+            candle_store=_FakeCandleStore(snaps),
+            bundle_store=bundle_store,
+        )
     )
     expected_parts = (len(specs) + 4) // 5
 

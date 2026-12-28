@@ -56,6 +56,15 @@ if (-not [string]::IsNullOrWhiteSpace($HistoryBucket) -and $HistoryBucket -notma
     throw "Error: invalid GCS bucket name '$HistoryBucket'."
 }
 
+$AuthBucket = $env:AUTH_GCS_BUCKET
+if ([string]::IsNullOrWhiteSpace($AuthBucket) -and -not [string]::IsNullOrWhiteSpace($Project)) {
+    $safeProject = $Project.ToLowerInvariant() -replace '[^a-z0-9-]', '-'
+    $AuthBucket = "fractanomics-auth-$safeProject"
+}
+if (-not [string]::IsNullOrWhiteSpace($AuthBucket) -and $AuthBucket -notmatch '^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$') {
+    throw "Error: invalid auth GCS bucket name '$AuthBucket'."
+}
+
 function Assert-CliAvailable {
     param([Parameter(Mandatory = $true)][string]$Name)
     if (-not (Get-Command $Name -ErrorAction SilentlyContinue)) {
@@ -158,6 +167,7 @@ try {
             "artifactregistry.googleapis.com",
             "storage.googleapis.com",
             "cloudscheduler.googleapis.com",
+            "secretmanager.googleapis.com",
             "iam.googleapis.com",
             "iamcredentials.googleapis.com",
             "cloudresourcemanager.googleapis.com",
@@ -328,6 +338,51 @@ try {
             "storage", "buckets", "add-iam-policy-binding", "gs://$HistoryBucket",
             "--flags-file=$portfolioIamFlagsFile"
         ) -QuietOutput | Out-Null
+
+        Write-Host "==> [GCP] Ensuring dedicated private auth GCS bucket 'gs://$AuthBucket' in '$Region'..."
+        $authBucketExists = Test-ExternalExists -Command "gcloud" -Arguments @(
+            "storage", "buckets", "describe", "gs://$AuthBucket", "--project=$Project"
+        )
+        if (-not $authBucketExists) {
+            Invoke-External -Command "gcloud" -Arguments @(
+                "storage", "buckets", "create", "gs://$AuthBucket",
+                "--location=$Region",
+                "--uniform-bucket-level-access",
+                "--public-access-prevention",
+                "--project=$Project"
+            ) | Out-Null
+        }
+        else {
+            Write-Host "    GCS bucket 'gs://$AuthBucket' already exists."
+        }
+        Write-Host "    Granting roles/storage.objectUser on gs://$AuthBucket strictly to $RuntimeSaEmail..."
+        Invoke-External -Command "gcloud" -Arguments @(
+            "storage", "buckets", "add-iam-policy-binding", "gs://$AuthBucket",
+            "--member=serviceAccount:$RuntimeSaEmail",
+            "--role=roles/storage.objectUser",
+            "--condition=None",
+            "--project=$Project"
+        ) -QuietOutput | Out-Null
+
+        Write-Host "==> [GCP] Ensuring Secret Manager placeholders for transactional email credentials..."
+        foreach ($secretName in @("resend-api-key", "auth-email-from")) {
+            $secretExists = Test-ExternalExists -Command "gcloud" -Arguments @(
+                "secrets", "describe", $secretName, "--project=$Project"
+            )
+            if (-not $secretExists) {
+                Invoke-External -Command "gcloud" -Arguments @(
+                    "secrets", "create", $secretName,
+                    "--replication-policy=automatic",
+                    "--project=$Project"
+                ) | Out-Null
+            }
+            Invoke-External -Command "gcloud" -Arguments @(
+                "secrets", "add-iam-policy-binding", $secretName,
+                "--member=serviceAccount:$RuntimeSaEmail",
+                "--role=roles/secretmanager.secretAccessor",
+                "--project=$Project"
+            ) -QuietOutput | Out-Null
+        }
 
         Write-Host "==> [GCP] Ensuring daily history sync service account '$SyncSaEmail'..."
         $syncSaExists = Test-ExternalExists -Command "gcloud" -Arguments @(
@@ -576,6 +631,7 @@ try {
 
                 if ($repo -eq "fractanomics-back") {
                     Invoke-External -Command "gh" -Arguments @("variable", "set", "HISTORY_GCS_BUCKET", "-R", $fullRepo, "--body", $HistoryBucket) | Out-Null
+                    Invoke-External -Command "gh" -Arguments @("variable", "set", "AUTH_GCS_BUCKET", "-R", $fullRepo, "--body", $AuthBucket) | Out-Null
                     Invoke-External -Command "gh" -Arguments @("variable", "set", "BACK_RUNTIME_SERVICE_ACCOUNT", "-R", $fullRepo, "--body", $RuntimeSaEmail) | Out-Null
                     Invoke-External -Command "gh" -Arguments @("variable", "set", "SYNC_RUNNER_SERVICE_ACCOUNT", "-R", $fullRepo, "--body", $SyncSaEmail) | Out-Null
                 }

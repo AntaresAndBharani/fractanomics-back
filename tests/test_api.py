@@ -14,6 +14,7 @@ from app.main import create_app
 from app.models import SUPPORTED_INTERVALS, Candle, DailyHistorySnapshot
 from app.providers.resample import utc_date_to_epoch
 from app.storage import LocalFileCandleStore
+from tests.auth_helpers import authenticate_test_app
 
 
 def _ts(year: int, month: int, day: int) -> int:
@@ -76,9 +77,11 @@ def _make_client(handler: Callable[[httpx.Request], httpx.Response]) -> httpx.As
 
 
 async def test_health_endpoints() -> None:
-    app = create_app(
-        settings=Settings(_env_file=None, app_env="test"),
-        http_client=_make_client(lambda _: httpx.Response(200, json={})),
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(_env_file=None, app_env="test"),
+            http_client=_make_client(lambda _: httpx.Response(200, json={})),
+        )
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
@@ -122,9 +125,11 @@ async def test_catalog_108_instruments_and_binance_batch_failover() -> None:
             )
         return httpx.Response(404)
 
-    app = create_app(
-        settings=Settings(_env_file=None, app_env="test"),
-        http_client=_make_client(handler),
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(_env_file=None, app_env="test"),
+            http_client=_make_client(handler),
+        )
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
@@ -197,9 +202,11 @@ async def test_markets_summary_core_5_indices_and_binance_primary() -> None:
             )
         return httpx.Response(404)
 
-    app = create_app(
-        settings=Settings(_env_file=None, app_env="test"),
-        http_client=_make_client(handler),
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(_env_file=None, app_env="test"),
+            http_client=_make_client(handler),
+        )
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
@@ -245,9 +252,11 @@ async def test_binance_fallback_and_yahoo_crumb_retry_on_quotes() -> None:
             return httpx.Response(429)
         return httpx.Response(500)
 
-    app = create_app(
-        settings=Settings(_env_file=None, app_env="test"),
-        http_client=_make_client(handler),
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(_env_file=None, app_env="test"),
+            http_client=_make_client(handler),
+        )
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
@@ -318,14 +327,16 @@ async def test_candles_strictly_served_from_gcs_store_for_all_9_intervals() -> N
             return httpx.Response(200, content=payload_gz)
         return httpx.Response(404)
 
-    app = create_app(
-        settings=Settings(
-            _env_file=None,
-            app_env="cert",
-            history_gcs_bucket="fractanomics-market-data-test",
-            history_gcs_prefix="cert",
-        ),
-        http_client=_make_client(handler),
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(
+                _env_file=None,
+                app_env="cert",
+                history_gcs_bucket="fractanomics-market-data-test",
+                history_gcs_prefix="cert",
+            ),
+            http_client=_make_client(handler),
+        )
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
@@ -380,15 +391,17 @@ async def test_candles_errors_stale_snapshot_and_gzip_cors(tmp_path: Path) -> No
         )
     )
 
-    app = create_app(
-        settings=Settings(
-            _env_file=None,
-            app_env="test",
-            cors_origins=["https://terminal.example.com"],
-            history_stale_after_seconds=129600,
-        ),
-        http_client=_make_client(lambda _: httpx.Response(503)),
-        candle_store=store,
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(
+                _env_file=None,
+                app_env="test",
+                cors_origins=["https://terminal.example.com"],
+                history_stale_after_seconds=129600,
+            ),
+            http_client=_make_client(lambda _: httpx.Response(503)),
+            candle_store=store,
+        )
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
@@ -456,9 +469,11 @@ async def test_markets_stale_on_error_http() -> None:
             )
         return httpx.Response(500)
 
-    app = create_app(
-        settings=Settings(_env_file=None, app_env="test", quote_ttl_seconds=0),
-        http_client=_make_client(handler),
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(_env_file=None, app_env="test", quote_ttl_seconds=0),
+            http_client=_make_client(handler),
+        )
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
@@ -508,10 +523,12 @@ async def test_candles_read_time_annotates_legacy_v1_snapshot(tmp_path: Path) ->
         )
     )
 
-    app = create_app(
-        settings=Settings(_env_file=None, app_env="test"),
-        http_client=_make_client(lambda _: httpx.Response(503)),
-        candle_store=store,
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(_env_file=None, app_env="test"),
+            http_client=_make_client(lambda _: httpx.Response(503)),
+            candle_store=store,
+        )
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
@@ -635,11 +652,13 @@ async def test_search_filtering_and_ondemand_lazy_cache_with_equity_allowed(tmp_
                 )
         return httpx.Response(404)
 
-    app = create_app(
-        settings=Settings(_env_file=None, app_env="test"),
-        http_client=_make_client(handler),
-        candle_store=curated_store,
-        ondemand_candle_store=ondemand_store,
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(_env_file=None, app_env="test"),
+            http_client=_make_client(handler),
+            candle_store=curated_store,
+            ondemand_candle_store=ondemand_store,
+        )
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
