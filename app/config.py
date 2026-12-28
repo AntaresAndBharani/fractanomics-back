@@ -68,7 +68,7 @@ class Settings(BaseSettings):
     bundle_refresh_cooldown_seconds: int = 60
     horizon_concurrency: int = 24
     horizon_cache_max_entries: int = 128
-    recent_entries_concurrency: int = 24
+    recent_entries_concurrency: int = 32
     recent_entries_cache_max_entries: int = 16
     recent_entries_refresh_cooldown_seconds: int = 60
     sync_http_timeout_seconds: float = 30.0

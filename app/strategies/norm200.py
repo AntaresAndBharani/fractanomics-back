@@ -4,8 +4,27 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
+from typing import Protocol
 
-from app.models import Candle
+
+class CandleLike(Protocol):
+    """Minimal OHLC bar protocol satisfied by both Pydantic Candle and FastCandle."""
+
+    @property
+    def time(self) -> int: ...
+
+    @property
+    def open(self) -> float: ...
+
+    @property
+    def high(self) -> float: ...
+
+    @property
+    def low(self) -> float: ...
+
+    @property
+    def close(self) -> float: ...
+
 
 DAY_SECONDS = 86_400
 CALENDAR_DAYS_PER_YEAR = 365.25
@@ -142,7 +161,7 @@ class _OpenCohort:
 
 
 def calculate_index_normalization(
-    candles: Sequence[Candle],
+    candles: Sequence[CandleLike],
     period: int = NORM_PERIOD,
 ) -> list[tuple[int, float]]:
     """Port of frontend calculateIndexNormalization: ohlc4 / SMA(ohlc4, period)."""
@@ -215,7 +234,7 @@ def compute_rolling_log_stats(
 
 
 def calculate_ma_speed(
-    candles: Sequence[Candle],
+    candles: Sequence[CandleLike],
     period: int = NORM_PERIOD,
 ) -> list[tuple[int, float]]:
     """Port of frontend calculateMaSpeed: SMA_ohlc4(i) - SMA_ohlc4(i - 1)."""
@@ -273,7 +292,7 @@ def calculate_line_sma(
 
 
 def prepare_norm200_series(
-    candles: Sequence[Candle],
+    candles: Sequence[CandleLike],
     *,
     now_epoch_seconds: int,
 ) -> PreparedNorm200Series:
@@ -826,7 +845,7 @@ def _days_between(later_iso: str, earlier_iso: str) -> int:
 
 
 def extract_recent_entries_norm200(
-    candles: Sequence[Candle],
+    candles: Sequence[CandleLike],
     params: Norm200Params | None = None,
     *,
     as_of_date: str | None = None,

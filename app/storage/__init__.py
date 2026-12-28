@@ -8,8 +8,10 @@ from app.storage.bundle_store import (
     build_bundle_store,
 )
 from app.storage.candle_store import (
+    DEFAULT_TAIL_SCAN_MAX_BYTES,
     CandleStore,
     CandleStoreError,
+    FastCandle,
     GcsCandleStore,
     LocalFileCandleStore,
     NullCandleStore,
@@ -44,6 +46,8 @@ __all__ = [
     "BundleStoreError",
     "CandleStore",
     "CandleStoreError",
+    "DEFAULT_TAIL_SCAN_MAX_BYTES",
+    "FastCandle",
     "GcsBundleStore",
     "GcsCandleStore",
     "GcsHorizonStore",
