@@ -138,6 +138,16 @@ if [[ -n "$HISTORY_BUCKET" ]] && ! [[ "$HISTORY_BUCKET" =~ ^[a-z0-9][a-z0-9._-]{
   exit 1
 fi
 
+AUTH_BUCKET="${AUTH_GCS_BUCKET:-}"
+if [[ -z "$AUTH_BUCKET" && -n "$GCP_PROJECT_ID" ]]; then
+  SAFE_PROJ="$(printf '%s' "$GCP_PROJECT_ID" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g')"
+  AUTH_BUCKET="fractanomics-auth-${SAFE_PROJ}"
+fi
+if [[ -n "$AUTH_BUCKET" ]] && ! [[ "$AUTH_BUCKET" =~ ^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$ ]]; then
+  echo "Error: invalid auth GCS bucket name '${AUTH_BUCKET}'." >&2
+  exit 1
+fi
+
 # Support Windows Cloud SDK inside Git Bash when only gcloud.cmd is on PATH
 if ! command -v gcloud >/dev/null 2>&1 && command -v gcloud.cmd >/dev/null 2>&1; then
   gcloud() {
@@ -205,6 +215,7 @@ if [[ "$GITHUB_ONLY" == false ]]; then
     artifactregistry.googleapis.com \
     storage.googleapis.com \
     cloudscheduler.googleapis.com \
+    secretmanager.googleapis.com \
     iam.googleapis.com \
     iamcredentials.googleapis.com \
     cloudresourcemanager.googleapis.com \
@@ -351,6 +362,38 @@ JSON
   echo "    Granting conditional roles/storage.objectUser on portfolio and on-demand prefixes to ${RUNTIME_SA_EMAIL}..."
   run gcloud storage buckets add-iam-policy-binding "gs://${HISTORY_BUCKET}" \
     --flags-file="$PORTFOLIO_IAM_FLAGS_PATH" >/dev/null
+
+  echo "==> [GCP] Ensuring dedicated private auth GCS bucket 'gs://${AUTH_BUCKET}' in '${GCP_REGION}'..."
+  if [[ "$DRY_RUN" == true ]] || ! gcloud storage buckets describe "gs://${AUTH_BUCKET}" \
+    --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
+    run gcloud storage buckets create "gs://${AUTH_BUCKET}" \
+      --location="$GCP_REGION" \
+      --uniform-bucket-level-access \
+      --public-access-prevention \
+      --project="$GCP_PROJECT_ID"
+  else
+    echo "    GCS bucket 'gs://${AUTH_BUCKET}' already exists."
+  fi
+  echo "    Granting roles/storage.objectUser on gs://${AUTH_BUCKET} strictly to ${RUNTIME_SA_EMAIL}..."
+  run gcloud storage buckets add-iam-policy-binding "gs://${AUTH_BUCKET}" \
+    --member="serviceAccount:${RUNTIME_SA_EMAIL}" \
+    --role="roles/storage.objectUser" \
+    --condition=None \
+    --project="$GCP_PROJECT_ID" >/dev/null
+
+  echo "==> [GCP] Ensuring Secret Manager placeholders for transactional email credentials..."
+  for SECRET_NAME in resend-api-key auth-email-from; do
+    if [[ "$DRY_RUN" == true ]] || ! gcloud secrets describe "$SECRET_NAME" \
+      --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
+      run gcloud secrets create "$SECRET_NAME" \
+        --replication-policy="automatic" \
+        --project="$GCP_PROJECT_ID"
+    fi
+    run gcloud secrets add-iam-policy-binding "$SECRET_NAME" \
+      --member="serviceAccount:${RUNTIME_SA_EMAIL}" \
+      --role="roles/secretmanager.secretAccessor" \
+      --project="$GCP_PROJECT_ID" >/dev/null
+  done
 
   echo "==> [GCP] Ensuring daily history sync service account '${SYNC_SA_EMAIL}'..."
   if [[ "$DRY_RUN" == true ]] || ! gcloud iam service-accounts describe "$SYNC_SA_EMAIL" \
@@ -541,6 +584,7 @@ JSON
 
       if [[ "$REPO" == "fractanomics-back" ]]; then
         run gh variable set HISTORY_GCS_BUCKET -R "$FULL_REPO" --body "$HISTORY_BUCKET"
+        run gh variable set AUTH_GCS_BUCKET -R "$FULL_REPO" --body "$AUTH_BUCKET"
         run gh variable set BACK_RUNTIME_SERVICE_ACCOUNT -R "$FULL_REPO" --body "$RUNTIME_SA_EMAIL"
         run gh variable set SYNC_RUNNER_SERVICE_ACCOUNT -R "$FULL_REPO" --body "$SYNC_SA_EMAIL"
       fi
@@ -571,6 +615,7 @@ if [[ -n "$GCP_PROJECT_ID" ]]; then
   echo "  GCP Region:          ${GCP_REGION}"
   echo "  Artifact Registry:   ${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPO}"
   echo "  History GCS Bucket:  gs://${HISTORY_BUCKET}"
+  echo "  Auth GCS Bucket:     gs://${AUTH_BUCKET}"
   echo "  Deployer SA:         ${SA_EMAIL}"
   echo "  Runtime SA:          ${RUNTIME_SA_EMAIL}"
   echo "  Sync Runner SA:      ${SYNC_SA_EMAIL}"

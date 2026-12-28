@@ -103,6 +103,12 @@ jobs:
           if [ -n "${{ vars.HISTORY_GCS_BUCKET }}" ]; then
             ENV_VARS="${ENV_VARS},HISTORY_GCS_BUCKET=${{ vars.HISTORY_GCS_BUCKET }},HISTORY_GCS_PREFIX=prod"
           fi
+          if [ -n "${{ vars.AUTH_GCS_BUCKET }}" ]; then
+            ENV_VARS="${ENV_VARS},AUTH_GCS_BUCKET=${{ vars.AUTH_GCS_BUCKET }},AUTH_GCS_PREFIX=prod"
+          fi
+          if [ -n "${{ vars.APP_PUBLIC_BASE_URL }}" ]; then
+            ENV_VARS="${ENV_VARS},APP_PUBLIC_BASE_URL=${{ vars.APP_PUBLIC_BASE_URL }}"
+          fi
 
           DEPLOY_ARGS=(
             --image="$IMAGE_REF"
@@ -120,6 +126,9 @@ jobs:
           )
           if [ -n "${{ vars.BACK_RUNTIME_SERVICE_ACCOUNT }}" ]; then
             DEPLOY_ARGS+=(--service-account="${{ vars.BACK_RUNTIME_SERVICE_ACCOUNT }}")
+          fi
+          if [ "${{ vars.AUTH_SECRETS_ENABLED }}" = "true" ]; then
+            DEPLOY_ARGS+=(--set-secrets="RESEND_API_KEY=resend-api-key:latest,AUTH_EMAIL_FROM=auth-email-from:latest")
           fi
 
           DEPLOY_JSON="$(gcloud run deploy "$PROD_SERVICE_NAME" "${DEPLOY_ARGS[@]}")"
@@ -159,7 +168,7 @@ jobs:
               && curl -fsS "${URL}/api/v1/health" | jq -e '.status == "ok" and .service == "fractanomics-back" and .environment == "prod"' >/dev/null; then
               TMP_PORTFOLIO="$(mktemp)"
               PORTFOLIO_CODE="$(curl -sS -o "$TMP_PORTFOLIO" -w '%{http_code}' "${URL}/api/v1/portfolio" || true)"
-              if [ "$PORTFOLIO_CODE" = "400" ] && jq -e '.detail.code == "INVALID_PORTFOLIO_KEY"' "$TMP_PORTFOLIO" >/dev/null 2>&1; then
+              if [ "$PORTFOLIO_CODE" = "401" ] && jq -e '.detail.code == "AUTH_REQUIRED"' "$TMP_PORTFOLIO" >/dev/null 2>&1; then
                 rm -f "$TMP_PORTFOLIO"
                 exit 0
               fi
@@ -167,7 +176,7 @@ jobs:
             fi
             sleep 3
           done
-          echo "Prod health/portfolio smoke test failed for ${URL}" >&2
+          echo "Prod health/auth-gate smoke test failed for ${URL}" >&2
           exit 1
 
       - name: Promote sync job and scheduler to prod

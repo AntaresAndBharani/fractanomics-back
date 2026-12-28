@@ -87,6 +87,12 @@ jobs:
           if [ -n "${{ vars.HISTORY_GCS_BUCKET }}" ]; then
             ENV_VARS="${ENV_VARS},HISTORY_GCS_BUCKET=${{ vars.HISTORY_GCS_BUCKET }},HISTORY_GCS_PREFIX=cert"
           fi
+          if [ -n "${{ vars.AUTH_GCS_BUCKET }}" ]; then
+            ENV_VARS="${ENV_VARS},AUTH_GCS_BUCKET=${{ vars.AUTH_GCS_BUCKET }},AUTH_GCS_PREFIX=pr-previews/${TAG}"
+          fi
+          if [ -n "${{ vars.APP_PUBLIC_BASE_URL }}" ]; then
+            ENV_VARS="${ENV_VARS},APP_PUBLIC_BASE_URL=${{ vars.APP_PUBLIC_BASE_URL }}"
+          fi
 
           DEPLOY_ARGS=(
             --image="$IMAGE_REF"
@@ -106,6 +112,9 @@ jobs:
           if [ -n "${{ vars.BACK_RUNTIME_SERVICE_ACCOUNT }}" ]; then
             DEPLOY_ARGS+=(--service-account="${{ vars.BACK_RUNTIME_SERVICE_ACCOUNT }}")
           fi
+          if [ "${{ vars.AUTH_SECRETS_ENABLED }}" = "true" ]; then
+            DEPLOY_ARGS+=(--set-secrets="RESEND_API_KEY=resend-api-key:latest,AUTH_EMAIL_FROM=auth-email-from:latest")
+          fi
 
           gcloud run deploy "$SERVICE_NAME" "${DEPLOY_ARGS[@]}"
 
@@ -124,7 +133,7 @@ jobs:
             if curl -fsS "${PREVIEW_URL}/health" | jq -e '.status == "ok" and .service == "fractanomics-back"' >/dev/null \
               && curl -fsS "${PREVIEW_URL}/api/v1/health" | jq -e '.status == "ok" and .service == "fractanomics-back"' >/dev/null; then
               PORTFOLIO_CODE="$(curl -sS -o /dev/null -w '%{http_code}' "${PREVIEW_URL}/api/v1/portfolio" || true)"
-              if [ "$PORTFOLIO_CODE" = "400" ]; then
+              if [ "$PORTFOLIO_CODE" = "401" ]; then
                 break
               fi
             fi

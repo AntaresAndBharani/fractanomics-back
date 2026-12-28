@@ -13,6 +13,7 @@ from app.main import create_app
 from app.models import Candle, DailyHistorySnapshot
 from app.storage.candle_store import NullCandleStore
 from app.storage.horizon_store import LocalFileHorizonStore
+from tests.auth_helpers import authenticate_test_app
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "norm200_golden.json"
 
@@ -55,11 +56,13 @@ async def test_stream_horizons_ndjson_headers_cors_and_cache(tmp_path: Path) -> 
         }
     )
     h_store = LocalFileHorizonStore(base_dir=tmp_path, prefix="test")
-    app = create_app(
-        settings=Settings(app_env="test"),
-        candle_store=store,
-        ondemand_candle_store=store,
-        horizon_store=h_store,
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(app_env="test"),
+            candle_store=store,
+            ondemand_candle_store=store,
+            horizon_store=h_store,
+        )
     )
 
     transport = httpx.ASGITransport(app=app)
@@ -165,10 +168,12 @@ async def test_stream_horizons_ndjson_headers_cors_and_cache(tmp_path: Path) -> 
 @pytest.mark.asyncio
 async def test_stream_horizons_empty_selection_and_validation() -> None:
     store = _FakeCandleStore({})
-    app = create_app(
-        settings=Settings(app_env="test"),
-        candle_store=store,
-        ondemand_candle_store=store,
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(app_env="test"),
+            candle_store=store,
+            ondemand_candle_store=store,
+        )
     )
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
@@ -208,10 +213,12 @@ class _ExplodingCandleStore(NullCandleStore):
 @pytest.mark.asyncio
 async def test_stream_horizons_survives_unexpected_symbol_failure() -> None:
     store = _ExplodingCandleStore()
-    app = create_app(
-        settings=Settings(app_env="test"),
-        candle_store=store,
-        ondemand_candle_store=store,
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(app_env="test"),
+            candle_store=store,
+            ondemand_candle_store=store,
+        )
     )
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
@@ -243,11 +250,13 @@ async def test_stream_horizons_survives_unexpected_cache_store_failures() -> Non
     fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
     wave_candles = [Candle.model_validate(c) for c in fixture["cases"][0]["candles"]]
     store = _FakeCandleStore({"AAPL": _make_snapshot("AAPL", "USD", wave_candles)})
-    app = create_app(
-        settings=Settings(app_env="test"),
-        candle_store=store,
-        ondemand_candle_store=store,
-        horizon_store=_BrokenHorizonStore(),
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(app_env="test"),
+            candle_store=store,
+            ondemand_candle_store=store,
+            horizon_store=_BrokenHorizonStore(),
+        )
     )
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:

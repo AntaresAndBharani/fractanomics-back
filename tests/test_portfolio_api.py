@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -11,6 +10,7 @@ import pytest
 from app.config import Settings
 from app.main import create_app
 from app.storage import LocalFilePortfolioStore, NullPortfolioStore
+from tests.auth_helpers import authenticate_test_app
 
 VALID_KEY = "fk_test_9xP4mQ2vR8nK7wB1zL6cT3yH5dJ0sA4e"
 
@@ -52,38 +52,46 @@ def _make_client() -> httpx.AsyncClient:
 
 
 async def test_portfolio_key_validation_never_echoes_secret() -> None:
-    app = create_app(
-        settings=Settings(_env_file=None, app_env="test"),
-        http_client=_make_client(),
-        portfolio_store=NullPortfolioStore(),
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(_env_file=None, app_env="test"),
+            http_client=_make_client(),
+            portfolio_store=NullPortfolioStore(),
+        )
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
     ) as client:
         # Missing key
-        res_missing = await client.get("/api/v1/portfolio")
+        res_missing = await client.post("/api/v1/portfolio/import-legacy")
         assert res_missing.status_code == 400
         assert res_missing.json()["detail"]["code"] == "INVALID_PORTFOLIO_KEY"
 
         # Weak / low-entropy key
         weak_key = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        res_weak = await client.get("/api/v1/portfolio", headers={"X-Portfolio-Key": weak_key})
+        res_weak = await client.post(
+            "/api/v1/portfolio/import-legacy", headers={"X-Portfolio-Key": weak_key}
+        )
         assert res_weak.status_code == 400
         assert res_weak.json()["detail"]["code"] == "INVALID_PORTFOLIO_KEY"
         assert weak_key not in res_weak.text
 
         # Whitespace or disallowed char key must NOT be echoed
         bad_key = "short_secret_key_with$chars "
-        res_bad = await client.get("/api/v1/portfolio", headers={"X-Portfolio-Key": bad_key})
+        res_bad = await client.post(
+            "/api/v1/portfolio/import-legacy", headers={"X-Portfolio-Key": bad_key}
+        )
         assert res_bad.status_code == 400
         assert bad_key.strip() not in res_bad.text
 
 
 async def test_portfolio_null_store_returns_503() -> None:
-    app = create_app(
-        settings=Settings(_env_file=None, app_env="test"),
-        http_client=_make_client(),
-        portfolio_store=NullPortfolioStore(),
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(_env_file=None, app_env="test"),
+            http_client=_make_client(),
+            portfolio_store=NullPortfolioStore(),
+        )
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
@@ -95,10 +103,12 @@ async def test_portfolio_null_store_returns_503() -> None:
 
 async def test_portfolio_crud_cas_etag_and_hashed_storage(tmp_path: Path) -> None:
     store = LocalFilePortfolioStore(base_dir=tmp_path, prefix="cert")
-    app = create_app(
-        settings=Settings(_env_file=None, app_env="test"),
-        http_client=_make_client(),
-        portfolio_store=store,
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(_env_file=None, app_env="test"),
+            http_client=_make_client(),
+            portfolio_store=store,
+        )
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
@@ -132,11 +142,14 @@ async def test_portfolio_crud_cas_etag_and_hashed_storage(tmp_path: Path) -> Non
         assert body["version"] == "1"
         assert body["portfolio"]["intervals"][0]["symbol"] == "US500"
 
-        # Stored filename uses SHA-256 hex digest, never plaintext key
-        expected_hash = hashlib.sha256(VALID_KEY.encode("ascii")).hexdigest()
+        # Stored filename uses SHA-256 digest bound to account ID, never plaintext key/user_id
+        from app.auth.security import account_portfolio_key_hash
+        from tests.auth_helpers import TEST_AUTH_USER
+
+        expected_hash = account_portfolio_key_hash(TEST_AUTH_USER.user_id)
         stored_file = tmp_path / "cert" / "portfolios" / f"{expected_hash}.json"
         assert stored_file.exists()
-        assert VALID_KEY not in stored_file.read_text(encoding="utf-8")
+        assert TEST_AUTH_USER.user_id not in stored_file.read_text(encoding="utf-8")
 
         # GET returns created portfolio + ETag
         res_get = await client.get("/api/v1/portfolio", headers={"X-Portfolio-Key": VALID_KEY})
@@ -312,10 +325,12 @@ async def test_portfolio_payload_invariant_rejections(
     tmp_path: Path, bad_payload: dict[str, object]
 ) -> None:
     store = LocalFilePortfolioStore(base_dir=tmp_path, prefix="test")
-    app = create_app(
-        settings=Settings(_env_file=None, app_env="test"),
-        http_client=_make_client(),
-        portfolio_store=store,
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(_env_file=None, app_env="test"),
+            http_client=_make_client(),
+            portfolio_store=store,
+        )
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
@@ -331,15 +346,17 @@ async def test_portfolio_payload_invariant_rejections(
 
 async def test_portfolio_payload_size_limit_and_cors_preflight(tmp_path: Path) -> None:
     store = LocalFilePortfolioStore(base_dir=tmp_path, prefix="test")
-    app = create_app(
-        settings=Settings(
-            _env_file=None,
-            app_env="test",
-            cors_origins=["http://localhost:5173"],
-            portfolio_max_bytes=512,
-        ),
-        http_client=_make_client(),
-        portfolio_store=store,
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(
+                _env_file=None,
+                app_env="test",
+                cors_origins=["http://localhost:5173"],
+                portfolio_max_bytes=512,
+            ),
+            http_client=_make_client(),
+            portfolio_store=store,
+        )
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
@@ -441,10 +458,14 @@ async def test_portfolio_payload_size_limit_and_cors_preflight(tmp_path: Path) -
 
 async def test_portfolio_workspace_pinned_and_custom_instruments_roundtrip(tmp_path: Path) -> None:
     store = LocalFilePortfolioStore(base_dir=tmp_path, prefix="test")
-    app = create_app(
-        settings=Settings(_env_file=None, app_env="test"),
-        http_client=httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200))),
-        portfolio_store=store,
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(_env_file=None, app_env="test"),
+            http_client=httpx.AsyncClient(
+                transport=httpx.MockTransport(lambda _: httpx.Response(200))
+            ),
+            portfolio_store=store,
+        )
     )
     payload = {
         **_portfolio_payload(
@@ -495,10 +516,14 @@ async def test_portfolio_workspace_pinned_and_custom_instruments_roundtrip(tmp_p
 
 async def test_portfolio_watchlists_roundtrip_and_invariants(tmp_path: Path) -> None:
     store = LocalFilePortfolioStore(base_dir=tmp_path, prefix="test")
-    app = create_app(
-        settings=Settings(_env_file=None, app_env="test"),
-        http_client=httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200))),
-        portfolio_store=store,
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(_env_file=None, app_env="test"),
+            http_client=httpx.AsyncClient(
+                transport=httpx.MockTransport(lambda _: httpx.Response(200))
+            ),
+            portfolio_store=store,
+        )
     )
     valid_payload = {
         **_portfolio_payload(),

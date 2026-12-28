@@ -673,3 +673,66 @@ class RecentEntriesPayloadResponse(BaseModel):
     strategies: list[StrategyDescriptorResponse]
     counts: RecentEntriesCountsResponse
     entries: list[RecentEntryItemResponse]
+
+
+class AuthUserResponse(BaseModel):
+    """Public profile of the currently authenticated portal user."""
+
+    user_id: str
+    username: str
+    email: str
+    session_expires_at: datetime
+    remember_me: bool = False
+
+
+class AuthLoginRequest(BaseModel):
+    """Credentials payload for username/password login."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    username: str = Field(min_length=1, max_length=128)
+    password: str = Field(min_length=1, max_length=128)
+    remember_me: bool = False
+
+
+class AuthForgotPasswordRequest(BaseModel):
+    """Forgot-password request accepting username or email."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    identifier: str = Field(min_length=1, max_length=254)
+
+
+class AuthResetPasswordRequest(BaseModel):
+    """Single-use password reset token confirmation payload."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=16, max_length=256)
+    new_password: str = Field(min_length=1, max_length=128)
+
+
+class AuthChangePasswordRequest(BaseModel):
+    """Authenticated password update payload."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=1, max_length=128)
+
+
+class AuthMessageResponse(BaseModel):
+    """Generic safe confirmation payload for auth operations."""
+
+    ok: bool = True
+    message: str
+
+
+class LegacyPortfolioImportResponse(BaseModel):
+    """Result envelope for one-time legacy pairing-key portfolio migration."""
+
+    imported: bool
+    already_exists: bool = False
+    message: str
+    version: str | None = None
+    portfolio: PortfolioDocument | None = None

@@ -25,6 +25,7 @@ from app.strategies import (
 )
 from app.strategies.norm200 import DAY_SECONDS, iso_date_to_epoch
 from app.strategies.registry import STRATEGY_IDS, get_all_strategies, get_strategy
+from tests.auth_helpers import authenticate_test_app
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "norm200_golden.json"
 FAR = 100_000
@@ -263,11 +264,13 @@ async def test_stream_frames_cache_refresh_extras_and_degraded_skip(
     re_store = LocalFileHorizonStore(
         base_dir=tmp_path, prefix="test", folder="candles-ondemand/recent-entries/1D"
     )
-    app = create_app(
-        settings=Settings(app_env="test", recent_entries_refresh_cooldown_seconds=3600),
-        candle_store=store,
-        ondemand_candle_store=store,
-        recent_entries_store=re_store,
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(app_env="test", recent_entries_refresh_cooldown_seconds=3600),
+            candle_store=store,
+            ondemand_candle_store=store,
+            recent_entries_store=re_store,
+        )
     )
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
@@ -327,11 +330,13 @@ async def test_degraded_build_is_not_persisted(
     monkeypatch.setattr(svc_module, "ALL_CURATED_INSTRUMENTS", universe)
     store = _FakeCandleStore({universe[0].symbol: _snapshot(universe[0].symbol, candles)})
     re_store = LocalFileHorizonStore(base_dir=tmp_path, prefix="test", folder="rec")
-    app = create_app(
-        settings=Settings(app_env="test"),
-        candle_store=store,
-        ondemand_candle_store=store,
-        recent_entries_store=re_store,
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(app_env="test"),
+            candle_store=store,
+            ondemand_candle_store=store,
+            recent_entries_store=re_store,
+        )
     )
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
@@ -358,11 +363,13 @@ async def test_stale_symbol_is_judged_against_as_of_date(
             universe[1].symbol: _snapshot(universe[1].symbol, stale),
         }
     )
-    app = create_app(
-        settings=Settings(app_env="test"),
-        candle_store=store,
-        ondemand_candle_store=store,
-        recent_entries_store=LocalFileHorizonStore(base_dir=tmp_path, prefix="t", folder="r"),
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(app_env="test"),
+            candle_store=store,
+            ondemand_candle_store=store,
+            recent_entries_store=LocalFileHorizonStore(base_dir=tmp_path, prefix="t", folder="r"),
+        )
     )
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:

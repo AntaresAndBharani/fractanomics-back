@@ -54,6 +54,24 @@ class Settings(BaseSettings):
     portfolio_gcs_prefix: str = ""
     portfolio_local_dir: str = ""
     portfolio_max_bytes: int = 262_144
+    auth_gcs_bucket: str = ""
+    auth_gcs_prefix: str = ""
+    auth_local_dir: str = ""
+    auth_cookie_secure: bool | None = None
+    auth_cookie_name: str = ""
+    auth_session_ttl_seconds: int = 86_400
+    auth_remember_ttl_seconds: int = 2_592_000
+    auth_reset_ttl_seconds: int = 1_800
+    auth_max_failed_attempts: int = 5
+    auth_lockout_seconds: int = 900
+    auth_reset_cooldown_seconds: int = 60
+    auth_reset_max_per_hour: int = 5
+    auth_ip_rate_limit_max: int = 30
+    auth_ip_rate_limit_window_seconds: int = 300
+    app_public_base_url: str = ""
+    resend_api_key: str = ""
+    auth_email_from: str = ""
+    auth_email_timeout_seconds: float = 10.0
     gcs_access_token: str = ""
     history_cache_ttl_seconds: int = 600
     history_stale_after_seconds: int = 129600
@@ -108,3 +126,26 @@ class Settings(BaseSettings):
     @property
     def effective_portfolio_local_dir(self) -> str:
         return self.portfolio_local_dir.strip() or self.history_local_dir.strip()
+
+    @property
+    def effective_auth_gcs_prefix(self) -> str:
+        return self.auth_gcs_prefix.strip() or self.history_gcs_prefix.strip()
+
+    @property
+    def effective_auth_cookie_secure(self) -> bool:
+        if self.auth_cookie_secure is not None:
+            return self.auth_cookie_secure
+        return self.app_env.strip().lower() not in {"local", "test"}
+
+    @property
+    def effective_auth_cookie_name(self) -> str:
+        custom = self.auth_cookie_name.strip()
+        if custom:
+            return custom
+        if self.effective_auth_cookie_secure:
+            return "__Host-fractanomics_session"
+        return "fractanomics_session"
+
+    @property
+    def effective_app_public_base_url(self) -> str:
+        return self.app_public_base_url.strip().rstrip("/")

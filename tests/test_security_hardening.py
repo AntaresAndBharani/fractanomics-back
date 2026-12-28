@@ -17,6 +17,7 @@ from app.models import DailyHistorySnapshot, PortfolioDocument
 from app.providers.yahoo import YahooFinanceProvider
 from app.services.market_service import MarketService, UpstreamUnavailableError
 from app.storage import CandleStoreError, PortfolioStoreError, StoredPortfolio
+from tests.auth_helpers import authenticate_test_app
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
@@ -109,10 +110,12 @@ class _FailingPortfolioStore:
 
 
 async def test_portfolio_storage_errors_do_not_leak_internal_details() -> None:
-    app = create_app(
-        settings=Settings(_env_file=None, app_env="test"),
-        http_client=_null_client(),
-        portfolio_store=_FailingPortfolioStore(),
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(_env_file=None, app_env="test"),
+            http_client=_null_client(),
+            portfolio_store=_FailingPortfolioStore(),
+        )
     )
     payload = {"schema_version": 1, "updated_at": "2026-12-16T10:00:00Z", "intervals": []}
     async with httpx.AsyncClient(
@@ -144,10 +147,12 @@ class _FailingCandleStore:
 
 
 async def test_candle_storage_errors_do_not_leak_internal_details() -> None:
-    app = create_app(
-        settings=Settings(_env_file=None, app_env="test"),
-        http_client=_null_client(),
-        candle_store=_FailingCandleStore(),
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(_env_file=None, app_env="test"),
+            http_client=_null_client(),
+            candle_store=_FailingCandleStore(),
+        )
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
