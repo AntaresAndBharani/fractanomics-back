@@ -223,13 +223,20 @@ class RecentEntriesService:
                 out.extend(_EXTRACTORS[sid](candles, now_epoch, as_of_date))
             return out
 
+        tail_loader = getattr(self._market_service, "load_daily_tail_for_strategy", None)
+
         async def _one(sym: str) -> tuple[str, str | None, list[RecentEntryRecord] | None]:
             async with sem:
                 try:
-                    ccy, snap = await self._market_service.load_daily_snapshot_for_strategy(sym)
-                    if snap is None or not snap.candles:
+                    candles: Sequence[Any] | None
+                    if callable(tail_loader):
+                        ccy, candles = await tail_loader(sym)
+                    else:
+                        ccy, snap = await self._market_service.load_daily_snapshot_for_strategy(sym)
+                        candles = snap.candles if snap is not None else None
+                    if not candles:
                         return sym, None, None
-                    records = await asyncio.to_thread(_extract, snap.candles)
+                    records = await asyncio.to_thread(_extract, candles)
                 except Exception as exc:  # one bad symbol must not abort the stream
                     logger.warning("Recent-entries scan skipped for '%s': %s", sym, exc)
                     return sym, None, None

@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import asyncio
 import gzip
+import json
 import logging
 import os
 import tempfile
+import zlib
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 from urllib.parse import quote
@@ -70,6 +73,112 @@ def _encode_gzip_json(snapshot: DailyHistorySnapshot) -> bytes:
     return gzip.compress(raw, compresslevel=6)
 
 
+DEFAULT_TAIL_SCAN_MAX_BYTES = 220_000
+
+
+@dataclass(frozen=True, slots=True)
+class FastCandle:
+    """Lightweight OHLC candle slot record for high-throughput strategy scanning."""
+
+    time: int
+    open: float
+    high: float
+    low: float
+    close: float
+
+
+def _to_fast_candles(raw_candles: list[object]) -> list[FastCandle]:
+    out: list[FastCandle] = []
+    for item in raw_candles:
+        if not isinstance(item, dict):
+            raise TypeError("Candle entry must be a JSON object")
+        out.append(
+            FastCandle(
+                time=int(item["time"]),
+                open=float(item["open"]),
+                high=float(item["high"]),
+                low=float(item["low"]),
+                close=float(item["close"]),
+            )
+        )
+    return out
+
+
+def _normalize_currency(value: object) -> str | None:
+    """Upper-case stored currency, or ``None`` when absent (callers resolve the default)."""
+    if not value:
+        return None
+    return str(value).strip().upper() or None
+
+
+def _decode_gzip_tail_json(
+    raw_bytes: bytes,
+    *,
+    max_tail_bytes: int = DEFAULT_TAIL_SCAN_MAX_BYTES,
+) -> tuple[str | None, list[FastCandle]]:
+    """Decode currency and recent OHLC tail bars without full Pydantic validation.
+
+    The currency is ``None`` when the snapshot does not carry one (curated sync snapshots),
+    so the caller can fall back to the instrument spec currency instead of assuming USD.
+    """
+    payload_bytes = raw_bytes
+    if len(raw_bytes) >= 2 and raw_bytes[:2] == b"\x1f\x8b":
+        try:
+            payload_bytes = gzip.decompress(raw_bytes)
+        except (OSError, EOFError, zlib.error) as exc:
+            raise CandleStoreError(f"Failed to decompress gzipped candle snapshot: {exc}") from exc
+
+    marker = b'"candles":['
+    idx = payload_bytes.find(marker)
+    if idx != -1:
+        try:
+            arr_start = idx + len(marker)
+            arr_end = -1
+            if payload_bytes[arr_start : arr_start + 1] == b"]":
+                arr_end = arr_start
+            else:
+                end_marker = payload_bytes.find(b'}],"', arr_start)
+                if end_marker != -1:
+                    arr_end = end_marker + 1
+                elif payload_bytes.endswith(b"}]}"):
+                    arr_end = len(payload_bytes) - 2
+            if arr_end != -1:
+                meta_bytes = payload_bytes[:idx] + b'"candles":[]' + payload_bytes[arr_end + 1 :]
+                meta = json.loads(meta_bytes)
+                if isinstance(meta, dict):
+                    ccy = _normalize_currency(meta.get("currency"))
+                    if arr_end == arr_start:
+                        return ccy, []
+                    if max_tail_bytes > 0 and (arr_end - arr_start) > max_tail_bytes:
+                        first_obj = payload_bytes.find(
+                            b'{"time":', arr_end - max_tail_bytes, arr_end
+                        )
+                        slice_start = first_obj if first_obj != -1 else arr_start
+                    else:
+                        slice_start = arr_start
+                    raw_candles = json.loads(b"[" + payload_bytes[slice_start:arr_end] + b"]")
+                    if isinstance(raw_candles, list):
+                        return ccy, _to_fast_candles(raw_candles)
+        except (ValueError, KeyError, TypeError):
+            # Fall back to full JSON decode for pretty-printed or non-standard layouts.
+            pass
+
+    try:
+        parsed = json.loads(payload_bytes)
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise CandleStoreError(f"Failed to parse daily history snapshot JSON: {exc}") from exc
+    if not isinstance(parsed, dict):
+        raise CandleStoreError("Failed to parse daily history snapshot JSON: expected object")
+    ccy = _normalize_currency(parsed.get("currency"))
+    raw_list = parsed.get("candles")
+    if not isinstance(raw_list, list):
+        raise CandleStoreError("Failed to parse daily history snapshot JSON: missing candles list")
+    try:
+        return ccy, _to_fast_candles(raw_list)
+    except (ValueError, KeyError, TypeError) as exc:
+        raise CandleStoreError(f"Failed to parse daily history candle entry: {exc}") from exc
+
+
 class NullCandleStore:
     """Fallback store when neither GCS bucket nor local directory is configured."""
 
@@ -129,8 +238,27 @@ class LocalFileCandleStore:
                 pass
             raise CandleStoreError(f"Failed writing local snapshot '{path}': {exc}") from exc
 
+    def _read_tail_sync(
+        self, path: Path, max_tail_bytes: int
+    ) -> tuple[str | None, list[FastCandle]] | None:
+        if not path.exists():
+            return None
+        try:
+            raw_bytes = path.read_bytes()
+        except OSError as exc:
+            raise CandleStoreError(f"Failed reading local snapshot '{path}': {exc}") from exc
+        return _decode_gzip_tail_json(raw_bytes, max_tail_bytes=max_tail_bytes)
+
     async def load_daily(self, symbol: str) -> DailyHistorySnapshot | None:
         return await asyncio.to_thread(self._read_sync, self._path_for(symbol))
+
+    async def load_daily_tail(
+        self,
+        symbol: str,
+        *,
+        max_tail_bytes: int = DEFAULT_TAIL_SCAN_MAX_BYTES,
+    ) -> tuple[str | None, list[FastCandle]] | None:
+        return await asyncio.to_thread(self._read_tail_sync, self._path_for(symbol), max_tail_bytes)
 
     async def save_daily(self, snapshot: DailyHistorySnapshot) -> None:
         encoded = _encode_gzip_json(snapshot)
@@ -248,6 +376,52 @@ class GcsCandleStore:
                 f"GCS returned HTTP {response.status_code} loading '{symbol}' snapshot"
             )
         return _decode_gzip_json(response.content)
+
+    async def load_daily_tail(
+        self,
+        symbol: str,
+        *,
+        max_tail_bytes: int = DEFAULT_TAIL_SCAN_MAX_BYTES,
+    ) -> tuple[str | None, list[FastCandle]] | None:
+        """Fetch snapshot bytes from GCS and decode currency + tail bars off the event loop."""
+        url = self._download_url(symbol)
+        token = await self._get_access_token()
+        try:
+            response = await self._client.get(url, headers={"Authorization": f"Bearer {token}"})
+        except httpx.HTTPError as exc:
+            raise CandleStoreError(f"GCS read failed for '{symbol}': {exc}") from exc
+
+        if response.status_code == 401 and not self._static_access_token:
+            token = await self._get_access_token(force_refresh=True)
+            try:
+                response = await self._client.get(url, headers={"Authorization": f"Bearer {token}"})
+            except httpx.HTTPError as exc:
+                raise CandleStoreError(f"GCS read retry failed for '{symbol}': {exc}") from exc
+
+        if response.status_code == 404:
+            snippet = response.text.strip().replace("\n", " ")[:240]
+            lowered = snippet.lower()
+            logging.getLogger(__name__).debug(
+                "GCS 404 loading tail '%s' (bucket=%s, key=%s, body=%s)",
+                symbol,
+                self._bucket,
+                self._safe_key(symbol),
+                snippet,
+            )
+            if "<html" in lowered or ("bucket" in lowered and "no such object" not in lowered):
+                raise CandleStoreError(
+                    f"GCS returned HTTP 404 loading '{symbol}' snapshot: {snippet}"
+                )
+            return None
+        if response.status_code != 200:
+            raise CandleStoreError(
+                f"GCS returned HTTP {response.status_code} loading '{symbol}' snapshot"
+            )
+        return await asyncio.to_thread(
+            _decode_gzip_tail_json,
+            response.content,
+            max_tail_bytes=max_tail_bytes,
+        )
 
     async def save_daily(self, snapshot: DailyHistorySnapshot) -> None:
         url = self._upload_url(snapshot.symbol)

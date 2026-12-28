@@ -133,6 +133,7 @@ def create_app(
     owns_client = http_client is None
     client = http_client or httpx.AsyncClient(
         timeout=httpx.Timeout(cfg.http_timeout_seconds),
+        limits=httpx.Limits(max_connections=100, max_keepalive_connections=48),
         follow_redirects=True,
     )
 

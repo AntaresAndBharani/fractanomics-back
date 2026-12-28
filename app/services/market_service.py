@@ -52,6 +52,7 @@ from app.providers.resample import (
 )
 from app.providers.yahoo import UnsupportedInstrumentError, YahooFinanceProvider
 from app.storage import (
+    DEFAULT_TAIL_SCAN_MAX_BYTES,
     BundleBlob,
     BundleStore,
     BundleStoreError,
@@ -60,6 +61,7 @@ from app.storage import (
     NullBundleStore,
     NullCandleStore,
 )
+from app.strategies.norm200 import CandleLike
 
 logger = logging.getLogger(__name__)
 
@@ -1017,6 +1019,61 @@ class MarketService:
                 return currency, ondemand
         except CandleStoreError as exc:
             logger.warning("Horizon on-demand read failed for '%s': %s", symbol, exc)
+        return "USD", None
+
+    async def load_daily_tail_for_strategy(
+        self,
+        symbol: str,
+        *,
+        max_tail_bytes: int = DEFAULT_TAIL_SCAN_MAX_BYTES,
+    ) -> tuple[str, Sequence[CandleLike] | None]:
+        """Load recent 1D OHLC bars via fast tail decoding without polluting _daily_cache.
+
+        Falls back to ``load_daily`` for stores that do not implement ``load_daily_tail``.
+        Returns ``(currency_code, candles_or_none)``. Makes zero upstream HTTP calls.
+        """
+
+        async def _read_store(
+            store: CandleStore,
+        ) -> tuple[str | None, Sequence[CandleLike]] | None:
+            loader = getattr(store, "load_daily_tail", None)
+            if callable(loader):
+                res: tuple[str | None, Sequence[CandleLike]] | None = await loader(
+                    symbol, max_tail_bytes=max_tail_bytes
+                )
+                return res
+            snap = await store.load_daily(symbol)
+            if snap is None or not snap.candles:
+                return None
+            return snap.currency, snap.candles
+
+        spec = get_instrument(symbol)
+        if spec is not None:
+            try:
+                stored = await _read_store(self._candle_store)
+                if stored is not None and stored[1]:
+                    ccy = stored[0] or spec.currency or "USD"
+                    return ccy.strip().upper() or "USD", stored[1]
+            except CandleStoreError as exc:
+                logger.warning("Tail snapshot read failed for '%s': %s", spec.symbol, exc)
+            if spec.asset_class == "equity":
+                try:
+                    ondemand = await _read_store(self._ondemand_candle_store)
+                    if ondemand is not None and ondemand[1]:
+                        ccy = ondemand[0] or spec.currency or "USD"
+                        return ccy.strip().upper() or "USD", ondemand[1]
+                except CandleStoreError as exc:
+                    logger.warning(
+                        "Tail on-demand fallback read failed for '%s': %s", spec.symbol, exc
+                    )
+            return (spec.currency or "USD").strip().upper() or "USD", None
+
+        try:
+            ondemand = await _read_store(self._ondemand_candle_store)
+            if ondemand is not None and ondemand[1]:
+                return (ondemand[0] or "USD").strip().upper() or "USD", ondemand[1]
+        except CandleStoreError as exc:
+            logger.warning("Tail on-demand read failed for '%s': %s", symbol, exc)
         return "USD", None
 
     async def get_candles_bundle(

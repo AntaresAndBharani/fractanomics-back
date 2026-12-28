@@ -388,3 +388,189 @@ def test_extractor_age_is_relative_to_as_of_date_not_last_bar() -> None:
     )
     hit = [r for r in out if r.entry_date == e]
     assert hit and hit[0].age_calendar_days == 2
+
+
+def test_decode_gzip_tail_json_variants_and_errors() -> None:
+    import gzip
+
+    from app.storage.candle_store import (
+        CandleStoreError,
+        FastCandle,
+        _decode_gzip_tail_json,
+        _encode_gzip_json,
+    )
+
+    candles, _, _ = _case(0)
+    snap = _snapshot("US500", candles)
+    gz = _encode_gzip_json(snap)
+
+    # Larger than max_tail_bytes: returns normalized currency and a non-empty tail subset
+    ccy, tail = _decode_gzip_tail_json(gz, max_tail_bytes=2_000)
+    assert ccy == "USD"
+    assert 0 < len(tail) < len(candles)
+    assert isinstance(tail[-1], FastCandle)
+    assert tail[-1].time == candles[-1].time
+    assert tail[-1].close == candles[-1].close
+
+    # Smaller than max_tail_bytes: returns all candles
+    ccy_all, all_fast = _decode_gzip_tail_json(gz, max_tail_bytes=10_000_000)
+    assert ccy_all == "USD"
+    assert len(all_fast) == len(candles)
+
+    # Empty candles array
+    empty_snap = _snapshot("US500", [])
+    ccy_empty, empty_list = _decode_gzip_tail_json(_encode_gzip_json(empty_snap))
+    assert ccy_empty == "USD"
+    assert empty_list == []
+
+    # Pretty-printed non-compact JSON fallback (and non-gzipped bytes)
+    pretty = json.dumps(snap.model_dump(mode="json"), indent=2).encode("utf-8")
+    ccy_p, fast_p = _decode_gzip_tail_json(pretty)
+    assert ccy_p == "USD"
+    assert len(fast_p) == len(candles)
+
+    # Trailing-candles object layout (no fields after candles)
+    trailing = json.dumps(
+        {
+            "currency": "eur",
+            "candles": [c.model_dump(mode="json") for c in candles[:5]],
+        },
+        separators=(",", ":"),
+    ).encode("utf-8")
+    ccy_t, fast_t = _decode_gzip_tail_json(gzip.compress(trailing))
+    assert ccy_t == "EUR"
+    assert len(fast_t) == 5
+
+    # Corrupt JSON raises CandleStoreError
+    with pytest.raises(CandleStoreError):
+        _decode_gzip_tail_json(b"{not-valid-json")
+
+    # Corrupt gzip raises CandleStoreError
+    with pytest.raises(CandleStoreError):
+        _decode_gzip_tail_json(b"\x1f\x8b\x00\x00bad")
+
+    # Valid gzip header with a corrupt deflate body raises CandleStoreError (not zlib.error)
+    with pytest.raises(CandleStoreError):
+        _decode_gzip_tail_json(gz[:20] + b"\xff" * 50)
+
+
+def test_fast_candle_extractor_parity_with_pydantic_candle() -> None:
+    from app.storage.candle_store import _decode_gzip_tail_json, _encode_gzip_json
+
+    candles, tc, now_epoch = _case(0)
+    params = _params(tc)
+    _, fast_candles = _decode_gzip_tail_json(
+        _encode_gzip_json(_snapshot("US500", candles)),
+        max_tail_bytes=10_000_000,
+    )
+    ref = extract_recent_entries_norm200(
+        candles,
+        params,
+        as_of_date="2100-01-01",
+        lookback_days=10**6,
+        now_epoch_seconds=now_epoch,
+    )
+    got = extract_recent_entries_norm200(
+        fast_candles,
+        params,
+        as_of_date="2100-01-01",
+        lookback_days=10**6,
+        now_epoch_seconds=now_epoch,
+    )
+    assert got == ref
+
+
+@pytest.mark.asyncio
+async def test_local_and_gcs_load_daily_tail_and_market_service_fallback(
+    tmp_path: Path,
+) -> None:
+    from app.services.market_service import MarketService
+    from app.storage.candle_store import (
+        GcsCandleStore,
+        LocalFileCandleStore,
+        _encode_gzip_json,
+    )
+
+    candles, _, _ = _case(0)
+    snap = _snapshot("US500", candles)
+    local_store = LocalFileCandleStore(base_dir=tmp_path, prefix="t")
+    await local_store.save_daily(snap)
+    loaded = await local_store.load_daily_tail("US500", max_tail_bytes=10_000_000)
+    assert loaded is not None
+    assert loaded[0] == "USD"
+    assert len(loaded[1]) == len(candles)
+    assert await local_store.load_daily_tail("MISSING") is None
+
+    # GCS store: 200 gzipped, 404 -> None, 401 -> token refresh retry
+    gz_bytes = _encode_gzip_json(snap)
+    calls = {"token": 0, "get": 0}
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        if "metadata" in str(request.url):
+            calls["token"] += 1
+            return httpx.Response(
+                200, json={"access_token": f"tok-{calls['token']}", "expires_in": 3600}
+            )
+        calls["get"] += 1
+        if "MISSING" in str(request.url):
+            return httpx.Response(404, json={"error": {"message": "No such object"}})
+        if calls["get"] == 1:
+            return httpx.Response(401, text="unauthorized")
+        return httpx.Response(200, content=gz_bytes)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(_handler)) as client:
+        gcs = GcsCandleStore(client=client, bucket="bkt", prefix="cert")
+        res = await gcs.load_daily_tail("US500", max_tail_bytes=10_000_000)
+        assert res is not None and res[0] == "USD" and len(res[1]) == len(candles)
+        assert calls["token"] == 2
+        assert await gcs.load_daily_tail("MISSING") is None
+
+    # MarketService.load_daily_tail_for_strategy works with tail-capable store
+    svc_fast = MarketService(
+        providers={},
+        candle_store=local_store,
+        ondemand_candle_store=local_store,
+    )
+    ccy_fast, bars_fast = await svc_fast.load_daily_tail_for_strategy("US500")
+    assert ccy_fast == "USD"
+    assert bars_fast is not None and len(bars_fast) == len(candles)
+
+    # MarketService.load_daily_tail_for_strategy falls back cleanly to load_daily-only store
+    fake_store = _FakeCandleStore({"US500": snap})
+    svc_fallback = MarketService(
+        providers={},
+        candle_store=fake_store,
+        ondemand_candle_store=fake_store,
+    )
+    ccy_fb, bars_fb = await svc_fallback.load_daily_tail_for_strategy("US500")
+    assert ccy_fb == "USD"
+    assert bars_fb is not None and len(bars_fb) == len(candles)
+
+
+@pytest.mark.asyncio
+async def test_tail_loader_resolves_missing_snapshot_currency_from_instrument_spec(
+    tmp_path: Path,
+) -> None:
+    from app.services.market_service import MarketService
+    from app.storage.candle_store import (
+        LocalFileCandleStore,
+        _decode_gzip_tail_json,
+        _encode_gzip_json,
+    )
+
+    candles, _, _ = _case(0)
+    # Curated sync snapshots do not carry ``currency``; the instrument spec must supply it.
+    snap = _snapshot("DAX40", candles).model_copy(update={"currency": None})
+    ccy_raw, _ = _decode_gzip_tail_json(_encode_gzip_json(snap))
+    assert ccy_raw is None
+
+    store = LocalFileCandleStore(base_dir=tmp_path, prefix="t")
+    await store.save_daily(snap)
+    svc = MarketService(providers={}, candle_store=store, ondemand_candle_store=store)
+    ccy, bars = await svc.load_daily_tail_for_strategy("DAX40")
+    assert ccy == "EUR"
+    assert bars is not None and len(bars) > 0
+
+    # Parity with the full-snapshot loader used before the tail fast path.
+    ccy_full, _ = await svc.load_daily_snapshot_for_strategy("DAX40")
+    assert ccy_full == ccy
