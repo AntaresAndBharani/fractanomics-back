@@ -449,6 +449,10 @@ def test_decode_gzip_tail_json_variants_and_errors() -> None:
     with pytest.raises(CandleStoreError):
         _decode_gzip_tail_json(b"\x1f\x8b\x00\x00bad")
 
+    # Valid gzip header with a corrupt deflate body raises CandleStoreError (not zlib.error)
+    with pytest.raises(CandleStoreError):
+        _decode_gzip_tail_json(gz[:20] + b"\xff" * 50)
+
 
 def test_fast_candle_extractor_parity_with_pydantic_candle() -> None:
     from app.storage.candle_store import _decode_gzip_tail_json, _encode_gzip_json
@@ -541,3 +545,32 @@ async def test_local_and_gcs_load_daily_tail_and_market_service_fallback(
     ccy_fb, bars_fb = await svc_fallback.load_daily_tail_for_strategy("US500")
     assert ccy_fb == "USD"
     assert bars_fb is not None and len(bars_fb) == len(candles)
+
+
+@pytest.mark.asyncio
+async def test_tail_loader_resolves_missing_snapshot_currency_from_instrument_spec(
+    tmp_path: Path,
+) -> None:
+    from app.services.market_service import MarketService
+    from app.storage.candle_store import (
+        LocalFileCandleStore,
+        _decode_gzip_tail_json,
+        _encode_gzip_json,
+    )
+
+    candles, _, _ = _case(0)
+    # Curated sync snapshots do not carry ``currency``; the instrument spec must supply it.
+    snap = _snapshot("DAX40", candles).model_copy(update={"currency": None})
+    ccy_raw, _ = _decode_gzip_tail_json(_encode_gzip_json(snap))
+    assert ccy_raw is None
+
+    store = LocalFileCandleStore(base_dir=tmp_path, prefix="t")
+    await store.save_daily(snap)
+    svc = MarketService(providers={}, candle_store=store, ondemand_candle_store=store)
+    ccy, bars = await svc.load_daily_tail_for_strategy("DAX40")
+    assert ccy == "EUR"
+    assert bars is not None and len(bars) > 0
+
+    # Parity with the full-snapshot loader used before the tail fast path.
+    ccy_full, _ = await svc.load_daily_snapshot_for_strategy("DAX40")
+    assert ccy_full == ccy

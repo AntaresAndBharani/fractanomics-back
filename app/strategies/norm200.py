@@ -855,9 +855,12 @@ def extract_recent_entries_norm200(
 ) -> list[RecentEntryRecord]:
     """Return recent executed entries and the pending next-open signal (if any).
 
-    Runs the same full-history Norm200 ±1σ state machine as ``simulate_buy_hold_horizon``
-    (no start-date truncation) so armed / awaiting-speed state is identical to the
-    full-history simulation, then keeps entries within ``lookback_days`` of ``as_of_date``.
+    Runs the same Norm200 ±1σ state machine as ``simulate_buy_hold_horizon`` over the
+    supplied bars (no start-date truncation) so armed / awaiting-speed state matches the
+    full-history simulation when given full history. The recent-entries scan feeds a
+    ~``DEFAULT_TAIL_SCAN_MAX_BYTES`` tail slice (multi-year, well past indicator warmup), so
+    state carried from before that window is not replayed. Entries within ``lookback_days``
+    of ``as_of_date`` are kept.
     """
     if now_epoch_seconds is None:
         now_epoch_seconds = int(datetime.now(UTC).timestamp())

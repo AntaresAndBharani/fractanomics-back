@@ -1035,17 +1035,17 @@ class MarketService:
 
         async def _read_store(
             store: CandleStore,
-        ) -> tuple[str, Sequence[CandleLike]] | None:
+        ) -> tuple[str | None, Sequence[CandleLike]] | None:
             loader = getattr(store, "load_daily_tail", None)
             if callable(loader):
-                res: tuple[str, Sequence[CandleLike]] | None = await loader(
+                res: tuple[str | None, Sequence[CandleLike]] | None = await loader(
                     symbol, max_tail_bytes=max_tail_bytes
                 )
                 return res
             snap = await store.load_daily(symbol)
             if snap is None or not snap.candles:
                 return None
-            return (snap.currency or "USD").strip().upper() or "USD", snap.candles
+            return snap.currency, snap.candles
 
         spec = get_instrument(symbol)
         if spec is not None:
