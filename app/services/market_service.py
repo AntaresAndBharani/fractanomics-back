@@ -67,6 +67,12 @@ logger = logging.getLogger(__name__)
 
 _BINANCE_CATALOG_TTL_SECONDS = 21_600  # 6 hours
 _BUNDLE_MIN_VALID_RATIO_TO_CACHE = 0.5
+# Upper bound on unique valid symbols quoted per GET /api/v1/markets request. Matches the
+# largest persisted watchlist (`PortfolioWatchlist.symbols` max_length) so legitimate scoped
+# requests are never truncated, while bounding per-request upstream fan-out.
+MAX_MARKET_SUMMARY_SYMBOLS = 1000
+# Client-facing message for persistent storage failures; internal details are logged only.
+_CANDLE_STORE_UNAVAILABLE_MESSAGE = "Persistent candle storage is temporarily unavailable."
 
 
 class SymbolNotFoundError(Exception):
@@ -215,6 +221,9 @@ class MarketService:
         self._bundle_store: BundleStore = bundle_store or NullBundleStore()
         self._quote_ttl_seconds = quote_ttl_seconds
         self._quote_semaphore = asyncio.Semaphore(max(1, quote_concurrency))
+        # Global bound on concurrent cache-miss dynamic symbol resolutions (GCS + upstream
+        # Yahoo/Binance calls) so a single request cannot exhaust the shared HTTP pool.
+        self._dynamic_resolve_semaphore = asyncio.Semaphore(max(1, quote_concurrency))
         self._history_cache_ttl_seconds = history_cache_ttl_seconds
         self._history_stale_after_seconds = history_stale_after_seconds
         self._derived_cache_max_entries = max(1, derived_cache_max_entries)
@@ -300,6 +309,10 @@ class MarketService:
         """Resolve a non-curated symbol into an allowed InstrumentSpec."""
 
         async def _load_spec() -> InstrumentSpec:
+            async with self._dynamic_resolve_semaphore:
+                return await _load_spec_unbounded()
+
+        async def _load_spec_unbounded() -> InstrumentSpec:
             stored = await self._load_ondemand_stored_safe(clean_symbol)
             if stored is not None:
                 rebuilt = _snapshot_to_spec(clean_symbol, stored)
@@ -605,6 +618,12 @@ class MarketService:
                     continue
                 if clean in seen:
                     continue
+                if len(seen) >= MAX_MARKET_SUMMARY_SYMBOLS:
+                    logger.warning(
+                        "Market summary request truncated to %d unique symbols",
+                        MAX_MARKET_SUMMARY_SYMBOLS,
+                    )
+                    break
                 seen.add(clean)
                 curated = get_instrument(clean)
                 if curated is not None:
@@ -739,7 +758,8 @@ class MarketService:
                         loader=_load_curated_stock,
                     )
                 except CandleStoreError as exc:
-                    raise UpstreamUnavailableError(str(exc)) from exc
+                    logger.warning("Candle store read failed for '%s': %s", spec.symbol, exc)
+                    raise UpstreamUnavailableError(_CANDLE_STORE_UNAVAILABLE_MESSAGE) from exc
             else:
                 try:
                     result = await self._daily_cache.get_or_load(
@@ -748,7 +768,8 @@ class MarketService:
                         loader=lambda: self._load_daily_snapshot(spec),
                     )
                 except CandleStoreError as exc:
-                    raise UpstreamUnavailableError(str(exc)) from exc
+                    logger.warning("Candle store read failed for '%s': %s", spec.symbol, exc)
+                    raise UpstreamUnavailableError(_CANDLE_STORE_UNAVAILABLE_MESSAGE) from exc
             snapshot = result.value
         else:
             spec_box: list[InstrumentSpec] = []

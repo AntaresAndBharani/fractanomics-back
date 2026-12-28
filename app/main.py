@@ -68,6 +68,10 @@ from app.storage import (
 
 logger = logging.getLogger(__name__)
 
+# Client-facing message for storage failures; internal details (filesystem paths, GCS response
+# bodies, metadata-server errors) are logged server-side only.
+_PORTFOLIO_STORAGE_UNAVAILABLE_MESSAGE = "Portfolio storage is temporarily unavailable."
+
 
 class _SelectiveGZipMiddleware:
     """Wrap GZipMiddleware while bypassing NDJSON streaming endpoints ending in /stream."""
@@ -400,9 +404,13 @@ def create_app(
                 detail={"code": "PORTFOLIO_NOT_FOUND", "message": str(exc)},
             ) from exc
         except PortfolioStoreError as exc:
+            logger.warning("Portfolio storage read failed: %s", exc)
             raise HTTPException(
                 status_code=503,
-                detail={"code": "PORTFOLIO_STORAGE_UNAVAILABLE", "message": str(exc)},
+                detail={
+                    "code": "PORTFOLIO_STORAGE_UNAVAILABLE",
+                    "message": _PORTFOLIO_STORAGE_UNAVAILABLE_MESSAGE,
+                },
             ) from exc
 
         response.headers["ETag"] = f'"{stored.version}"'
@@ -492,9 +500,13 @@ def create_app(
                 detail={"code": "PORTFOLIO_CONFLICT", "message": str(exc)},
             ) from exc
         except PortfolioStoreError as exc:
+            logger.warning("Portfolio storage write failed: %s", exc)
             raise HTTPException(
                 status_code=503,
-                detail={"code": "PORTFOLIO_STORAGE_UNAVAILABLE", "message": str(exc)},
+                detail={
+                    "code": "PORTFOLIO_STORAGE_UNAVAILABLE",
+                    "message": _PORTFOLIO_STORAGE_UNAVAILABLE_MESSAGE,
+                },
             ) from exc
 
         response.headers["ETag"] = f'"{stored.version}"'
