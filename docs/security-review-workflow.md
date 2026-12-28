@@ -1,13 +1,13 @@
 # Scheduled Security Review Workflow
 
-Automated **Security Expert & Remediation** workflow powered by the **Claude GitHub App** (`anthropics/claude-code-action@v1`) running the latest **Claude Opus** model (`--model opus`) at **High effort** (`--effort high`) every **Monday, Wednesday, and Friday**.
+Automated **Security Expert & Remediation** workflow powered by the **Claude GitHub App** (`anthropics/claude-code-action@v1`) running the latest **Claude Opus** model (`--model opus`) at **Medium effort** (`--effort medium`) every **Monday, Wednesday, and Friday**.
 
 ## Schedule & Triggers
 
 | Trigger | Configuration | Purpose |
 | :--- | :--- | :--- |
 | Scheduled | `cron: "0 6 * * 1,3,5"` (Mon / Wed / Fri at `06:00 UTC`) | Runs after the daily `00:15–01:00 UTC` candle/stock sync jobs and is staggered 20 minutes before `fractanomics-front` (`06:20 UTC`). |
-| Manual (`workflow_dispatch`) | `dry_run` (`false`), `open_as_draft` (`true`) | Allows on-demand audits, dry-run Step Summary checks, or non-draft PR creation. |
+| Manual (`workflow_dispatch`) | `dry_run` (`false`), `open_as_draft` (`false`) | Allows on-demand audits, dry-run Step Summary checks, or optional Draft PR creation. |
 
 ## Files
 
@@ -19,18 +19,18 @@ Automated **Security Expert & Remediation** workflow powered by the **Claude Git
 
 1. **Token Check:** Gracefully skips with a `::notice::` if `CLAUDE_CODE_OAUTH_TOKEN` is missing.
 2. **Environment Setup:** Checks out `main` (`fetch-depth: 0`), records `BASE_SHA`, installs Python 3.12 + `.[dev]`, and best-effort installs `pip-audit`.
-3. **Audit & Remediation (Claude Opus High):**
-   - Scans the repository using `--model opus --effort high --max-turns 120 --permission-mode default --allowedTools "Read,Write,Edit,MultiEdit,Grep,Glob,Bash" --disallowedTools "Agent,Task"`.
+3. **Audit & Remediation (Claude Opus Medium):**
+   - Scans the repository using `--model opus --effort medium --max-turns 120 --permission-mode default --allowedTools "Read,Write,Edit,MultiEdit,Grep,Glob,Bash" --disallowedTools "Agent,Task"`.
    - Applies safe, minimal in-place fixes for confirmed vulnerabilities with focused regression tests in `tests/`.
    - Runs `ruff check .`, `ruff format --check .`, `mypy app`, and `pytest -v` synchronously.
    - Emits `security_review_output.json` in the repo root (never runs `git commit`, `git push`, or `gh pr create` itself).
 4. **Deterministic Publication (`security_review_publish.py`):**
    - Copies `security_review_output.json` to `/tmp/security_review_output.json` and deletes the workspace copy before staging.
    - Recomputes severity counts and always renders all four sections (**Critical**, **High**, **Medium**, **Low**) in `$GITHUB_STEP_SUMMARY`.
-   - **Code fixes present:** Commits and pushes to the rolling branch `security/automated-audit` (skipping redundant pushes when the tree is unchanged) and opens/updates a **Draft PR** targeting `main` with PR template sections (`Change Summary`, `Vulnerability Classification`, `Pre-PR Audit & Blast-Radius`, `Verification Checklist`).
+   - **Code fixes present:** Commits and pushes to the rolling branch `security/automated-audit` (skipping redundant pushes when the tree is unchanged) and opens/updates a **Ready for review (non-draft) PR** targeting `main` with PR template sections (`Change Summary`, `Vulnerability Classification`, `Pre-PR Audit & Blast-Radius`, `Verification Checklist`).
    - **Manual-action-only findings (no code diff):** Creates or updates a single deduplicated tracking issue marked with `<!-- automated-security-audit-unfixed -->`.
    - **Zero findings:** Writes a clean Step Summary and exits green without creating a branch or PR.
-5. **Safe PR Review Integration:** Because remediation PRs open as **Draft** by default, `CI` and `PR Preview` run immediately while `PR Review` waits. After a human reviews the findings and clicks **Ready for review**, `PR Review` takes over its normal approval/merge gate.
+5. **PR Review Integration:** Because remediation PRs open as **Ready for review (non-draft)** by default, `CI`, `PR Preview`, and automated `PR Review` run immediately. Pass `open_as_draft=true` on manual `workflow_dispatch` if you want to hold a PR in Draft first.
 
 ## Severity Classification & Labels
 
@@ -63,7 +63,10 @@ All remediation PRs and tracking issues also carry `security` (`#B60205`) and `a
 # Dry-run scan (Step Summary only, no branch/PR/issue)
 gh workflow run security-review.yml -R AntaresAndBharani/fractanomics-back -f dry_run=true
 
-# Live scan opening a Draft remediation PR if fixes are produced
+# Live scan opening a Ready-for-Review remediation PR if fixes are produced
+gh workflow run security-review.yml -R AntaresAndBharani/fractanomics-back -f dry_run=false
+
+# Optional: hold remediation PR in Draft first
 gh workflow run security-review.yml -R AntaresAndBharani/fractanomics-back -f dry_run=false -f open_as_draft=true
 ```
 

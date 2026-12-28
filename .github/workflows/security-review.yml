@@ -12,10 +12,10 @@ on:
         type: boolean
         default: false
       open_as_draft:
-        description: "Open remediation PR as a Draft so CI & Preview run before human review"
+        description: "Open remediation PR as a Draft instead of Ready for Review"
         required: false
         type: boolean
-        default: true
+        default: false
 
 concurrency:
   group: security-review-${{ github.repository }}
@@ -81,7 +81,7 @@ jobs:
           pip install -e ".[dev]"
           pip install --quiet pip-audit || echo "::warning::pip-audit installation failed; continuing without pip-audit"
 
-      - name: Run Security Review & Remediation (Claude Opus High)
+      - name: Run Security Review & Remediation (Claude Opus Medium)
         if: steps.token_check.outputs.skip != 'true'
         id: claude
         uses: anthropics/claude-code-action@v1
@@ -92,7 +92,7 @@ jobs:
             Read and follow all instructions in .github/workflows/prompts/security-review.md.
             Audit this repository for security vulnerabilities synchronously in the foreground (do not spawn subagents or background Bash tasks), fix confirmed vulnerabilities safely in the working tree with regression tests, run verification (ruff, mypy, pytest), and write your final structured report to security_review_output.json in the repository root.
             Do NOT run git commit, git push, or gh pr create; the publisher step immediately after you handles Git/GitHub operations.
-          claude_args: '--model opus --effort high --max-turns 120 --permission-mode default --allowedTools "Read,Write,Edit,MultiEdit,Grep,Glob,Bash" --disallowedTools "Agent,Task"'
+          claude_args: '--model opus --effort medium --max-turns 120 --permission-mode default --allowedTools "Read,Write,Edit,MultiEdit,Grep,Glob,Bash" --disallowedTools "Agent,Task"'
           additional_permissions: |
             actions: read
 
@@ -104,7 +104,7 @@ jobs:
           {
             echo "## Scheduled Security Review Failed"
             echo ""
-            echo "Claude Opus (High) completed without writing \`security_review_output.json\`. Re-run the **Security Review** workflow to retry."
+            echo "Claude Opus (Medium) completed without writing \`security_review_output.json\`. Re-run the **Security Review** workflow to retry."
           } >> "$GITHUB_STEP_SUMMARY"
           exit 1
 
@@ -115,7 +115,7 @@ jobs:
           GH_TOKEN: ${{ secrets.ORCHESTRATION_PAT || secrets.GITHUB_TOKEN }}
           BASE_SHA: ${{ steps.base.outputs.sha }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.dry_run) || 'false' }}
-          OPEN_AS_DRAFT: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.open_as_draft) || 'true' }}
+          OPEN_AS_DRAFT: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.open_as_draft) || 'false' }}
           REPO_KIND: back
           REPORT_PATH: /tmp/security_review_output.json
         run: |
