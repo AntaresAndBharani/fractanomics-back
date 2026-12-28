@@ -112,7 +112,16 @@ def is_origin_allowed(
     request_host: str | None,
 ) -> bool:
     """Validate Origin/Referer against configured origins or the current request Host."""
-    candidate = _extract_origin(origin) or _extract_origin(referer)
+    origin_raw = (origin or "").strip()
+    if origin_raw:
+        # A present-but-opaque Origin (e.g. "null" from sandboxed iframes, data: URLs, or
+        # privacy redirects) must never be treated as "absent", otherwise a cross-site
+        # attacker could suppress Referer and bypass the check entirely.
+        candidate = _extract_origin(origin_raw)
+        if candidate is None:
+            return False
+    else:
+        candidate = _extract_origin(referer)
     if candidate is None:
         # Absent Origin/Referer can occur on non-browser clients; safe when combined with
         # JSON Content-Type enforcement and SameSite=Lax cookies.

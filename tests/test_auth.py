@@ -679,3 +679,76 @@ def test_change_password_is_ip_rate_limited(tmp_path: Path) -> None:
         assert limited.json()["detail"]["code"] == "RATE_LIMITED"
         assert limited.headers["Cache-Control"] == "no-store"
         assert int(limited.headers["Retry-After"]) >= 1
+
+
+@pytest.mark.parametrize("opaque_origin", ["null", "data:", "file://", "not-a-url"])
+def test_is_origin_allowed_rejects_opaque_origin_even_without_referer(opaque_origin: str) -> None:
+    from app.auth.security import is_origin_allowed
+
+    assert (
+        is_origin_allowed(
+            origin=opaque_origin,
+            referer=None,
+            allowed_origins={"https://app.fractanomics.test"},
+            request_host="api.fractanomics.test",
+        )
+        is False
+    )
+    # A same-origin Referer must not rescue a present-but-opaque Origin header.
+    assert (
+        is_origin_allowed(
+            origin=opaque_origin,
+            referer="https://app.fractanomics.test/login",
+            allowed_origins={"https://app.fractanomics.test"},
+            request_host="api.fractanomics.test",
+        )
+        is False
+    )
+
+
+def test_is_origin_allowed_keeps_absent_origin_and_allowed_origin_behaviour() -> None:
+    from app.auth.security import is_origin_allowed
+
+    allowed = {"https://app.fractanomics.test"}
+    assert is_origin_allowed(
+        origin=None, referer=None, allowed_origins=allowed, request_host="api.test"
+    )
+    assert is_origin_allowed(
+        origin="", referer=None, allowed_origins=allowed, request_host="api.test"
+    )
+    assert is_origin_allowed(
+        origin="https://app.fractanomics.test",
+        referer=None,
+        allowed_origins=allowed,
+        request_host="api.test",
+    )
+    assert is_origin_allowed(
+        origin=None,
+        referer="https://app.fractanomics.test/reset",
+        allowed_origins=allowed,
+        request_host="api.test",
+    )
+    assert not is_origin_allowed(
+        origin=None,
+        referer="https://evil.example.com/",
+        allowed_origins=allowed,
+        request_host="api.test",
+    )
+
+
+def test_login_rejects_null_origin_csrf(tmp_path: Path) -> None:
+    cfg = Settings(
+        _env_file=None,
+        app_env="cert",
+        auth_local_dir=str(tmp_path / "auth"),
+        app_public_base_url="https://app.fractanomics.test",
+    )
+    app = create_app(settings=cfg, auth_mailer=ConsoleMailer())
+    with TestClient(app) as client:
+        res = client.post(
+            "/api/v1/auth/login",
+            json={"username": "frcttrdr", "password": "StrongPassword123"},
+            headers={"Origin": "null"},
+        )
+        assert res.status_code == 403
+        assert res.json()["detail"]["code"] == "CSRF_REJECTED"
