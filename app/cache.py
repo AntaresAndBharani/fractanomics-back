@@ -95,6 +95,9 @@ class TtlStaleCache[T]:
             try:
                 fresh = await loader()
             except Exception as exc:
+                # Failed loads never create entries, so prune here too; otherwise a stream of
+                # distinct always-failing keys would grow `_locks` without bound.
+                self._prune_idle_locks()
                 now_after_error = self._clock()
                 if (
                     existing is not None

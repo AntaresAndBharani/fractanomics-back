@@ -52,11 +52,14 @@ jobs:
 
       - name: Resolve immutable image digest from cert
         id: resolve
+        env:
+          # Pass the free-form dispatch input via env (never interpolate into the script body)
+          # to prevent GitHub Actions expression/shell injection.
+          RAW_INPUT: ${{ inputs.image_digest }}
         run: |
           REGION="${{ vars.GCP_REGION || 'europe-west1' }}"
           AR_REPO="${{ vars.ARTIFACT_REGISTRY_REPO || 'fractanomics' }}"
           IMAGE_BASE="${REGION}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${AR_REPO}/${IMAGE_NAME}"
-          RAW_INPUT="${{ inputs.image_digest }}"
 
           if [ -z "$RAW_INPUT" ]; then
             ACTIVE_CERT_REV="$(gcloud run services describe "$CERT_SERVICE_NAME" \
@@ -73,9 +76,10 @@ jobs:
               --project="${{ vars.GCP_PROJECT_ID }}" \
               --format=json \
               | jq -r '.spec.containers[0].image // .spec.template.spec.containers[0].image // empty')"
-          elif [[ "$RAW_INPUT" == sha256:* ]]; then
+          elif [[ "$RAW_INPUT" =~ ^sha256:[0-9a-f]{64}$ ]]; then
             IMAGE_REF="${IMAGE_BASE}@${RAW_INPUT}"
-          elif [[ "$RAW_INPUT" == "${IMAGE_BASE}@sha256:"* ]]; then
+          elif [[ "$RAW_INPUT" == "${IMAGE_BASE}@sha256:"* ]] \
+            && [[ "${RAW_INPUT#"${IMAGE_BASE}@"}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
             IMAGE_REF="$RAW_INPUT"
           else
             echo "Error: image_digest must be empty, 'sha256:<hex>', or '${IMAGE_BASE}@sha256:<hex>'." >&2
