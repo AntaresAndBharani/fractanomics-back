@@ -564,3 +564,112 @@ class BuyHoldHorizonResult(BaseModel):
     excluded_symbols: list[str] = Field(default_factory=list)
     missing_data_count: int = 0
     error: str | None = None
+
+
+RecentEntryWindow = Literal["today", "3d", "1w", "2w"]
+RECENT_ENTRY_WINDOW_ORDER: tuple[RecentEntryWindow, ...] = ("today", "3d", "1w", "2w")
+RecentEntryKind = Literal["signal", "executed"]
+RecentEntryTradeStatus = Literal[
+    "signal_pending", "open", "closed_tp", "closed_sl", "closed_time_stop"
+]
+
+
+class StrategyDescriptorResponse(BaseModel):
+    """Implemented strategy descriptor."""
+
+    strategy_id: str
+    name: str
+    short_name: str
+
+
+class RecentEntriesStreamRequest(BaseModel):
+    """Request payload for POST /api/v1/strategies/recent-entries/stream."""
+
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
+
+    strategy_ids: list[str] | None = Field(default=None, max_length=32)
+    extra_symbols: list[str] = Field(default_factory=list, max_length=200)
+    refresh: bool = False
+
+    @field_validator("strategy_ids")
+    @classmethod
+    def _validate_strategy_ids(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        from app.strategies.registry import STRATEGY_IDS  # lazy: avoid import cycle
+
+        out: list[str] = []
+        for raw in value:
+            cleaned = raw.strip()
+            if cleaned not in STRATEGY_IDS:
+                raise ValueError(f"Unknown strategy id '{raw}'.")
+            if cleaned not in out:
+                out.append(cleaned)
+        return out
+
+    @field_validator("extra_symbols")
+    @classmethod
+    def _normalize_extra_symbols(cls, value: list[str]) -> list[str]:
+        seen: set[str] = set()
+        out: list[str] = []
+        for raw in value:
+            cleaned = raw.strip().upper()
+            if not cleaned or cleaned in seen:
+                continue
+            validate_dynamic_symbol(cleaned)
+            seen.add(cleaned)
+            out.append(cleaned)
+        return out
+
+
+class RecentEntryItemResponse(BaseModel):
+    """One recent entry / pending signal for a symbol and strategy."""
+
+    symbol: str
+    name: str
+    group: str | None = None
+    category: str | None = None
+    indices: list[str] = Field(default_factory=list)
+    currency: str = "USD"
+    decimals: int = 2
+    market_cap: float | None = None
+    curated: bool = True
+    strategy_id: str
+    entry_kind: RecentEntryKind
+    signal_date: str
+    entry_date: str | None = None
+    entry_price: float | None = None
+    current_price: float
+    return_since_entry_pct: float | None = None
+    trade_status: RecentEntryTradeStatus
+    exit_date: str | None = None
+    exit_price: float | None = None
+    z_score: float
+    norm_value: float
+    last_closed_date: str
+    age_calendar_days: int
+    windows: list[RecentEntryWindow]
+    earliest_window: RecentEntryWindow
+
+
+class RecentEntriesCountsResponse(BaseModel):
+    """Aggregate counts for KPI cards."""
+
+    by_window: dict[str, int]
+    by_strategy: dict[str, int]
+    total_entries: int
+    unique_assets: int
+
+
+class RecentEntriesPayloadResponse(BaseModel):
+    """Final recent-entries result payload."""
+
+    as_of_date: str
+    built_at: str
+    cached: bool = False
+    scanned_count: int
+    missing_data_count: int
+    total_universe_count: int
+    strategies: list[StrategyDescriptorResponse]
+    counts: RecentEntriesCountsResponse
+    entries: list[RecentEntryItemResponse]

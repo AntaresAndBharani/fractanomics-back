@@ -779,3 +779,301 @@ def solve_xirr_pct_brent(
             return None
 
     return b * 100.0 if math.isfinite(b) and abs(fb) < 1e-4 else None
+
+
+RECENT_ENTRY_LOOKBACK_DAYS = 14
+RECENT_SIGNAL_MAX_STALENESS_DAYS = 5
+
+
+@dataclass(frozen=True, slots=True)
+class RecentEntryRecord:
+    """A recent executed entry or pending next-open entry signal for one symbol."""
+
+    strategy_id: str
+    entry_kind: str  # "signal" | "executed"
+    signal_date: str
+    entry_date: str | None
+    entry_price: float | None
+    current_price: float
+    return_since_entry_pct: float | None
+    trade_status: str  # signal_pending | open | closed_tp | closed_sl | closed_time_stop
+    exit_date: str | None
+    exit_price: float | None
+    z_score: float
+    norm_value: float
+    last_closed_date: str
+    age_calendar_days: int
+
+
+@dataclass(slots=True)
+class _TrackedEntry:
+    signal_date: str
+    entry_date: str
+    entry_price: float
+    z_score: float
+    norm_value: float
+    entry_bar_index: int
+    active_stop_price: float
+    pending_exit: bool = False
+    pending_time_stop: bool = False
+    status: str = "open"
+    exit_date: str | None = None
+    exit_price: float | None = None
+
+
+def _days_between(later_iso: str, earlier_iso: str) -> int:
+    return (iso_date_to_epoch(later_iso) - iso_date_to_epoch(earlier_iso)) // DAY_SECONDS
+
+
+def extract_recent_entries_norm200(
+    candles: Sequence[Candle],
+    params: Norm200Params | None = None,
+    *,
+    as_of_date: str | None = None,
+    lookback_days: int = RECENT_ENTRY_LOOKBACK_DAYS,
+    max_signal_staleness_days: int = RECENT_SIGNAL_MAX_STALENESS_DAYS,
+    now_epoch_seconds: int | None = None,
+) -> list[RecentEntryRecord]:
+    """Return recent executed entries and the pending next-open signal (if any).
+
+    Runs the same full-history Norm200 ±1σ state machine as ``simulate_buy_hold_horizon``
+    (no start-date truncation) so armed / awaiting-speed state is identical to the
+    full-history simulation, then keeps entries within ``lookback_days`` of ``as_of_date``.
+    """
+    if now_epoch_seconds is None:
+        now_epoch_seconds = int(datetime.now(UTC).timestamp())
+    prepared = prepare_norm200_series(candles, now_epoch_seconds=now_epoch_seconds)
+    n = len(prepared.times)
+    if (
+        n == 0
+        or not prepared.has_sufficient_indicators
+        or prepared.earliest_ready_index is None
+        or prepared.last_close is None
+        or prepared.last_bar_iso is None
+        or not math.isfinite(prepared.last_close)
+        or prepared.last_close <= 0.0
+    ):
+        return []
+
+    p = (params or Norm200Params()).sanitized()
+    sl_multiplier = 1.0 - p.sl_pct / 100.0
+    times = prepared.times
+    isos = prepared.isos
+    opens = prepared.opens
+    lows = prepared.lows
+    norm_stats = prepared.norm_stats_by_time
+    speed_by_time = prepared.speed200_by_time
+    speed_avg_by_time = prepared.speed200_avg20_by_time
+    last_iso = prepared.last_bar_iso
+    last_close = prepared.last_close
+    ref_date = as_of_date or last_iso
+
+    armed = True
+    awaiting_speed: _AwaitingSpeed | None = None
+    awaiting_exit_speed: _AwaitingExitSpeed | None = None
+    pending_entry: _PendingSignal | None = None
+    open_cohorts: list[_TrackedEntry] = []
+    tracked: list[_TrackedEntry] = []
+
+    def _close(cohort: _TrackedEntry, status: str, iso: str, price: float) -> None:
+        cohort.status = status
+        cohort.exit_date = iso
+        cohort.exit_price = price
+
+    for i in range(n):
+        bar_time = times[i]
+        bar_open = opens[i]
+        bar_low = lows[i]
+
+        for idx in range(len(open_cohorts) - 1, -1, -1):
+            if bar_low <= open_cohorts[idx].active_stop_price:
+                _close(open_cohorts[idx], "closed_sl", isos[i], open_cohorts[idx].active_stop_price)
+                open_cohorts.pop(idx)
+
+        for idx in range(len(open_cohorts) - 1, -1, -1):
+            if open_cohorts[idx].pending_time_stop:
+                _close(open_cohorts[idx], "closed_time_stop", isos[i], bar_open)
+                open_cohorts.pop(idx)
+
+        for idx in range(len(open_cohorts) - 1, -1, -1):
+            if open_cohorts[idx].pending_exit:
+                _close(open_cohorts[idx], "closed_tp", isos[i], bar_open)
+                open_cohorts.pop(idx)
+
+        if not open_cohorts:
+            awaiting_exit_speed = None
+
+        entry_sig = pending_entry
+        pending_entry = None
+        if entry_sig is not None and bar_open > 0.0:
+            entry_price = bar_open
+            initial_stop = entry_price * sl_multiplier
+            cohort = _TrackedEntry(
+                signal_date=isos[entry_sig.signal_bar_index],
+                entry_date=isos[i],
+                entry_price=entry_price,
+                z_score=entry_sig.z_score,
+                norm_value=entry_sig.norm_value,
+                entry_bar_index=i,
+                active_stop_price=initial_stop,
+            )
+            tracked.append(cohort)
+            if bar_low > initial_stop:
+                open_cohorts.append(cohort)
+            else:
+                _close(cohort, "closed_sl", isos[i], initial_stop)
+
+        if i > 0:
+            prev_stat = norm_stats.get(times[i - 1])
+            curr_stat = norm_stats.get(bar_time)
+            curr_speed = speed_by_time.get(bar_time)
+            curr_speed_avg = speed_avg_by_time.get(bar_time)
+            has_finite_speed = (
+                curr_speed is not None
+                and curr_speed_avg is not None
+                and math.isfinite(curr_speed)
+                and math.isfinite(curr_speed_avg)
+            )
+            speed_over_avg = (
+                has_finite_speed
+                and curr_speed is not None
+                and curr_speed_avg is not None
+                and curr_speed > curr_speed_avg
+            )
+            speed_under_avg = (
+                has_finite_speed
+                and curr_speed is not None
+                and curr_speed_avg is not None
+                and curr_speed < curr_speed_avg
+            )
+
+            if curr_stat is not None:
+                if not armed and curr_stat.z_score < -p.re_arm_depth:
+                    armed = True
+
+                if awaiting_speed is not None:
+                    if not armed:
+                        awaiting_speed = None
+                    elif curr_stat.z_score < -1.0:
+                        awaiting_speed = None
+                    elif awaiting_speed.touched_upper_1s and curr_stat.z_score < 1.0:
+                        awaiting_speed = None
+                    else:
+                        if curr_stat.z_score >= 1.0:
+                            awaiting_speed.touched_upper_1s = True
+                        if speed_over_avg:
+                            pending_entry = _PendingSignal(
+                                signal_bar_index=i,
+                                z_score=curr_stat.z_score,
+                                norm_value=curr_stat.value,
+                            )
+                            awaiting_speed = None
+                            armed = False
+
+                if awaiting_exit_speed is not None:
+                    if not open_cohorts:
+                        awaiting_exit_speed = None
+                    elif curr_stat.z_score > 1.0:
+                        awaiting_exit_speed = None
+                    elif awaiting_exit_speed.touched_lower_1s and curr_stat.z_score > -1.0:
+                        awaiting_exit_speed = None
+                    else:
+                        if curr_stat.z_score <= -1.0:
+                            awaiting_exit_speed.touched_lower_1s = True
+                        if speed_under_avg:
+                            for cohort in open_cohorts:
+                                cohort.pending_exit = True
+                            awaiting_exit_speed = None
+
+                if prev_stat is not None:
+                    if prev_stat.z_score < -1.0 and curr_stat.z_score >= -1.0 and armed:
+                        if speed_over_avg:
+                            pending_entry = _PendingSignal(
+                                signal_bar_index=i,
+                                z_score=curr_stat.z_score,
+                                norm_value=curr_stat.value,
+                            )
+                            awaiting_speed = None
+                            armed = False
+                        else:
+                            awaiting_speed = _AwaitingSpeed(
+                                cross_bar_index=i,
+                                touched_upper_1s=curr_stat.z_score >= 1.0,
+                            )
+
+                    if prev_stat.z_score > 1.0 and curr_stat.z_score <= 1.0 and open_cohorts:
+                        if speed_under_avg:
+                            for cohort in open_cohorts:
+                                cohort.pending_exit = True
+                            awaiting_exit_speed = None
+                        else:
+                            awaiting_exit_speed = _AwaitingExitSpeed(
+                                cross_bar_index=i,
+                                touched_lower_1s=curr_stat.z_score <= -1.0,
+                            )
+
+            for cohort in open_cohorts:
+                if not cohort.pending_exit and (i - cohort.entry_bar_index) >= p.time_stop_bars:
+                    cohort.pending_time_stop = True
+
+    records: list[RecentEntryRecord] = []
+    for cohort in tracked:
+        age = _days_between(ref_date, cohort.entry_date)
+        if age < 0 or age > lookback_days:
+            continue
+        basis = cohort.exit_price if cohort.exit_price is not None else last_close
+        ret = (basis / cohort.entry_price - 1.0) * 100.0
+        if not (
+            math.isfinite(ret)
+            and math.isfinite(cohort.entry_price)
+            and math.isfinite(cohort.z_score)
+            and math.isfinite(cohort.norm_value)
+        ):
+            continue
+        records.append(
+            RecentEntryRecord(
+                strategy_id="norm200_1s",
+                entry_kind="executed",
+                signal_date=cohort.signal_date,
+                entry_date=cohort.entry_date,
+                entry_price=cohort.entry_price,
+                current_price=last_close,
+                return_since_entry_pct=ret,
+                trade_status=cohort.status,
+                exit_date=cohort.exit_date,
+                exit_price=cohort.exit_price,
+                z_score=cohort.z_score,
+                norm_value=cohort.norm_value,
+                last_closed_date=last_iso,
+                age_calendar_days=age,
+            )
+        )
+
+    if pending_entry is not None:
+        staleness = _days_between(ref_date, last_iso)
+        if (
+            0 <= staleness <= max_signal_staleness_days
+            and math.isfinite(pending_entry.z_score)
+            and math.isfinite(pending_entry.norm_value)
+        ):
+            records.append(
+                RecentEntryRecord(
+                    strategy_id="norm200_1s",
+                    entry_kind="signal",
+                    signal_date=isos[pending_entry.signal_bar_index],
+                    entry_date=None,
+                    entry_price=None,
+                    current_price=last_close,
+                    return_since_entry_pct=None,
+                    trade_status="signal_pending",
+                    exit_date=None,
+                    exit_price=None,
+                    z_score=pending_entry.z_score,
+                    norm_value=pending_entry.norm_value,
+                    last_closed_date=last_iso,
+                    age_calendar_days=max(
+                        0, _days_between(ref_date, isos[pending_entry.signal_bar_index])
+                    ),
+                )
+            )
+    return records

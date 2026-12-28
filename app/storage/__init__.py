@@ -25,6 +25,7 @@ from app.storage.horizon_store import (
     LocalFileHorizonStore,
     NullHorizonStore,
     build_horizon_store,
+    build_recent_entries_store,
 )
 from app.storage.portfolio_store import (
     GcsPortfolioStore,
@@ -67,6 +68,7 @@ __all__ = [
     "build_bundle_store",
     "build_candle_store",
     "build_horizon_store",
+    "build_recent_entries_store",
     "build_ondemand_candle_store",
     "build_portfolio_store",
 ]
