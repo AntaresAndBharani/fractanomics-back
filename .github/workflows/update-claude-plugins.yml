@@ -1,0 +1,65 @@
+name: Update Claude Plugins
+
+on:
+  schedule:
+    # Sundays at 05:00 UTC (before the Monday security review)
+    - cron: "0 5 * * 0"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Sync and validate only; do not push a branch or open a PR"
+        required: false
+        type: boolean
+        default: false
+      target_ref:
+        description: "Upstream anthropics/claude-plugins-official ref (branch, tag or SHA)"
+        required: false
+        type: string
+        default: main
+
+concurrency:
+  group: update-claude-plugins-${{ github.repository }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  update-plugins:
+    name: Sync vendored Claude plugins
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.ORCHESTRATION_PAT || secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Sync plugins from upstream
+        env:
+          GH_TOKEN: ${{ secrets.ORCHESTRATION_PAT || secrets.GITHUB_TOKEN }}
+          TARGET_REF: ${{ format('{0}', inputs.target_ref) || 'main' }}
+        run: |
+          set -euo pipefail
+          python3 .github/workflows/scripts/sync_claude_plugins.py --sync --ref "$TARGET_REF"
+
+      - name: Validate vendored plugins
+        run: |
+          set -euo pipefail
+          python3 .github/workflows/scripts/sync_claude_plugins.py --check
+
+      - name: Publish rolling update PR
+        env:
+          GH_TOKEN: ${{ secrets.ORCHESTRATION_PAT || secrets.GITHUB_TOKEN }}
+          DRY_RUN: ${{ format('{0}', inputs.dry_run) || 'false' }}
+        run: |
+          set -euo pipefail
+          python3 .github/workflows/scripts/sync_claude_plugins.py --publish

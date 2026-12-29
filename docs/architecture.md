@@ -171,12 +171,15 @@ flowchart LR
     Claude["claude.yml (@claude mentions, Sonnet High + Opus Advisor)"]
     PRReview["pr-review.yml (Auto-fix, CI + Preview gate, squash-merge)"]
     SecReview["security-review.yml (Mon/Wed/Fri Opus Medium security audit & fix PR)"]
+    UpdatePlugins["update-claude-plugins.yml (Sunday 05:00 UTC, vendored plugin sync PR)"]
     DeployCert["deploy-cert.yml (env: cert, AUTH_GCS_BUCKET, front-origin auto-discovery, 401 + CSRF smoke)"]
     PromoteProd["promote-prod.yml (env: prod, AUTH_GCS_BUCKET, front-origin auto-discovery, 401 + CSRF smoke)"]
   end
 
   subgraph AI["Claude Code / Anthropic API"]
     Anthropic["anthropics/claude-code-action@v1 (CLAUDE_CODE_OAUTH_TOKEN)"]
+    Plugins[".claude/plugins (vendored anthropics/claude-plugins-official subset, checksum-pinned)"]
+    Upstream["anthropics/claude-plugins-official (GitHub tarball)"]
   end
 
   subgraph GCP["Google Cloud Platform (europe-west1)"]
@@ -200,6 +203,9 @@ flowchart LR
   PRReview -->|"Polls CI + PR Preview; squash-merges (ORCHESTRATION_PAT)"| Merge
   SecReview -->|"Opus (latest) Medium security scan & fix"| Anthropic
   SecReview -->|"Opens/updates rolling PR (ORCHESTRATION_PAT)"| PR
+  UpdatePlugins -->|"Downloads pinned upstream SHA, validates checksums"| Upstream
+  UpdatePlugins -->|"Opens/updates rolling PR chore/update-claude-plugins (ORCHESTRATION_PAT)"| PR
+  Plugins -.->|"plugin_marketplaces: ./.claude/plugins"| Anthropic
   Merge -->|"Immutable @sha256 digest"| DeployCert
   ManualProd -->|"Zero-rebuild digest promotion"| PromoteProd
   Preview -->|"OIDC token exchange"| WIF
@@ -222,9 +228,10 @@ flowchart LR
 | Workflow / Script | Trigger / Schedule | External Systems Called | Purpose |
 | :--- | :--- | :--- | :--- |
 | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (`CI`) | `pull_request` (`main`), `push` (`main`), `workflow_dispatch` | GitHub Actions, PyPI (cached pip), local Docker build | Enforces `ruff`, `mypy`, `pytest`, bootstrap script syntax/dry-run, Docker build, and packaged constituent smoke check |
-| [`.github/workflows/claude.yml`](../.github/workflows/claude.yml) (`Claude Code`) | `issue_comment`, `pull_request_review_comment`, `pull_request_review`, `issues` (when mentioning `@claude`) | Anthropic API via `anthropics/claude-code-action@v1` (`CLAUDE_CODE_OAUTH_TOKEN`), GitHub API | Runs interactive `@claude` assistant |
-| [`.github/workflows/pr-review.yml`](../.github/workflows/pr-review.yml) (`PR Review`) + [`.github/workflows/prompts/pr-review.md`](../.github/workflows/prompts/pr-review.md) | `pull_request` (`opened`, `synchronize`, `ready_for_review`, `reopened`, non-draft), `workflow_dispatch` | Anthropic API (`CLAUDE_CODE_OAUTH_TOKEN`), GitHub REST/PR API (`ORCHESTRATION_PAT` / `GITHUB_TOKEN`) | Automated PR review with `[skip pr-review]` auto-fix, CI + Preview gating, and squash-merge |
-| [`.github/workflows/security-review.yml`](../.github/workflows/security-review.yml) (`Security Review`) | `schedule` (`0 6 * * 1,3,5` UTC), `workflow_dispatch` | Anthropic API (`CLAUDE_CODE_OAUTH_TOKEN`), PyPI (`pip-audit`), GitHub API | Automated security audit & remediation PRs |
+| [`.github/workflows/claude.yml`](../.github/workflows/claude.yml) (`Claude Code`) | `issue_comment`, `pull_request_review_comment`, `pull_request_review`, `issues` (when mentioning `@claude`) | Anthropic API via `anthropics/claude-code-action@v1` (`CLAUDE_CODE_OAUTH_TOKEN`), GitHub API | Runs interactive `@claude` assistant with the vendored `.claude/plugins` marketplace (`code-review`, `pr-review-toolkit`, `security-guidance`, `code-simplifier`, `claude-md-management`, `feature-dev`, `commit-commands`) |
+| [`.github/workflows/pr-review.yml`](../.github/workflows/pr-review.yml) (`PR Review`) + [`.github/workflows/prompts/pr-review.md`](../.github/workflows/prompts/pr-review.md) | `pull_request` (`opened`, `synchronize`, `ready_for_review`, `reopened`, non-draft), `workflow_dispatch` | Anthropic API (`CLAUDE_CODE_OAUTH_TOKEN`), GitHub REST/PR API (`ORCHESTRATION_PAT` / `GITHUB_TOKEN`) | Automated PR review with `[skip pr-review]` auto-fix, CI + Preview gating, and squash-merge; loads vendored review plugins (`code-review`, `pr-review-toolkit`, `security-guidance`, `code-simplifier`, `claude-md-management`) |
+| [`.github/workflows/security-review.yml`](../.github/workflows/security-review.yml) (`Security Review`) | `schedule` (`0 6 * * 1,3,5` UTC), `workflow_dispatch` | Anthropic API (`CLAUDE_CODE_OAUTH_TOKEN`), PyPI (`pip-audit`), GitHub API | Automated security audit & remediation PRs; loads vendored `security-guidance` (pattern rules only) |
+| [`.github/workflows/update-claude-plugins.yml`](../.github/workflows/update-claude-plugins.yml) (`Update Claude Plugins`) + [`sync_claude_plugins.py`](../.github/workflows/scripts/sync_claude_plugins.py) | `schedule` (`0 5 * * 0` UTC), `workflow_dispatch` (`dry_run`, `target_ref`) | GitHub API/tarball of `anthropics/claude-plugins-official`, GitHub PR API (`ORCHESTRATION_PAT` / `GITHUB_TOKEN`) | Refreshes the vendored `.claude/plugins/` marketplace, verifies SHA-256 manifest, and opens/updates PR `chore/update-claude-plugins` (hook changes flagged `needs-human-review`) |
 | [`.github/workflows/pr-preview.yml`](../.github/workflows/pr-preview.yml) | `pull_request` (`opened`, `synchronize`, `reopened`, same-repo only) | GCP WIF, Artifact Registry, Cloud Run (`pr-N`), Secret Manager (optional) | Deploys zero-traffic preview with isolated `pr-previews/pr-N` prefixes and asserts `/health` `200` + `/api/v1/portfolio` `401 AUTH_REQUIRED`; discovers the matching `fractanomics-front-*` Cloud Run URLs (plus optional `APP_PUBLIC_BASE_URL` / `CORS_ORIGINS` repo vars) and deploys them as `APP_PUBLIC_BASE_URL` / `CORS_ORIGINS` so the CSRF Origin check accepts the browser Origin (nginx rewrites `Host`; `*` is never honored) |
 | [`.github/workflows/pr-preview-cleanup.yml`](../.github/workflows/pr-preview-cleanup.yml) | `pull_request` (`closed`, same-repo only) | GCP WIF, Cloud Run, GitHub PR Comments API | Removes `pr-N` Cloud Run traffic tag when the PR closes |
 | [`.github/workflows/deploy-cert.yml`](../.github/workflows/deploy-cert.yml) | `push` (`main`), `workflow_dispatch` (env: `cert`) | GCP WIF, Artifact Registry, Cloud Run Service & Jobs, Secret Manager (optional), GCS (`HISTORY_GCS_BUCKET` + `AUTH_GCS_BUCKET`) | Builds digest, deploys `fractanomics-back-cert` with auth env vars, verifies `401 AUTH_REQUIRED` on `/api/v1/portfolio` and `/api/v1/markets/US500/candles`, and runs sync jobs; discovers the matching `fractanomics-front-*` Cloud Run URLs (plus optional `APP_PUBLIC_BASE_URL` / `CORS_ORIGINS` repo vars) and deploys them as `APP_PUBLIC_BASE_URL` / `CORS_ORIGINS` so the CSRF Origin check accepts the browser Origin (nginx rewrites `Host`; `*` is never honored); asserts a foreign Origin gets `403 CSRF_REJECTED` and the frontend Origin is not rejected |

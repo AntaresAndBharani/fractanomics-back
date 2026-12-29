@@ -35,3 +35,8 @@ Thumbs.db
 
 # Ephemeral automated security review report
 security_review_output.json
+
+# Ephemeral automated PR review artifacts
+pr_meta.json
+pr_diff.txt
+pr_review_output.json

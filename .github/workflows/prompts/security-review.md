@@ -5,15 +5,16 @@ Your mission is to audit the repository for real, exploitable security vulnerabi
 ## Security Audit Scope
 Inspect the codebase systematically across all of these surfaces:
 
-1. **FastAPI / Python 3.12 API & Input Validation (`app/api/`, `app/models/`, `app/services/`)**
+1. **FastAPI / Python 3.12 API & Input Validation (`app/main.py`, `app/models.py`, `app/services/`, `app/providers/`, `app/cli/`)**
    - SSRF via user-supplied symbols, queries, or URLs sent to Yahoo Finance / Binance providers.
    - Path traversal or unsafe key interpolation in `LocalFile*Store` and GCS object paths (`{prefix}/candles/*`, `{prefix}/candles-ondemand/*`, `{prefix}/portfolios/*`).
    - Injection risks (command, template, header/CRLF, log injection) and catastrophic regex backtracking (ReDoS).
    - Unbounded memory, cache, lock, or NDJSON streaming growth / resource exhaustion (DoS).
    - Bypass of the `256 KiB` portfolio cap or Pydantic validation constraints.
    - Information disclosure in HTTP error responses, exception handlers, or debug logs (stack traces, internal paths, raw capability keys).
-2. **Capability Auth, Storage Isolation & Access Control (`app/storage/`, `app/sync.py`, `app/core/`)**
-   - `X-Portfolio-Key` entropy enforcement and constant-time / safe hashing (`sha256` without leaking raw keys to logs or responses).
+2. **Capability Auth, Storage Isolation & Access Control (`app/auth/`, `app/services/auth_service.py`, `app/storage/`, `app/sync.py`, `app/config.py`)**
+   - Session auth: Argon2id password hashing and rehash path, constant-time / timing-equalized login (`app/auth/security.py`), session cookie flags (`HttpOnly`, `Secure`, `SameSite`), CSRF protection on state-changing routes, password-reset token entropy/expiry/single-use, account enumeration, and `ResendMailer` secret handling (`AUTH_GCS_BUCKET`-backed `app/storage/auth_store.py`).
+   - Legacy `X-Portfolio-Key` capability only for the one-time `POST /api/v1/portfolio/import-legacy` migration: entropy, hashing without leaking raw keys to logs or responses.
    - `If-Match` / `ETag` CAS integrity and strict GCS prefix separation (`cert/*` vs `prod/*` vs `pr-previews/pr-N`).
    - CORS configuration and HTTP response security headers.
    - Backward compatibility of `PortfolioDocument` validation and stored schemas.
@@ -26,6 +27,10 @@ Inspect the codebase systematically across all of these surfaces:
    - Least-privilege `permissions:` blocks and SHA-256 Git compliance (`actions/checkout@v7`, `actions/setup-python@v7`).
    - WIF/IAM least-privilege conditions and secret handling in `infra/bootstrap-gcp-github.sh` and `infra/bootstrap-gcp-github.ps1`.
    - Zero hardcoded secrets, tokens, private keys, or machine-specific paths anywhere in the repo.
+
+## Vendored Plugin Guidance
+- The vendored `security-guidance` plugin (`.claude/plugins/`) may inject pattern-rule reminders after edits; treat them as hints, never as a substitute for confirming exploitability. Project-specific guidance lives in `.claude/claude-security-guidance.md` and `CLAUDE.md`.
+- Do not modify anything under `.claude/plugins/` (vendored, checksum-verified by `python3 .github/workflows/scripts/sync_claude_plugins.py --check`); report issues there as `manual_action_required`.
 
 ## Severity Classification Rubric (CVSS-Aligned)
 Classify **only real, confirmed** vulnerabilities (no speculative noise, no severity inflation):
