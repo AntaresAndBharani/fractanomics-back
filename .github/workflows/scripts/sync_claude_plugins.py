@@ -255,7 +255,7 @@ def build_marketplace(manifest: dict, owner: dict) -> dict:
 def run_sync(ref: str | None, source_dir: Path | None, report_out: Path) -> dict:
     manifest = load_manifest()
     ref = ref or manifest["upstream_ref"]
-    if not REF_RE.match(ref) or ref.startswith("-"):
+    if not REF_RE.match(ref) or ref.startswith("-") or ".." in ref:
         raise SyncError(f"invalid ref: {ref!r}")
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     tmp = Path(tempfile.mkdtemp(prefix="claude-plugins-"))
@@ -307,7 +307,8 @@ def run_sync(ref: str | None, source_dir: Path | None, report_out: Path) -> dict
             if "hooks/" in f"/{rel}"
             and new_meta[n]["files"].get(rel) != old_files.get(n, {}).get(rel)
         )
-        if changed or sha != old_sha:
+        # Only move the pin when vendored content actually changes (no noisy no-op PRs).
+        if changed:
             manifest["upstream_sha"] = sha
             manifest["synced_at"] = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         manifest["plugin_metadata"] = new_meta
@@ -400,16 +401,20 @@ def run_publish(report_path: Path) -> int:
     remote = run(["git", "ls-remote", "--heads", "origin", BRANCH]).stdout.strip()
     push = ["git", "push", "origin", f"HEAD:{BRANCH}"]
     if remote:
-        remote_tree = run(["git", "rev-parse", f"origin/{BRANCH}^{{tree}}"], check=False)
+        remote_sha = remote.split()[0]
+        run(["git", "fetch", "origin", BRANCH], check=False)
+        remote_tree = run(["git", "rev-parse", "FETCH_HEAD^{tree}"], check=False)
         local_tree = run(["git", "rev-parse", "HEAD^{tree}"]).stdout.strip()
         if remote_tree.returncode == 0 and remote_tree.stdout.strip() == local_tree:
             push = []
         else:
-            push.insert(2, "--force-with-lease")
+            push.insert(2, f"--force-with-lease=refs/heads/{BRANCH}:{remote_sha}")
     if push:
         run(push)
     body = build_pr_body(report) if report else "Automated Claude plugin refresh."
     labels = list(LABELS) + ([REVIEW_LABEL] if report.get("hooks_changed") else [])
+    for label in labels:
+        run(["gh", "label", "create", label, "--force"], check=False)
     existing = run(
         [
             "gh",

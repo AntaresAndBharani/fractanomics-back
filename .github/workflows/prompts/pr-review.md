@@ -41,6 +41,7 @@ You are acting as the automated **PR Review & Auto-Fix Engineer (Claude Sonnet, 
 - Pinned official plugins are loaded from `.claude/plugins` (`code-review`, `pr-review-toolkit`, `security-guidance`, `code-simplifier`, `claude-md-management`). Use their review rubrics (confidence-scored findings; comment accuracy, test coverage, silent-failure, type-design and simplification lenses) **inline and synchronously** as checklists — do not invoke their subagent-based commands, since `Agent`/`Task` are disallowed.
 - Project conventions live in `CLAUDE.md`; keep it accurate when commands, structure or workflows change.
 - Any PR touching `.claude/plugins/**` must come from `.github/workflows/scripts/sync_claude_plugins.py`: run `python3 .github/workflows/scripts/sync_claude_plugins.py --check` and treat checksum drift, hand edits, or changed `hooks/**` files without a `needs-human-review` label/warning as blocking.
+- PRs that change `.claude/plugins/**/hooks/**` ALWAYS require human review and are never auto-merged: `pr-review.yml` deterministically labels them `needs-human-review` and skips review/merge before this prompt runs. The `needs-human-review` label never authorizes a merge.
 - Do not hand-edit files under `.claude/plugins/` when auto-fixing.
 
 ## Headless CI Execution Constraints

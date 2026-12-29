@@ -51,6 +51,7 @@ jobs:
         env:
           # Vendored security-guidance runs pattern rules only; LLM hooks are disabled in headless CI.
           ENABLE_PATTERN_RULES: "1"
+          ENABLE_CODE_SECURITY_REVIEW: "0"
           ENABLE_STOP_REVIEW: "0"
           ENABLE_COMMIT_REVIEW: "0"
         with:

@@ -218,3 +218,41 @@ def test_update_workflow_contract() -> None:
     assert "--sync" in text and "--check" in text and "--publish" in text
     for block in re.findall(r"run: \|\n((?:\s{10,}.*\n)+)", text):
         assert "${{" not in block
+
+
+def test_sync_rejects_parent_traversal_refs(tool: ModuleType, tmp_path: Path) -> None:
+    with pytest.raises(tool.SyncError):
+        tool.run_sync("a/../b", _upstream(tmp_path / "up"), tmp_path / "r.json")
+
+
+def test_pin_does_not_move_without_plugin_changes(tool: ModuleType, tmp_path: Path) -> None:
+    src = _upstream(tmp_path / "up")
+    tool.run_sync("a" * 40, src, tmp_path / "r1.json")
+    before = tool.MANIFEST_PATH.read_text(encoding="utf-8")
+    report = tool.run_sync("c" * 40, src, tmp_path / "r2.json")
+    assert report["changed_plugins"] == []
+    assert tool.MANIFEST_PATH.read_text(encoding="utf-8") == before
+
+
+def test_pr_review_gates_hook_changes_and_human_label() -> None:
+    text = _workflow("pr-review")
+    assert "needs-human-review" in text
+    assert "pr-review-hooks-gate" in text
+    assert "^\\.claude/plugins/(.*/)?hooks(/|$)" in text
+    assert text.index("pr-review-hooks-gate") < text.index('"[skip pr-review]"')
+
+
+@pytest.mark.parametrize("name", ["claude", "pr-review", "security-review"])
+def test_llm_hooks_disabled_in_ci(name: str) -> None:
+    text = _workflow(name)
+    for guard in (
+        'ENABLE_CODE_SECURITY_REVIEW: "0"',
+        'ENABLE_STOP_REVIEW: "0"',
+        'ENABLE_COMMIT_REVIEW: "0"',
+    ):
+        assert guard in text
+
+
+def test_update_workflow_checkout_uses_pat() -> None:
+    text = _workflow("update-claude-plugins")
+    assert "token: ${{ secrets.ORCHESTRATION_PAT || secrets.GITHUB_TOKEN }}" in text
