@@ -66,15 +66,16 @@ jobs:
           fi
 
           HAS_HUMAN_LABEL=$(echo "$PR_JSON" | jq -r '[.labels[].name] | index("needs-human-review") != null')
+          PR_FILES=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')
           HOOKS_CHANGED=false
-          if gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename' | grep -Eq '^\.claude/plugins/(.*/)?hooks(/|$)'; then
+          if grep -Eq '^\.claude/plugins/(.*/)?hooks(/|$)' <<< "$PR_FILES"; then
             HOOKS_CHANGED=true
           fi
           if [ "$HOOKS_CHANGED" = "true" ]; then
             # Plugin hooks execute code on the runner; never run them from an unreviewed PR head and never auto-merge.
             HOOKS_MARKER="<!-- pr-review-hooks-gate:${HEAD_SHA} -->"
             ALREADY_GATED=$(echo "$PR_JSON" | jq -r --arg marker "$HOOKS_MARKER" '[.comments[] | (.body // "") | select(contains($marker))] | length > 0')
-            gh label create "needs-human-review" -R "$REPO" --color "B60205" --description "Escalated for human review" --force || true
+            gh label create "needs-human-review" -R "$REPO" --color "B60205" --description "Escalated for human review after max automated review rounds or plugin hook changes" --force || true
             gh pr edit "$PR_NUMBER" -R "$REPO" --add-label "needs-human-review" || true
             if [ "$ALREADY_GATED" != "true" ]; then
               gh pr comment "$PR_NUMBER" -R "$REPO" --body "$HOOKS_MARKER

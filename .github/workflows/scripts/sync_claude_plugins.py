@@ -402,10 +402,18 @@ def run_publish(report_path: Path) -> int:
     push = ["git", "push", "origin", f"HEAD:{BRANCH}"]
     if remote:
         remote_sha = remote.split()[0]
-        run(["git", "fetch", "origin", BRANCH], check=False)
-        remote_tree = run(["git", "rev-parse", "FETCH_HEAD^{tree}"], check=False)
+        fetch_res = run(["git", "fetch", "origin", BRANCH], check=False)
+        remote_tree = (
+            run(["git", "rev-parse", "FETCH_HEAD^{tree}"], check=False)
+            if fetch_res.returncode == 0
+            else None
+        )
         local_tree = run(["git", "rev-parse", "HEAD^{tree}"]).stdout.strip()
-        if remote_tree.returncode == 0 and remote_tree.stdout.strip() == local_tree:
+        if (
+            remote_tree is not None
+            and remote_tree.returncode == 0
+            and remote_tree.stdout.strip() == local_tree
+        ):
             push = []
         else:
             push.insert(2, f"--force-with-lease=refs/heads/{BRANCH}:{remote_sha}")
@@ -414,7 +422,7 @@ def run_publish(report_path: Path) -> int:
     body = build_pr_body(report) if report else "Automated Claude plugin refresh."
     labels = list(LABELS) + ([REVIEW_LABEL] if report.get("hooks_changed") else [])
     for label in labels:
-        run(["gh", "label", "create", label, "--force"], check=False)
+        run(["gh", "label", "create", label], check=False)
     existing = run(
         [
             "gh",

@@ -239,6 +239,8 @@ def test_pr_review_gates_hook_changes_and_human_label() -> None:
     assert "needs-human-review" in text
     assert "pr-review-hooks-gate" in text
     assert "^\\.claude/plugins/(.*/)?hooks(/|$)" in text
+    assert "PR_FILES=$(gh api --paginate" in text
+    assert '<<< "$PR_FILES"' in text
     assert text.index("pr-review-hooks-gate") < text.index('"[skip pr-review]"')
 
 
@@ -256,3 +258,39 @@ def test_llm_hooks_disabled_in_ci(name: str) -> None:
 def test_update_workflow_checkout_uses_pat() -> None:
     text = _workflow("update-claude-plugins")
     assert "token: ${{ secrets.ORCHESTRATION_PAT || secrets.GITHUB_TOKEN }}" in text
+
+
+def test_publish_updates_existing_remote_branch_with_explicit_lease(
+    tool: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[list[str]] = []
+    remote_sha = "f" * 40
+
+    class Done:
+        def __init__(self, stdout: str = "", returncode: int = 0) -> None:
+            self.stdout = stdout
+            self.returncode = returncode
+
+    def fake_run(cmd: list[str], check: bool = True) -> Done:
+        calls.append(cmd)
+        if cmd[:2] == ["git", "status"]:
+            return Done(" M .claude/plugins/manifest.json")
+        if cmd[:2] == ["git", "ls-remote"]:
+            return Done(f"{remote_sha}\trefs/heads/chore/update-claude-plugins\n")
+        if cmd[:3] == ["git", "rev-parse", "FETCH_HEAD^{tree}"]:
+            return Done("111111\n")
+        if cmd[:3] == ["git", "rev-parse", "HEAD^{tree}"]:
+            return Done("222222\n")
+        return Done("")
+
+    monkeypatch.setattr(tool, "run", fake_run)
+    monkeypatch.setenv("DRY_RUN", "false")
+    assert tool.run_publish(tmp_path / "missing.json") == 0
+    assert ["git", "fetch", "origin", "chore/update-claude-plugins"] in calls
+    assert [
+        "git",
+        "push",
+        f"--force-with-lease=refs/heads/chore/update-claude-plugins:{remote_sha}",
+        "origin",
+        "HEAD:chore/update-claude-plugins",
+    ] in calls
