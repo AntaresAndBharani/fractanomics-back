@@ -128,9 +128,9 @@ def is_origin_allowed(
         return True
 
     normalized_allowed = {
-        origin
-        for origin in (extract_origin(item) for item in allowed_origins if item.strip() != "*")
-        if origin is not None
+        normalized
+        for normalized in (extract_origin(item) for item in allowed_origins if item.strip() != "*")
+        if normalized is not None
     }
     if candidate in normalized_allowed:
         return True
