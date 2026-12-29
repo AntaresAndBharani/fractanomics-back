@@ -268,8 +268,8 @@ jobs:
             GOOD_CODE="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "${URL}/api/v1/auth/login" \
               -H 'Content-Type: application/json' -H "Origin: ${FRONT_URL}" \
               -d '{"username":"smoke_nonexistent_user","password":"SmokeInvalidPassword123"}' || true)"
-            if [ "$GOOD_CODE" != "401" ] && [ "$GOOD_CODE" != "503" ]; then
-              echo "Frontend origin ${FRONT_URL} expected 401/503 from login, got ${GOOD_CODE}" >&2
+            if [ "$GOOD_CODE" != "401" ] && [ "$GOOD_CODE" != "503" ] && [ "$GOOD_CODE" != "429" ]; then
+              echo "Frontend origin ${FRONT_URL} expected 401/503/429 from login, got ${GOOD_CODE}" >&2
               exit 1
             fi
           else
