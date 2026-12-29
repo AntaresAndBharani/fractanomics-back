@@ -21,6 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SERVICE_NAME: fractanomics-back-cert
+      FRONTEND_SERVICE_NAME: fractanomics-front-cert
       IMAGE_NAME: fractanomics-back
     steps:
       - name: Check GCP bootstrap configuration
@@ -71,6 +72,9 @@ jobs:
       - name: Build, push, and deploy tagged preview revision
         if: steps.config.outputs.ready == 'true' && steps.base_service.outputs.exists == 'true'
         id: deploy
+        env:
+          VAR_APP_PUBLIC_BASE_URL: ${{ vars.APP_PUBLIC_BASE_URL }}
+          VAR_CORS_ORIGINS: ${{ vars.CORS_ORIGINS }}
         run: |
           REGION="${{ vars.GCP_REGION || 'europe-west1' }}"
           AR_REPO="${{ vars.ARTIFACT_REGISTRY_REPO || 'fractanomics' }}"
@@ -90,9 +94,75 @@ jobs:
           if [ -n "${{ vars.AUTH_GCS_BUCKET }}" ]; then
             ENV_VARS="${ENV_VARS},AUTH_GCS_BUCKET=${{ vars.AUTH_GCS_BUCKET }},AUTH_GCS_PREFIX=pr-previews/${TAG}"
           fi
-          if [ -n "${{ vars.APP_PUBLIC_BASE_URL }}" ]; then
-            ENV_VARS="${ENV_VARS},APP_PUBLIC_BASE_URL=${{ vars.APP_PUBLIC_BASE_URL }}"
-          fi
+          # Browser Origin is the frontend URL (nginx rewrites Host), so allow-list it for CSRF.
+          FRONT_JSON="$(gcloud run services describe "$FRONTEND_SERVICE_NAME" \
+            --region="$REGION" --project="${{ vars.GCP_PROJECT_ID }}" --format=json 2>/dev/null || true)"
+          ORIGINS_OUT="$(FRONT_JSON="$FRONT_JSON" INCLUDE_TRAFFIC="true" python3 - <<'PY'
+          import json
+          import os
+          from urllib.parse import urlsplit
+
+
+          def clean(value):
+              if not isinstance(value, str):
+                  return None
+              text = value.strip().rstrip("/")
+              if not text or any(ch in text for ch in "*|,"):
+                  return None
+              parts = urlsplit(text)
+              if parts.scheme not in ("http", "https") or not parts.netloc:
+                  return None
+              if parts.username or parts.password:
+                  return None
+              return f"{parts.scheme}://{parts.netloc}".lower()
+
+
+          def split(raw):
+              raw = (raw or "").strip()
+              if raw.startswith("["):
+                  try:
+                      data = json.loads(raw)
+                  except ValueError:
+                      return []
+                  return [str(x) for x in data] if isinstance(data, list) else []
+              return raw.split(",") if raw else []
+
+
+          try:
+              front = json.loads(os.environ.get("FRONT_JSON") or "{}")
+          except ValueError:
+              front = {}
+          if not isinstance(front, dict):
+              front = {}
+          status = front.get("status") or {}
+          status_url = clean(status.get("url"))
+          found = [status_url]
+          annotation = ((front.get("metadata") or {}).get("annotations") or {}).get(
+              "run.googleapis.com/urls"
+          )
+          if isinstance(annotation, str):
+              try:
+                  found += [clean(u) for u in json.loads(annotation)]
+              except (ValueError, TypeError):
+                  pass
+          if os.environ.get("INCLUDE_TRAFFIC") == "true":
+              found += [clean(t.get("url")) for t in status.get("traffic") or []]
+          base = clean(os.environ.get("VAR_APP_PUBLIC_BASE_URL")) or status_url or ""
+          origins = []
+          for item in [base, *found, *(clean(x) for x in split(os.environ.get("VAR_CORS_ORIGINS")))]:
+              if item and item not in origins:
+                  origins.append(item)
+          print("APP_PUBLIC_BASE_URL=" + base)
+          print("CORS_ORIGINS=" + ",".join(origins))
+          PY
+          )"
+          APP_BASE="$(printf '%s\n' "$ORIGINS_OUT" | sed -n 's/^APP_PUBLIC_BASE_URL=//p')"
+          CORS="$(printf '%s\n' "$ORIGINS_OUT" | sed -n 's/^CORS_ORIGINS=//p')"
+          echo "Allowed frontend origins: ${CORS:-<none>}"
+          # '|' delimiter so a comma-separated CORS_ORIGINS survives --set-env-vars.
+          ENV_VARS="^|^${ENV_VARS//,/|}"
+          if [ -n "$APP_BASE" ]; then ENV_VARS="${ENV_VARS}|APP_PUBLIC_BASE_URL=${APP_BASE}"; fi
+          if [ -n "$CORS" ]; then ENV_VARS="${ENV_VARS}|CORS_ORIGINS=${CORS}"; fi
 
           DEPLOY_ARGS=(
             --image="$IMAGE_REF"

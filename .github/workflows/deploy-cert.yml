@@ -39,6 +39,7 @@ jobs:
       SCHEDULER_JOB_NAME: fractanomics-sync-cert-daily
       STOCKS_SYNC_JOB_NAME: fractanomics-back-sync-stocks-cert
       STOCKS_SCHEDULER_JOB_NAME: fractanomics-sync-stocks-cert-daily
+      FRONTEND_SERVICE_NAME: fractanomics-front-cert
       IMAGE_NAME: fractanomics-back
     steps:
       - name: Checkout repository
@@ -72,6 +73,9 @@ jobs:
 
       - name: Deploy fractanomics-back-cert to Cloud Run
         id: deploy
+        env:
+          VAR_APP_PUBLIC_BASE_URL: ${{ vars.APP_PUBLIC_BASE_URL }}
+          VAR_CORS_ORIGINS: ${{ vars.CORS_ORIGINS }}
         run: |
           REGION="${{ vars.GCP_REGION || 'europe-west1' }}"
           IMAGE_REF="${{ steps.build.outputs.image_ref }}"
@@ -82,9 +86,75 @@ jobs:
           if [ -n "${{ vars.AUTH_GCS_BUCKET }}" ]; then
             ENV_VARS="${ENV_VARS},AUTH_GCS_BUCKET=${{ vars.AUTH_GCS_BUCKET }},AUTH_GCS_PREFIX=cert"
           fi
-          if [ -n "${{ vars.APP_PUBLIC_BASE_URL }}" ]; then
-            ENV_VARS="${ENV_VARS},APP_PUBLIC_BASE_URL=${{ vars.APP_PUBLIC_BASE_URL }}"
-          fi
+          # Browser Origin is the frontend URL (nginx rewrites Host), so allow-list it for CSRF.
+          FRONT_JSON="$(gcloud run services describe "$FRONTEND_SERVICE_NAME" \
+            --region="$REGION" --project="${{ vars.GCP_PROJECT_ID }}" --format=json 2>/dev/null || true)"
+          ORIGINS_OUT="$(FRONT_JSON="$FRONT_JSON" INCLUDE_TRAFFIC="false" python3 - <<'PY'
+          import json
+          import os
+          from urllib.parse import urlsplit
+
+
+          def clean(value):
+              if not isinstance(value, str):
+                  return None
+              text = value.strip().rstrip("/")
+              if not text or any(ch in text for ch in "*|,"):
+                  return None
+              parts = urlsplit(text)
+              if parts.scheme not in ("http", "https") or not parts.netloc:
+                  return None
+              if parts.username or parts.password:
+                  return None
+              return f"{parts.scheme}://{parts.netloc}".lower()
+
+
+          def split(raw):
+              raw = (raw or "").strip()
+              if raw.startswith("["):
+                  try:
+                      data = json.loads(raw)
+                  except ValueError:
+                      return []
+                  return [str(x) for x in data] if isinstance(data, list) else []
+              return raw.split(",") if raw else []
+
+
+          try:
+              front = json.loads(os.environ.get("FRONT_JSON") or "{}")
+          except ValueError:
+              front = {}
+          if not isinstance(front, dict):
+              front = {}
+          status = front.get("status") or {}
+          status_url = clean(status.get("url"))
+          found = [status_url]
+          annotation = ((front.get("metadata") or {}).get("annotations") or {}).get(
+              "run.googleapis.com/urls"
+          )
+          if isinstance(annotation, str):
+              try:
+                  found += [clean(u) for u in json.loads(annotation)]
+              except (ValueError, TypeError):
+                  pass
+          if os.environ.get("INCLUDE_TRAFFIC") == "true":
+              found += [clean(t.get("url")) for t in status.get("traffic") or []]
+          base = clean(os.environ.get("VAR_APP_PUBLIC_BASE_URL")) or status_url or ""
+          origins = []
+          for item in [base, *found, *(clean(x) for x in split(os.environ.get("VAR_CORS_ORIGINS")))]:
+              if item and item not in origins:
+                  origins.append(item)
+          print("APP_PUBLIC_BASE_URL=" + base)
+          print("CORS_ORIGINS=" + ",".join(origins))
+          PY
+          )"
+          APP_BASE="$(printf '%s\n' "$ORIGINS_OUT" | sed -n 's/^APP_PUBLIC_BASE_URL=//p')"
+          CORS="$(printf '%s\n' "$ORIGINS_OUT" | sed -n 's/^CORS_ORIGINS=//p')"
+          echo "Allowed frontend origins: ${CORS:-<none>}"
+          # '|' delimiter so a comma-separated CORS_ORIGINS survives --set-env-vars.
+          ENV_VARS="^|^${ENV_VARS//,/|}"
+          if [ -n "$APP_BASE" ]; then ENV_VARS="${ENV_VARS}|APP_PUBLIC_BASE_URL=${APP_BASE}"; fi
+          if [ -n "$CORS" ]; then ENV_VARS="${ENV_VARS}|CORS_ORIGINS=${CORS}"; fi
 
           DEPLOY_ARGS=(
             --image="$IMAGE_REF"
@@ -135,6 +205,7 @@ jobs:
             --format='value(status.url)')"
           echo "url=${SERVICE_URL}" >> "$GITHUB_OUTPUT"
           echo "revision=${TARGET_REV}" >> "$GITHUB_OUTPUT"
+          echo "front_url=${APP_BASE}" >> "$GITHUB_OUTPUT"
 
       - name: Smoke test cert health and auth-gated portfolio route
         run: |
@@ -154,6 +225,32 @@ jobs:
           done
           echo "Cert health/auth-gate smoke test failed for ${URL}" >&2
           exit 1
+
+
+      - name: Smoke test CSRF origin allow-list
+        run: |
+          URL="${{ steps.deploy.outputs.url }}"
+          FRONT_URL="${{ steps.deploy.outputs.front_url }}"
+          BAD="$(mktemp)"
+          trap 'rm -f "$BAD"' EXIT
+          BAD_CODE="$(curl -sS -o "$BAD" -w '%{http_code}' -X POST "${URL}/api/v1/auth/login" \
+            -H 'Content-Type: application/json' -H 'Origin: https://evil.example.com' \
+            -d '{"username":"smoke_nonexistent_user","password":"SmokeInvalidPassword123"}' || true)"
+          if [ "$BAD_CODE" != "403" ] || ! jq -e '.detail.code == "CSRF_REJECTED"' "$BAD" >/dev/null 2>&1; then
+            echo "Expected 403 CSRF_REJECTED for foreign Origin, got ${BAD_CODE}" >&2
+            exit 1
+          fi
+          if [ -n "$FRONT_URL" ]; then
+            GOOD_CODE="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "${URL}/api/v1/auth/login" \
+              -H 'Content-Type: application/json' -H "Origin: ${FRONT_URL}" \
+              -d '{"username":"smoke_nonexistent_user","password":"SmokeInvalidPassword123"}' || true)"
+            if [ "$GOOD_CODE" != "401" ] && [ "$GOOD_CODE" != "503" ] && [ "$GOOD_CODE" != "429" ]; then
+              echo "Frontend origin ${FRONT_URL} expected 401/503/429 from login, got ${GOOD_CODE}" >&2
+              exit 1
+            fi
+          else
+            echo "Frontend origin not discovered; skipping positive-origin check."
+          fi
 
       - name: Deploy and run daily history sync job (cert)
         run: |
