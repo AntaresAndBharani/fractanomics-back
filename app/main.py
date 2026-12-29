@@ -21,6 +21,7 @@ from app.auth.security import (
     InMemoryRateLimiter,
     PasswordPolicyError,
     account_portfolio_key_hash,
+    extract_origin,
     is_origin_allowed,
 )
 from app.config import Settings
@@ -370,12 +371,13 @@ def create_app(
     cookie_secure = cfg.effective_auth_cookie_secure
     cookie_name = cfg.effective_auth_cookie_name
     allowed_origins = {
-        origin.rstrip("/")
-        for origin in cfg.cors_origins
-        if origin.strip() and origin.strip() != "*"
+        origin
+        for origin in (extract_origin(item) for item in cfg.cors_origins if item.strip() != "*")
+        if origin is not None
     }
-    if cfg.effective_app_public_base_url:
-        allowed_origins.add(cfg.effective_app_public_base_url)
+    public_origin = extract_origin(cfg.effective_app_public_base_url)
+    if public_origin is not None:
+        allowed_origins.add(public_origin)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -554,6 +556,19 @@ def create_app(
     ) -> AuthMessageResponse:
         _verify_csrf_origin(request, allowed_origins)
         _enforce_ip_rate_limit(request, "forgot")
+        if not auth_service.has_configured_mailer() or (
+            cfg.app_env.strip().lower() not in {"local", "test"}
+            and not cfg.effective_app_public_base_url
+        ):
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "code": "EMAIL_UNAVAILABLE",
+                    "message": "Password reset email delivery is not configured.",
+                },
+                headers={"Cache-Control": "no-store"},
+            )
+
         cooldown_key = f"{_client_ip_key(request)}:{payload.identifier.strip().lower()}"
         retry_after = forgot_cooldown_limiter.check_and_record(cooldown_key)
         if retry_after is not None:
@@ -566,19 +581,6 @@ def create_app(
                     ),
                 },
                 headers={"Retry-After": str(retry_after), "Cache-Control": "no-store"},
-            )
-
-        if not auth_service.has_configured_mailer() or (
-            cfg.app_env.strip().lower() not in {"local", "test"}
-            and not cfg.effective_app_public_base_url
-        ):
-            raise HTTPException(
-                status_code=503,
-                detail={
-                    "code": "EMAIL_UNAVAILABLE",
-                    "message": "Password reset email delivery is not configured.",
-                },
-                headers={"Cache-Control": "no-store"},
             )
 
         # Only use request Host as a reset-link fallback in local/test; never trust

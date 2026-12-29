@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Idempotently seed a portal user with an unusable random password hash."
     )
-    parser.add_argument("--username", required=True, help="Username (e.g. frcttrdr)")
+    parser.add_argument("--username", required=True, help="Username (e.g. trader_one)")
     parser.add_argument("--email", required=True, help="Email address for password resets")
     args = parser.parse_args(argv)
     return asyncio.run(_run_seed(args.username, args.email))

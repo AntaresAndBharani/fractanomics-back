@@ -8,9 +8,9 @@ from app.main import require_authenticated_user
 from app.services.auth_service import AuthenticatedUser
 
 TEST_AUTH_USER = AuthenticatedUser(
-    user_id="usr_test_frcttrdr",
-    username="frcttrdr",
-    email="fractanomics@gmail.com",
+    user_id="usr_test_user",
+    username="testuser",
+    email="testuser@example.com",
     session_expires_at=datetime.now(UTC) + timedelta(hours=24),
     remember_me=False,
 )

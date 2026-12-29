@@ -95,7 +95,7 @@ def account_portfolio_key_hash(user_id: str) -> str:
     return hashlib.sha256(f"account:{user_id}".encode()).hexdigest()
 
 
-def _extract_origin(value: str | None) -> str | None:
+def extract_origin(value: str | None) -> str | None:
     if not value:
         return None
     parts = urlsplit(value.strip())
@@ -117,19 +117,21 @@ def is_origin_allowed(
         # A present-but-opaque Origin (e.g. "null" from sandboxed iframes, data: URLs, or
         # privacy redirects) must never be treated as "absent", otherwise a cross-site
         # attacker could suppress Referer and bypass the check entirely.
-        candidate = _extract_origin(origin_raw)
+        candidate = extract_origin(origin_raw)
         if candidate is None:
             return False
     else:
-        candidate = _extract_origin(referer)
+        candidate = extract_origin(referer)
     if candidate is None:
         # Absent Origin/Referer can occur on non-browser clients; safe when combined with
         # JSON Content-Type enforcement and SameSite=Lax cookies.
         return True
 
-    normalized_allowed = {item.rstrip("/").lower() for item in allowed_origins if item.strip()}
-    if "*" in normalized_allowed:
-        normalized_allowed.discard("*")
+    normalized_allowed = {
+        origin
+        for origin in (extract_origin(item) for item in allowed_origins if item.strip() != "*")
+        if origin is not None
+    }
     if candidate in normalized_allowed:
         return True
 
