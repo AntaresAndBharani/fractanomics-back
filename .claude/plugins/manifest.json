@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "marketplace_name": "fractanomics-official-plugins",
+  "upstream_repo": "anthropics/claude-plugins-official",
+  "upstream_ref": "main",
+  "upstream_sha": "c9308d8f85c0dd11919e9c9620743e5246980241",
+  "synced_at": "2026-12-29T08:38:31Z",
+  "exclude_globs": [
+    "tests/**",
+    "**/tests/**",
+    "*.png",
+    "**/*.png"
+  ],
+  "plugins": [
+    "code-review",
+    "pr-review-toolkit",
+    "security-guidance",
+    "code-simplifier",
+    "claude-md-management",
+    "feature-dev",
+    "commit-commands"
+  ],
+  "plugin_metadata": {
+    "code-review": {
+      "version": "1.0.1",
+      "description": "Automated code review for pull requests using multiple specialized agents with confidence-based scoring",
+      "files": {
+        ".claude-plugin/plugin.json": "0c5d2784bc1ab85b14e578132c141e9e0bb52dbc041f8a9094f8564cd370ffce",
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "README.md": "8ba1b98f4537d70347ec982691a8fc8a1ee4153189877d028375fb644ddc3071",
+        "commands/code-review.md": "3f02ea6eed996590348264777b2e324859a6e2c0c5f7dd298617ea21deb3b1b2"
+      }
+    },
+    "pr-review-toolkit": {
+      "version": "1.0.1",
+      "description": "Comprehensive PR review agents specializing in comments, tests, error handling, type design, code quality, and code simplification",
+      "files": {
+        ".claude-plugin/plugin.json": "59239b506df0a629cb3cbe42e5617c37599dc07a0a14dcf54f895885e010b51f",
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "README.md": "364cb1d46aa64a01016e4ef5f41dfea5bd5e3cf530459409a376feba93dd2b49",
+        "agents/code-reviewer.md": "019395c3ce457460115cc703e2f4a86fed4bbe560dc58355051c4d877155d366",
+        "agents/code-simplifier.md": "976ddb22b84bc5a714216531a75db5e73169554add6b953442beeedb49b56891",
+        "agents/comment-analyzer.md": "4a9c1f2eb8234a4b9231983e75739663d512e1aed242388964a165a719b84698",
+        "agents/pr-test-analyzer.md": "fcb1cde9ba7b21694b508766a8d6a79bc91bed9982f828f816210059934f46b4",
+        "agents/silent-failure-hunter.md": "fa9b0daec5a267e7e66435cc48b3328301fc9f70c3af259fe248881327a1babc",
+        "agents/type-design-analyzer.md": "c1cf67843d3c4fd27ddf6b24aa92521414b16c01610e7f7e87212c7b8681198d",
+        "commands/review-pr.md": "5e70c17293a044e1bf9d092c80b5da8b4fd5802ebb07dc53993dec4ba7ce2fc4"
+      }
+    },
+    "security-guidance": {
+      "version": "2.0.27",
+      "description": "Security review for Claude-generated code. Pattern-based warnings on edits, LLM-powered diff review on Stop, and an agentic commit reviewer that catches injection, XSS, SSRF, hardcoded secrets, and 25+ other vulnerability classes.",
+      "files": {
+        ".claude-plugin/plugin.json": "4e68e5ae9dfd50d62a39004681ed05295bd00bd8ca1240b8755681bbd0001ca4",
+        ".claude/approvals.yml": "69c76a92054dc2a3d5c92d849508370d899017c94f0e99b7d4494e4e29ba2ad7",
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "README.md": "db67326477aa6def155dd3e5fe6bd14907fdd923a11f7aa21fa8da99f4b430e8",
+        "hooks/_base.py": "11e4bde264dc4f61e4f1f0062d63430aaf89731788324516edf51609a7678d8e",
+        "hooks/crypto_config_patterns.py": "06cdfe1c75ad667706d30bb016ea0fc84c3a5b129bccec82289c5f48b7d4db6a",
+        "hooks/crypto_languages.py": "83c9d49074edc0c4ab9bb6741f32aa9bad89b329c0f65ae9ed6fa4d1393e30a9",
+        "hooks/crypto_patterns.py": "bcbc0cb6c5f69d3ff3a3ddfdccccc8a56ed417e22a659e6910da36ba95685abf",
+        "hooks/diffstate.py": "5af8dcf216bcb957784c92a9591040ae91dc83ba41c11a0cfa5fa0ff87192afb",
+        "hooks/ensure_agent_sdk.py": "44b005132f1d2d9ff5bd1c43395160f53086c54cf2f62d66d55a5c3c5b68070e",
+        "hooks/extensibility.py": "bb22885d52d3adff928886c41f51e4415ce3b2b26351023fd00fe076490dd189",
+        "hooks/gitutil.py": "d1a5bd93de4aab5244022f784852f87bf86c73bb226765694bc72773abdac0cc",
+        "hooks/hooks.json": "6ddb3851e70042edbc68f836471b9072a8468f57c4fc323c013a04a1bcea9992",
+        "hooks/key_scan.py": "611fd1b09cb8979c31d56bbe631f38e4bc8fb5bdb55e29dbe57e2caf3358c452",
+        "hooks/llm.py": "452fad0fdee66aae6b14a3ed3105a9abe333eb9f173aef6bef25d346455a03e4",
+        "hooks/patterns.py": "02a87d9dbc9f007dd7a079af2a1a27d7ad7b6933faa584666786c6a35f61880e",
+        "hooks/reporesolve.py": "f35286cb5dc0fd6731c97f701b4cdb2bda0027ea2dbf4e211d2394119ae17be8",
+        "hooks/review_api.py": "6280c1752a1d0838705551645c3311d46f3c7414cfce3693ee2900ee238eeb2e",
+        "hooks/security_reminder_hook.py": "18cb3d8f2499bc5404dca0506cee4f7b0b10392ad55771c4dadad69f4f2a5ae3",
+        "hooks/session_state.py": "b59a63de69aa64eb9fbe3078577aadc9a68e52e69309d43e811b181875ecef2d",
+        "hooks/sg-python.sh": "de819c1b3566c692eca320127edd633cb71314cc8383e46f36c93a5b9a892403",
+        "hooks/workflow_patterns.py": "67f2a41614c14f3b313a8a4a381997f580962ff415a6ce9a7363efaccd07acfc"
+      }
+    },
+    "code-simplifier": {
+      "version": "1.0.0",
+      "description": "Agent that simplifies and refines code for clarity, consistency, and maintainability while preserving functionality",
+      "files": {
+        ".claude-plugin/plugin.json": "f18fb26b2f03e95ad165a4333c73ecd292da18e74d2b89d89bd9848839f8d0e7",
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "agents/code-simplifier.md": "2a51e8d210580d9f66ac2ed1226c41f9374565fc275da30d7bb95f65c2cc87bb"
+      }
+    },
+    "claude-md-management": {
+      "version": "1.0.0",
+      "description": "Tools to maintain and improve CLAUDE.md files - audit quality, capture session learnings, and keep project memory current.",
+      "files": {
+        ".claude-plugin/plugin.json": "4617ec581bdf3f6d0e9879e8d9338a1fd46602b93bb6007d3ec5c1a18f8af66f",
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "README.md": "8abcb9ae663f21f0bd2cc2a07027d44cbccee9273f9701e6db8008a7ba8ce472",
+        "commands/revise-claude-md.md": "d59ffd7ef2b793bdfda0efbeed6bb948cb9a455d1fe6cccb54fe4585788c68e9",
+        "skills/claude-md-improver/SKILL.md": "b06c7420be08ca1c7f6d75f7f4709fdb787624a2d363e2f8052216d8c780f85b",
+        "skills/claude-md-improver/references/quality-criteria.md": "383def16b05dca948297dd1acb33f007cb1b1b2c368454d424c5634348a8bab1",
+        "skills/claude-md-improver/references/templates.md": "de0aa3ac30120a0c77f9cd82738a75ed8326864f98feb89356a253f2deaf3ab0",
+        "skills/claude-md-improver/references/update-guidelines.md": "02a158d6ca41a0ab702a67a213e92205f09c073cea53796633251bc62fd7ec55"
+      }
+    },
+    "feature-dev": {
+      "version": "1.0.1",
+      "description": "Comprehensive feature development workflow with specialized agents for codebase exploration, architecture design, and quality review",
+      "files": {
+        ".claude-plugin/plugin.json": "f89c71879d479ddcce5427f7ce4b462329b030d02c06d8d42d3b6002e1fd1b18",
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "README.md": "6c304db2b1052f14399f87ba1b042f8b74f431485a3100de61ec53307f115098",
+        "agents/code-architect.md": "c50fb08d59a4bbd19660860626a049e44cf1a2b0c1cf782e6c7a99ba7e71b0c3",
+        "agents/code-explorer.md": "3b277703de7458988ec3b8021c716f79f642e174950ed332629310f68322029a",
+        "agents/code-reviewer.md": "a7df173bf77a00da5584c6401a1061524fdbe477b6fef5dd496d4c7a9113c78c",
+        "commands/feature-dev.md": "652e5d6264fd253fcb70c2f84de986a88d77109a02410aacd90230a6ab4bf557"
+      }
+    },
+    "commit-commands": {
+      "version": "1.0.1",
+      "description": "Streamline your git workflow with simple commands for committing, pushing, and creating pull requests",
+      "files": {
+        ".claude-plugin/plugin.json": "f6a1e96abeb500db2198fee0ced38ea94eee00b472ca4c84b5a7a523d32e8573",
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "README.md": "6d8becf41d1b85ad69f32948fe2dec4a5f275218b814317c059c0d0a2d313bc6",
+        "commands/clean_gone.md": "4f07fa2ccf4f81a69c6455bdc563b53a3d3b20aea6e4e82337c52b172ee02344",
+        "commands/commit-push-pr.md": "3bc3d171939149cbbef141cbced553dce6ba6f97dac4a764f4ef1e055c35064d",
+        "commands/commit.md": "d1acbc2bf0c50164f48d6bda872de6a343cd9390954ce903c3431c3119e7f8c4"
+      }
+    }
+  }
+}

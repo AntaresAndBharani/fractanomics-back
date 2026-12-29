@@ -48,8 +48,22 @@ jobs:
         if: steps.token_check.outputs.skip != 'true'
         id: claude
         uses: anthropics/claude-code-action@v1
+        env:
+          # Vendored security-guidance runs pattern rules only; LLM hooks are disabled in headless CI.
+          ENABLE_PATTERN_RULES: "1"
+          ENABLE_STOP_REVIEW: "0"
+          ENABLE_COMMIT_REVIEW: "0"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          plugin_marketplaces: ./.claude/plugins
+          plugins: |
+            code-review@fractanomics-official-plugins
+            pr-review-toolkit@fractanomics-official-plugins
+            security-guidance@fractanomics-official-plugins
+            code-simplifier@fractanomics-official-plugins
+            claude-md-management@fractanomics-official-plugins
+            feature-dev@fractanomics-official-plugins
+            commit-commands@fractanomics-official-plugins
           settings: '{"advisorModel": "opus"}'
           claude_args: '--model sonnet --effort high --advisor opus'
           additional_permissions: |

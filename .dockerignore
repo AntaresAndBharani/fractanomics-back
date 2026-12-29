@@ -17,3 +17,7 @@ docs
 .env.*
 .data
 .DS_Store
+
+# Vendored Claude Code plugins / local agent config (CI only)
+.claude
+CLAUDE.md

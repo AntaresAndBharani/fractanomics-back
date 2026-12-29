@@ -46,9 +46,13 @@ All remediation PRs and tracking issues also carry `security` (`#B60205`) and `a
 ## Backend Audit Scope (`fractanomics-back`)
 
 - FastAPI input validation, SSRF safety (`YahooFinanceProvider`, `BinanceProvider`), path traversal (`LocalFile*Store` and GCS prefixes), ReDoS, unbounded cache/lock/stream DoS, `256 KiB` portfolio cap, error/info disclosure.
-- `X-Portfolio-Key` entropy, hashing/log hygiene, `If-Match`/`ETag` CAS integrity, strict `cert/*` vs `prod/*` vs `pr-previews/pr-N` prefix isolation.
+- Session auth (Argon2id, cookies, CSRF, password reset, `AUTH_GCS_BUCKET` store) plus legacy `X-Portfolio-Key` import-only hygiene, `If-Match`/`ETag` CAS integrity, strict `cert/*` vs `prod/*` vs `pr-previews/pr-N` prefix isolation.
 - `pyproject.toml` dependency CVEs (`pip-audit`) and non-root `Dockerfile` hardening.
 - `.github/workflows/` expression injection/permissions/SHA-256 actions and `infra/bootstrap-gcp-github.{sh,ps1}` WIF/IAM least privilege.
+
+## Vendored Claude Plugins
+
+The run loads `security-guidance@fractanomics-official-plugins` from the vendored marketplace at `.claude/plugins/` (pinned upstream SHA, SHA-256 manifest verified by `python3 .github/workflows/scripts/sync_claude_plugins.py --check`). Only its deterministic pattern rules are enabled (`ENABLE_PATTERN_RULES=1`, `ENABLE_STOP_REVIEW=0`, `ENABLE_COMMIT_REVIEW=0`). Project guidance is in `.claude/claude-security-guidance.md`. The plugins are refreshed weekly by `update-claude-plugins.yml`.
 
 ## Required Secrets & Permissions
 

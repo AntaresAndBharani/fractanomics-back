@@ -85,8 +85,16 @@ jobs:
         if: steps.token_check.outputs.skip != 'true'
         id: claude
         uses: anthropics/claude-code-action@v1
+        env:
+          # Vendored security-guidance runs pattern rules only; LLM hooks are disabled in headless CI.
+          ENABLE_PATTERN_RULES: "1"
+          ENABLE_STOP_REVIEW: "0"
+          ENABLE_COMMIT_REVIEW: "0"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          plugin_marketplaces: ./.claude/plugins
+          plugins: |
+            security-guidance@fractanomics-official-plugins
           github_token: ${{ secrets.ORCHESTRATION_PAT || secrets.GITHUB_TOKEN }}
           prompt: |
             Read and follow all instructions in .github/workflows/prompts/security-review.md.
