@@ -47,6 +47,10 @@ from app.storage.ibkr_store import (
 logger = logging.getLogger(__name__)
 
 _EXPIRY_WARNING_DAYS = 14
+# Upper bound on Yahoo fallback lookups per snapshot build. Uploaded Flex XML is untrusted and
+# may list arbitrarily many distinct symbols; without a cap a single upload fans out into an
+# unbounded number of outbound Yahoo searches (resource exhaustion / upstream IP blocking).
+_MAX_REMOTE_SYMBOL_LOOKUPS = 200
 _CHARTABLE_CATEGORIES = frozenset({"STK", "ETF", "FUND", "EQUITY"})
 _NON_CHARTABLE_CATEGORIES = frozenset({"OPT", "FOP", "FUT", "BOND", "WAR", "CASH", "CFD", "BILL"})
 _US_EXCHANGES = frozenset(
@@ -169,6 +173,15 @@ def _spec_to_resolved(spec: InstrumentSpec) -> IbkrResolvedInstrument:
         provider=spec.primary_provider,
         upstream_symbol=spec.primary_symbol,
     )
+
+
+def _resolve_curated(ibkr_symbol: str, listing_exchange: str) -> IbkrResolvedInstrument | None:
+    """Resolve an IBKR symbol against the curated catalog only (no network calls)."""
+    for cand in _candidate_symbols(ibkr_symbol, listing_exchange):
+        spec = get_instrument(cand) or find_curated_by_upstream(cand)
+        if spec is not None:
+            return _spec_to_resolved(spec)
+    return None
 
 
 def _quote_type_to_group(quote_type: str) -> tuple[AssetClass, CatalogGroup, str]:
@@ -463,6 +476,23 @@ class IbkrService:
                         k, (cf.symbol, cf.listing_exchange, cf.isin, cf.description, cf.currency)
                     )
 
+        # 1. Resolve against the curated catalog locally (no network) for every key.
+        remote_candidates: list[tuple[tuple[str, str, str], tuple[str, str, str, str, str]]] = []
+        for key, meta in lookup_keys.items():
+            curated = _resolve_curated(meta[0], meta[1])
+            resolved_map[key] = curated
+            if curated is None:
+                remote_candidates.append((key, meta))
+
+        # 2. Bounded Yahoo fallback for the remainder (untrusted XML may list unlimited symbols).
+        if len(remote_candidates) > _MAX_REMOTE_SYMBOL_LOOKUPS:
+            logger.warning(
+                "IBKR snapshot has %d unresolved symbols; limiting Yahoo fallback to %d.",
+                len(remote_candidates),
+                _MAX_REMOTE_SYMBOL_LOOKUPS,
+            )
+            remote_candidates = remote_candidates[:_MAX_REMOTE_SYMBOL_LOOKUPS]
+
         semaphore = asyncio.Semaphore(4)
 
         async def _resolve_one(
@@ -479,8 +509,8 @@ class IbkrService:
                     currency=currency,
                 )
 
-        if lookup_keys:
-            await asyncio.gather(*(_resolve_one(k, m) for k, m in lookup_keys.items()))
+        if remote_candidates and self._yahoo is not None:
+            await asyncio.gather(*(_resolve_one(k, m) for k, m in remote_candidates))
 
         resolved_by_symbol: dict[str, IbkrResolvedInstrument] = {}
         for item in resolved_map.values():
@@ -674,10 +704,9 @@ class IbkrService:
         currency: str,
     ) -> IbkrResolvedInstrument | None:
         # 1. Exact curated catalog or upstream match (zero network calls).
-        for cand in _candidate_symbols(ibkr_symbol, listing_exchange):
-            spec = get_instrument(cand) or find_curated_by_upstream(cand)
-            if spec is not None:
-                return _spec_to_resolved(spec)
+        curated_match = _resolve_curated(ibkr_symbol, listing_exchange)
+        if curated_match is not None:
+            return curated_match
 
         # 2. Fallback to Yahoo search by ISIN (if present) or candidate ticker.
         if self._yahoo is not None:
