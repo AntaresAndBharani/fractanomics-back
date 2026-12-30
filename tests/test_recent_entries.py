@@ -741,7 +741,7 @@ async def test_precompute_cli_happy_path_and_guards(
     local_store = LocalFileCandleStore(base_dir=tmp_path, prefix="test")
     await local_store.save_daily(_snapshot(universe[0].symbol, candles))
 
-    # Fails when coverage < 50% (Wait: 1/2 == 50%, so use 3 symbols with 1 stored)
+    # Fails when coverage < 50% (1/2 would be exactly 50%, so use 3 symbols with 1 stored)
     universe3 = ALL_CURATED_INSTRUMENTS[:3]
     monkeypatch.setattr(svc_module, "ALL_CURATED_INSTRUMENTS", universe3)
     cfg = Settings(app_env="test", history_local_dir=str(tmp_path), history_gcs_prefix="test")

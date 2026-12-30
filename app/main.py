@@ -392,7 +392,7 @@ def create_app(
         allow_credentials=not allow_wildcard_cors,
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["*"],
-        expose_headers=["ETag", "X-Bundle-Built-At", "Retry-After"],
+        expose_headers=["ETag", "X-Bundle-Built-At", "X-Snapshot-Built-At", "Retry-After"],
         max_age=600,
     )
 

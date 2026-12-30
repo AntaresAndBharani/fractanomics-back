@@ -245,14 +245,6 @@ class RecentEntriesService:
         self._set_ram(key, blob.updated_at, payload)
         return payload
 
-    async def _save_persistent(self, key: str, built_at: datetime, payload: dict[str, Any]) -> None:
-        try:
-            await self._store.save_cache(
-                key, {"schema_version": _CACHE_SCHEMA_VERSION, "payload": payload}, built_at
-            )
-        except Exception as exc:  # best-effort cache
-            logger.warning("Recent-entries store write skipped for '%s': %s", key[:12], exc)
-
     def _is_latest_usable(self, built_at: datetime, now_utc: datetime) -> bool:
         built = (
             built_at.replace(tzinfo=UTC) if built_at.tzinfo is None else built_at.astimezone(UTC)
