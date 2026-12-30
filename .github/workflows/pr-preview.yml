@@ -178,12 +178,10 @@ jobs:
             --min-instances=0
             --max-instances=2
             --set-env-vars="$ENV_VARS"
+            --clear-secrets
           )
           if [ -n "${{ vars.BACK_RUNTIME_SERVICE_ACCOUNT }}" ]; then
             DEPLOY_ARGS+=(--service-account="${{ vars.BACK_RUNTIME_SERVICE_ACCOUNT }}")
-          fi
-          if [ "${{ vars.AUTH_SECRETS_ENABLED }}" = "true" ]; then
-            DEPLOY_ARGS+=(--set-secrets="RESEND_API_KEY=resend-api-key:latest,AUTH_EMAIL_FROM=auth-email-from:latest")
           fi
 
           gcloud run deploy "$SERVICE_NAME" "${DEPLOY_ARGS[@]}"

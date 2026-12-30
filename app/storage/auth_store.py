@@ -46,8 +46,6 @@ class UserRecord(BaseModel):
     session_version: int = Field(default=1, ge=1)
     failed_login_attempts: int = Field(default=0, ge=0)
     locked_until: datetime | None = None
-    reset_requests: list[datetime] = Field(default_factory=list)
-    active_reset_token_hash: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -71,18 +69,6 @@ class SessionRecord(BaseModel):
     remember_me: bool = False
     created_at: datetime
     expires_at: datetime
-
-
-class ResetTokenRecord(BaseModel):
-    """Single-use password reset token record indexed by SHA-256(raw_token)."""
-
-    model_config = ConfigDict(extra="ignore")
-
-    token_hash: str = Field(min_length=64, max_length=64)
-    user_id: str = Field(min_length=1, max_length=128)
-    created_at: datetime
-    expires_at: datetime
-    consumed_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,10 +111,6 @@ def _session_key(prefix: str, token_hash: str) -> str:
     return _auth_key(prefix, f"sessions/{token_hash.strip().lower()}.json")
 
 
-def _reset_key(prefix: str, token_hash: str) -> str:
-    return _auth_key(prefix, f"resets/{token_hash.strip().lower()}.json")
-
-
 class AuthStore(Protocol):
     async def get_user_by_id(self, user_id: str) -> VersionedRecord[UserRecord] | None: ...
 
@@ -151,16 +133,6 @@ class AuthStore(Protocol):
     async def save_session(self, session: SessionRecord) -> None: ...
 
     async def delete_session(self, token_hash: str) -> None: ...
-
-    async def get_reset_token(
-        self, token_hash: str
-    ) -> VersionedRecord[ResetTokenRecord] | None: ...
-
-    async def save_reset_token(
-        self,
-        record: ResetTokenRecord,
-        expected_version: str,
-    ) -> VersionedRecord[ResetTokenRecord]: ...
 
 
 class NullAuthStore:
@@ -193,14 +165,6 @@ class NullAuthStore:
         raise AuthStoreError("Auth storage is not configured.")
 
     async def delete_session(self, token_hash: str) -> None:
-        raise AuthStoreError("Auth storage is not configured.")
-
-    async def get_reset_token(self, token_hash: str) -> VersionedRecord[ResetTokenRecord] | None:
-        raise AuthStoreError("Auth storage is not configured.")
-
-    async def save_reset_token(
-        self, record: ResetTokenRecord, expected_version: str
-    ) -> VersionedRecord[ResetTokenRecord]:
         raise AuthStoreError("Auth storage is not configured.")
 
 
@@ -357,16 +321,6 @@ class LocalFileAuthStore:
 
     async def delete_session(self, token_hash: str) -> None:
         await self._delete(_session_key(self._prefix, token_hash))
-
-    async def get_reset_token(self, token_hash: str) -> VersionedRecord[ResetTokenRecord] | None:
-        return await self._load(_reset_key(self._prefix, token_hash), ResetTokenRecord)
-
-    async def save_reset_token(
-        self, record: ResetTokenRecord, expected_version: str
-    ) -> VersionedRecord[ResetTokenRecord]:
-        return await self._save(
-            _reset_key(self._prefix, record.token_hash), record, expected_version
-        )
 
 
 class GcsAuthStore:
@@ -561,16 +515,6 @@ class GcsAuthStore:
 
     async def delete_session(self, token_hash: str) -> None:
         await self._delete(_session_key(self._prefix, token_hash))
-
-    async def get_reset_token(self, token_hash: str) -> VersionedRecord[ResetTokenRecord] | None:
-        return await self._load(_reset_key(self._prefix, token_hash), ResetTokenRecord)
-
-    async def save_reset_token(
-        self, record: ResetTokenRecord, expected_version: str
-    ) -> VersionedRecord[ResetTokenRecord]:
-        return await self._save(
-            _reset_key(self._prefix, record.token_hash), record, expected_version
-        )
 
 
 def build_auth_store(

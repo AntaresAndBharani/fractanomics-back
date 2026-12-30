@@ -1,31 +1,31 @@
 from __future__ import annotations
 
-import json
+import asyncio
+import io
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import unquote
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.auth.mailer import ConsoleMailer, MailerError, ResendMailer
 from app.auth.security import (
     InMemoryRateLimiter,
     PasswordPolicyError,
     account_portfolio_key_hash,
     validate_password_policy,
 )
+from app.cli import seed_user as seed_user_cli
+from app.cli import set_password as set_password_cli
 from app.config import Settings
 from app.main import create_app
 from app.models import PortfolioDocument
-from app.services.auth_service import AuthService
+from app.services.auth_service import AuthService, UserNotFoundError
 from app.storage.auth_store import (
     AuthStoreError,
     GcsAuthStore,
     LocalFileAuthStore,
-    ResetTokenRecord,
     SessionRecord,
     UserRecord,
     VersionedRecord,
@@ -77,14 +77,6 @@ class _BrokenAuthStore:
     async def delete_session(self, token_hash: str) -> None:
         raise AuthStoreError(f"internal bucket {self._marker}")
 
-    async def get_reset_token(self, token_hash: str) -> VersionedRecord[ResetTokenRecord] | None:
-        raise AuthStoreError(f"internal bucket {self._marker}")
-
-    async def save_reset_token(
-        self, record: ResetTokenRecord, expected_version: str
-    ) -> VersionedRecord[ResetTokenRecord]:
-        raise AuthStoreError(f"internal bucket {self._marker}")
-
 
 def _make_settings(tmp_path: Path) -> Settings:
     return Settings(
@@ -94,17 +86,9 @@ def _make_settings(tmp_path: Path) -> Settings:
         portfolio_local_dir=str(tmp_path / "portfolio"),
         app_public_base_url="https://app.fractanomics.test",
         cors_origins=["https://app.fractanomics.test"],
-        auth_reset_cooldown_seconds=60,
         auth_max_failed_attempts=5,
         auth_lockout_seconds=900,
     )
-
-
-def _extract_token(reset_url: str) -> str:
-    parsed = urlsplit(reset_url)
-    tokens = parse_qs(parsed.query).get("token", [])
-    assert len(tokens) == 1
-    return tokens[0]
 
 
 def test_password_policy_rules() -> None:
@@ -127,40 +111,34 @@ def test_rate_limiter_bounds_and_recovers() -> None:
     assert limiter.check_and_record("ip:1") is None
 
 
-async def test_seed_forgot_reset_login_logout_all_lifecycle(tmp_path: Path) -> None:
+async def test_seed_set_password_login_change_password_logout_all_lifecycle(
+    tmp_path: Path,
+) -> None:
     clock = _MutableClock(datetime(2026, 12, 28, 12, 0, tzinfo=UTC))
     store = LocalFileAuthStore(tmp_path / "auth", prefix="test")
-    mailer = ConsoleMailer()
-    service = AuthService(
-        store=store,
-        mailer=mailer,
-        public_base_url="https://app.fractanomics.test",
-        clock=clock,
-    )
+    service = AuthService(store=store, clock=clock)
 
     seeded = await service.seed_user(username="testuser", email="testuser@example.com")
-    # Idempotent re-seed returns the same account.
+    # Idempotent re-seed without password returns the same account.
     seeded_again = await service.seed_user(username="testuser", email="testuser@example.com")
     assert seeded.user_id == seeded_again.user_id
     assert seeded.display_username == "testuser"
 
-    # Non-existent user reset is silently ignored (non-enumerating).
-    await service.request_password_reset(identifier="nobody@example.com")
-    assert mailer.sent == []
+    # Weak password rejected by set_password and seed_user.
+    with pytest.raises(PasswordPolicyError):
+        await service.set_password(identifier="testuser", new_password="weak")
+    with pytest.raises(PasswordPolicyError):
+        await service.seed_user(username="otheruser", email="other@example.com", password="weak")
 
-    # Request reset by username sends single-use link.
-    await service.request_password_reset(identifier="testuser")
-    assert len(mailer.sent) == 1
-    reset_url = str(mailer.sent[0]["reset_url"])
-    assert reset_url.startswith("https://app.fractanomics.test/reset-password?token=")
-    token = _extract_token(reset_url)
+    # Nonexistent user raises UserNotFoundError.
+    with pytest.raises(UserNotFoundError):
+        await service.set_password(
+            identifier="nobody@example.com", new_password="FirstStrongPassword1"
+        )
 
-    # Confirm reset succeeds and token cannot be reused.
-    await service.confirm_password_reset(raw_token=token, new_password="FirstStrongPassword1")
-    with pytest.raises(Exception, match="expired or was already used"):
-        await service.confirm_password_reset(raw_token=token, new_password="SecondStrongPassword2")
+    # set_password activates account so login works immediately.
+    await service.set_password(identifier="testuser", new_password="FirstStrongPassword1")
 
-    # Login creates valid sessions.
     login1 = await service.authenticate(
         username="testuser",
         password="FirstStrongPassword1",
@@ -187,39 +165,155 @@ async def test_seed_forgot_reset_login_logout_all_lifecycle(tmp_path: Path) -> N
     assert await service.get_authenticated_user(login2.raw_token) is None
     assert await service.get_authenticated_user(rotated.raw_token) is not None
 
-    # logout_all revokes current session too.
-    await service.logout_all(seeded.user_id)
+    # set_password via email revokes all existing sessions and clears lockouts.
+    loaded = await store.get_user_by_id(seeded.user_id)
+    assert loaded is not None
+    await store.save_user(
+        loaded.record.model_copy(
+            update={
+                "failed_login_attempts": 5,
+                "locked_until": clock.now + timedelta(minutes=15),
+            }
+        ),
+        expected_version=loaded.version,
+    )
+    updated = await service.set_password(
+        identifier="testuser@example.com", new_password="CliResetPassword3"
+    )
+    assert updated.failed_login_attempts == 0
+    assert updated.locked_until is None
     assert await service.get_authenticated_user(rotated.raw_token) is None
 
-    # Expired reset token rejected.
-    clock.advance(seconds=120)
-    await service.request_password_reset(identifier="testuser@example.com")
-    assert len(mailer.sent) == 2
-    expired_token = _extract_token(str(mailer.sent[1]["reset_url"]))
-    clock.advance(seconds=1801)
-    with pytest.raises(Exception, match="expired"):
-        await service.confirm_password_reset(
-            raw_token=expired_token,
-            new_password="ThirdStrongPassword3",
+    relogin = await service.authenticate(
+        username="testuser", password="CliResetPassword3", remember_me=False
+    )
+    assert await service.get_authenticated_user(relogin.raw_token) is not None
+
+    # logout_all revokes current session too.
+    await service.logout_all(seeded.user_id)
+    assert await service.get_authenticated_user(relogin.raw_token) is None
+
+    # seed_user with initial password allows immediate login.
+    seeded_with_pw = await service.seed_user(
+        username="directuser",
+        email="direct@example.com",
+        password="DirectSeedPassword1",
+    )
+    assert seeded_with_pw.username == "directuser"
+    direct_login = await service.authenticate(
+        username="directuser", password="DirectSeedPassword1", remember_me=False
+    )
+    assert direct_login.user.user_id == seeded_with_pw.user_id
+
+
+def test_user_record_ignores_legacy_reset_fields() -> None:
+    now = datetime(2026, 12, 28, 12, 0, tzinfo=UTC)
+    legacy = {
+        "user_id": "usr_legacy",
+        "username": "testuser",
+        "display_username": "testuser",
+        "email": "testuser@example.com",
+        "password_hash": "$argon2id$test",
+        "session_version": 2,
+        "failed_login_attempts": 0,
+        "locked_until": None,
+        "reset_requests": [now.isoformat()],
+        "active_reset_token_hash": "a" * 64,
+        "created_at": now.isoformat(),
+        "updated_at": now.isoformat(),
+    }
+    parsed = UserRecord.model_validate(legacy)
+    assert parsed.user_id == "usr_legacy"
+    assert parsed.session_version == 2
+
+
+def test_cli_seed_user_and_set_password(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    auth_dir = tmp_path / "auth"
+    monkeypatch.setenv("AUTH_LOCAL_DIR", str(auth_dir))
+    monkeypatch.setenv("AUTH_GCS_BUCKET", "")
+    monkeypatch.setenv("AUTH_GCS_PREFIX", "test")
+
+    # --skip-password creates user with unusable random password.
+    assert (
+        seed_user_cli.main(
+            ["--username", "cliuser", "--email", "cliuser@example.com", "--skip-password"]
         )
+        == 0
+    )
+    out = capsys.readouterr().out
+    assert "User ready: username=cliuser email=cliuser@example.com" in out
+
+    # set_password rejects mismatched interactive prompt.
+    prompts = iter(["StrongPass123", "DifferentPass456"])
+    monkeypatch.setattr("getpass.getpass", lambda _prompt: next(prompts))
+    assert set_password_cli.main(["--username", "cliuser"]) == 1
+    assert "do not match" in capsys.readouterr().err
+
+    # set_password rejects nonexistent user.
+    monkeypatch.setattr("sys.stdin", io.StringIO("StrongPass123\n"))
+    assert set_password_cli.main(["--username", "missinguser", "--password-stdin"]) == 1
+    assert "not found" in capsys.readouterr().err
+
+    # set_password succeeds via --password-stdin and unlocks login.
+    monkeypatch.setattr("sys.stdin", io.StringIO("CliPassword2026!\n"))
+    assert set_password_cli.main(["--username", "cliuser", "--password-stdin"]) == 0
+    assert "Password updated for username=cliuser" in capsys.readouterr().out
+
+    store = LocalFileAuthStore(auth_dir, prefix="test")
+    service = AuthService(store=store)
+    login = asyncio.run(
+        service.authenticate(username="cliuser", password="CliPassword2026!", remember_me=False)
+    )
+    assert login.user.username == "cliuser"
+
+    # seed_user with --password-stdin sets password on new user immediately.
+    monkeypatch.setattr("sys.stdin", io.StringIO("NewSeedPass2026!\n"))
+    assert (
+        seed_user_cli.main(
+            ["--username", "cliuser2", "--email", "cliuser2@example.com", "--password-stdin"]
+        )
+        == 0
+    )
+    login2 = asyncio.run(
+        service.authenticate(username="cliuser2", password="NewSeedPass2026!", remember_me=False)
+    )
+    assert login2.user.username == "cliuser2"
 
 
 def test_api_gates_routes_and_handles_full_auth_flow(tmp_path: Path) -> None:
     cfg = _make_settings(tmp_path)
     auth_store = LocalFileAuthStore(tmp_path / "auth", prefix="test")
     portfolio_store = LocalFilePortfolioStore(tmp_path / "portfolio", prefix="test")
-    mailer = ConsoleMailer()
     app = create_app(
         settings=cfg,
         auth_store=auth_store,
         portfolio_store=portfolio_store,
-        auth_mailer=mailer,
     )
 
     with TestClient(app) as client:
         # Public health probes stay open.
         assert client.get("/health").status_code == 200
         assert client.get("/api/v1/health").status_code == 200
+
+        # Email reset routes have been removed.
+        assert (
+            client.post(
+                "/api/v1/auth/forgot-password",
+                json={"identifier": "testuser"},
+                headers={"Origin": "https://app.fractanomics.test"},
+            ).status_code
+            == 404
+        )
+        assert (
+            client.post(
+                "/api/v1/auth/reset-password",
+                json={"token": "x" * 32, "new_password": "Tr@dePassword2026"},
+                headers={"Origin": "https://app.fractanomics.test"},
+            ).status_code
+            == 404
+        )
 
         # Protected endpoints reject unauthenticated requests with 401 AUTH_REQUIRED.
         for path in (
@@ -249,49 +343,14 @@ def test_api_gates_routes_and_handles_full_auth_flow(tmp_path: Path) -> None:
         assert csrf_res.status_code == 403
         assert csrf_res.json()["detail"]["code"] == "CSRF_REJECTED"
 
-        # Seed user directly via app's auth service.
-        import asyncio
-
+        # Seed user directly with initial password via app's auth service.
         user = asyncio.run(
-            app.state.auth_service.seed_user(username="testuser", email="testuser@example.com")
+            app.state.auth_service.seed_user(
+                username="testuser",
+                email="testuser@example.com",
+                password="Tr@dePassword2026",
+            )
         )
-
-        # Forgot password returns generic message & sets reset link via ConsoleMailer.
-        forgot_res = client.post(
-            "/api/v1/auth/forgot-password",
-            json={"identifier": "testuser"},
-            headers={"Origin": "https://app.fractanomics.test"},
-        )
-        assert forgot_res.status_code == 200
-        assert forgot_res.headers["cache-control"] == "no-store"
-        assert len(mailer.sent) == 1
-
-        # Immediate retry hits cooldown 429.
-        cooldown_res = client.post(
-            "/api/v1/auth/forgot-password",
-            json={"identifier": "testuser"},
-            headers={"Origin": "https://app.fractanomics.test"},
-        )
-        assert cooldown_res.status_code == 429
-        assert cooldown_res.json()["detail"]["code"] == "RESET_COOLDOWN"
-
-        # Weak password rejected with 422.
-        token = _extract_token(str(mailer.sent[0]["reset_url"]))
-        weak_res = client.post(
-            "/api/v1/auth/reset-password",
-            json={"token": token, "new_password": "weak"},
-            headers={"Origin": "https://app.fractanomics.test"},
-        )
-        assert weak_res.status_code == 422
-        assert weak_res.json()["detail"]["code"] == "WEAK_PASSWORD"
-
-        # Valid reset succeeds.
-        reset_res = client.post(
-            "/api/v1/auth/reset-password",
-            json={"token": token, "new_password": "Tr@dePassword2026"},
-            headers={"Origin": "https://app.fractanomics.test"},
-        )
-        assert reset_res.status_code == 200
 
         # Login with wrong password fails 401; 5th failure locks account with 429.
         for _ in range(4):
@@ -315,16 +374,12 @@ def test_api_gates_routes_and_handles_full_auth_flow(tmp_path: Path) -> None:
         assert locked.status_code == 429
         assert locked.json()["detail"]["code"] == "ACCOUNT_LOCKED"
 
-        # Unlock via direct store reset and log in.
-        async def _unlock() -> None:
-            loaded = await auth_store.get_user_by_id(user.user_id)
-            assert loaded is not None
-            await auth_store.save_user(
-                loaded.record.model_copy(update={"failed_login_attempts": 0, "locked_until": None}),
-                expected_version=loaded.version,
+        # Unlock via CLI set_password service helper and log in.
+        asyncio.run(
+            app.state.auth_service.set_password(
+                identifier="testuser", new_password="Tr@dePassword2026"
             )
-
-        asyncio.run(_unlock())
+        )
 
         login_res = client.post(
             "/api/v1/auth/login",
@@ -403,53 +458,9 @@ def test_auth_storage_error_never_leaks_internal_details(tmp_path: Path) -> None
         assert marker not in res.text
 
 
-async def test_resend_mailer_sends_payload_and_masks_errors() -> None:
-    captured: list[dict[str, Any]] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        captured.append(json.loads(request.content.decode("utf-8")))
-        assert request.headers["authorization"] == "Bearer re_test_key"
-        return httpx.Response(200, json={"id": "msg_1"})
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        mailer = ResendMailer(
-            client=client,
-            api_key="re_test_key",
-            from_email="Fractanomics <no-reply@fractanomics.com>",
-        )
-        await mailer.send_password_reset(
-            to_email="testuser@example.com",
-            username="testuser",
-            reset_url="https://app.fractanomics.test/reset-password?token=abc",
-            expires_minutes=30,
-        )
-    assert len(captured) == 1
-    assert captured[0]["to"] == ["testuser@example.com"]
-    assert "reset-password?token=abc" in captured[0]["text"]
-
-    def fail_handler(_: httpx.Request) -> httpx.Response:
-        return httpx.Response(500, text="internal secret error")
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(fail_handler)) as client:
-        mailer = ResendMailer(
-            client=client,
-            api_key="re_test_key",
-            from_email="Fractanomics <no-reply@fractanomics.com>",
-        )
-        with pytest.raises(MailerError):
-            await mailer.send_password_reset(
-                to_email="testuser@example.com",
-                username="testuser",
-                reset_url="https://app.fractanomics.test/reset-password?token=abc",
-                expires_minutes=30,
-            )
-
-
 async def test_gcs_auth_store_cas_and_delete() -> None:
     objects: dict[str, tuple[bytes, int]] = {}
     gen_counter = 0
-
-    from urllib.parse import unquote
 
     def decoded_handler(request: httpx.Request) -> httpx.Response:
         nonlocal gen_counter
@@ -512,138 +523,14 @@ async def test_gcs_auth_store_cas_and_delete() -> None:
         assert await store.get_session("a" * 64) is None
 
 
-async def test_request_password_reset_retries_cas_and_reverts_on_mailer_error(
-    tmp_path: Path,
-) -> None:
-    from app.auth.mailer import NullMailer
-    from app.storage.auth_store import AuthConflictError
-
-    class _ConflictOnceStore(LocalFileAuthStore):
-        def __init__(self, base_dir: Path, prefix: str) -> None:
-            super().__init__(base_dir, prefix)
-            self._conflicts_left = 1
-
-        async def save_user(
-            self, user: UserRecord, expected_version: str
-        ) -> VersionedRecord[UserRecord]:
-            if expected_version != "0" and self._conflicts_left > 0:
-                self._conflicts_left -= 1
-                raise AuthConflictError("simulated concurrent write")
-            return await super().save_user(user, expected_version)
-
-    class _FailingMailer:
-        async def send_password_reset(
-            self,
-            *,
-            to_email: str,
-            username: str,
-            reset_url: str,
-            expires_minutes: int,
-        ) -> None:
-            raise MailerError("transient outage")
-
-    store = _ConflictOnceStore(tmp_path / "auth", prefix="test")
-    mailer = ConsoleMailer()
-    service = AuthService(
-        store=store,
-        mailer=mailer,
-        public_base_url="https://app.fractanomics.test",
-    )
-    user = await service.seed_user(username="testuser", email="testuser@example.com")
-
-    # CAS conflict on first save_user retries cleanly with a fresh token hash.
-    await service.request_password_reset(identifier="testuser")
-    assert len(mailer.sent) == 1
-    first_token = _extract_token(str(mailer.sent[0]["reset_url"]))
-    loaded_after = await store.get_user_by_id(user.user_id)
-    assert loaded_after is not None
-    prev_hash = loaded_after.record.active_reset_token_hash
-
-    # Mailer failure stays silent (non-enumerating) and reverts active_reset_token_hash & quota.
-    failing_service = AuthService(
-        store=LocalFileAuthStore(tmp_path / "auth", prefix="test"),
-        mailer=_FailingMailer(),
-        public_base_url="https://app.fractanomics.test",
-        reset_cooldown_seconds=1,
-    )
-    await store.save_user(
-        loaded_after.record.model_copy(update={"reset_requests": []}),
-        expected_version=loaded_after.version,
-    )
-    await failing_service.request_password_reset(identifier="testuser")
-    reverted = await store.get_user_by_id(user.user_id)
-    assert reverted is not None
-    assert reverted.record.active_reset_token_hash == prev_hash
-    assert reverted.record.reset_requests == []
-    # Original reset token remains usable.
-    await service.confirm_password_reset(raw_token=first_token, new_password="StillUsablePass1")
-
-    # Unconfigured NullMailer fails closed with 503 unconditionally before lookup.
-    cfg = Settings(
-        _env_file=None,
-        app_env="cert",
-        auth_local_dir=str(tmp_path / "auth2"),
-        app_public_base_url="https://app.fractanomics.test",
-    )
-    app = create_app(settings=cfg, auth_mailer=NullMailer())
-    with TestClient(app) as client:
-        res = client.post(
-            "/api/v1/auth/forgot-password",
-            json={"identifier": "nonexistent@example.com"},
-            headers={"Origin": "https://app.fractanomics.test"},
-        )
-        assert res.status_code == 503
-        assert res.json()["detail"]["code"] == "EMAIL_UNAVAILABLE"
-
-
-async def test_confirm_password_reset_releases_token_on_save_user_failure(tmp_path: Path) -> None:
-    class _FailSaveUserOnceStore(LocalFileAuthStore):
-        def __init__(self, base_dir: Path, prefix: str) -> None:
-            super().__init__(base_dir, prefix)
-            self.fail_next_save = False
-
-        async def save_user(
-            self, user: UserRecord, expected_version: str
-        ) -> VersionedRecord[UserRecord]:
-            if self.fail_next_save:
-                self.fail_next_save = False
-                raise AuthStoreError("simulated transient write error")
-            return await super().save_user(user, expected_version)
-
-    store = _FailSaveUserOnceStore(tmp_path / "auth", prefix="test")
-    mailer = ConsoleMailer()
-    service = AuthService(
-        store=store,
-        mailer=mailer,
-        public_base_url="https://app.fractanomics.test",
-    )
-    await service.seed_user(username="testuser", email="testuser@example.com")
-    await service.request_password_reset(identifier="testuser")
-    token = _extract_token(str(mailer.sent[0]["reset_url"]))
-
-    store.fail_next_save = True
-    with pytest.raises(AuthStoreError):
-        await service.confirm_password_reset(raw_token=token, new_password="FirstAttemptPass1")
-
-    # Token was released via compensation so user can retry immediately.
-    await service.confirm_password_reset(raw_token=token, new_password="RetrySucceededPass1")
-    login = await service.authenticate(
-        username="testuser",
-        password="RetrySucceededPass1",
-        remember_me=False,
-    )
-    assert login.user.username == "testuser"
-
-
-def test_csrf_rejects_spoofed_x_forwarded_host_and_forgot_ignores_it(tmp_path: Path) -> None:
+def test_csrf_rejects_spoofed_x_forwarded_host(tmp_path: Path) -> None:
     cfg = Settings(
         _env_file=None,
         app_env="cert",
         auth_local_dir=str(tmp_path / "auth"),
         app_public_base_url="https://app.fractanomics.test",
     )
-    mailer = ConsoleMailer()
-    app = create_app(settings=cfg, auth_mailer=mailer)
+    app = create_app(settings=cfg)
     with TestClient(app) as client:
         res = client.post(
             "/api/v1/auth/login",
@@ -665,7 +552,6 @@ def test_change_password_is_ip_rate_limited(tmp_path: Path) -> None:
         create_app(
             settings=cfg,
             auth_store=LocalFileAuthStore(tmp_path / "auth", prefix="test"),
-            auth_mailer=ConsoleMailer(),
         )
     )
     payload = {"current_password": "WrongPassword123", "new_password": "AnotherStrong123"}
@@ -724,7 +610,7 @@ def test_is_origin_allowed_keeps_absent_origin_and_allowed_origin_behaviour() ->
     )
     assert is_origin_allowed(
         origin=None,
-        referer="https://app.fractanomics.test/reset",
+        referer="https://app.fractanomics.test/login",
         allowed_origins=allowed,
         request_host="api.test",
     )
@@ -743,7 +629,7 @@ def test_login_rejects_null_origin_csrf(tmp_path: Path) -> None:
         auth_local_dir=str(tmp_path / "auth"),
         app_public_base_url="https://app.fractanomics.test",
     )
-    app = create_app(settings=cfg, auth_mailer=ConsoleMailer())
+    app = create_app(settings=cfg)
     with TestClient(app) as client:
         res = client.post(
             "/api/v1/auth/login",
@@ -768,8 +654,7 @@ def test_multi_origin_cors_allows_proxied_frontends_and_rejects_others(tmp_path:
         app_public_base_url=_FRONT_A,
         cors_origins=[_FRONT_A, _FRONT_B],
     )
-    mailer = ConsoleMailer()
-    app = create_app(settings=cfg, auth_mailer=mailer)
+    app = create_app(settings=cfg)
     with TestClient(app, base_url=f"https://{_BACK_HOST}") as client:
         for origin in (_FRONT_A, _FRONT_B):
             res = client.post(
@@ -778,15 +663,9 @@ def test_multi_origin_cors_allows_proxied_frontends_and_rejects_others(tmp_path:
                 headers={"Origin": origin},
             )
             assert res.status_code != 403, origin
-        forgot = client.post(
-            "/api/v1/auth/forgot-password",
-            json={"identifier": "nobody@example.com"},
-            headers={"Origin": _FRONT_B},
-        )
-        assert forgot.status_code == 200
         evil = client.post(
-            "/api/v1/auth/forgot-password",
-            json={"identifier": "nobody@example.com"},
+            "/api/v1/auth/login",
+            json={"username": "testuser", "password": "StrongPassword123"},
             headers={"Origin": "https://evil.example.com", "X-Forwarded-Host": _FRONT_A},
         )
         assert evil.status_code == 403
@@ -807,24 +686,3 @@ def test_is_origin_allowed_normalizes_allowlist_entries() -> None:
         allowed_origins=allowed,
         request_host="api.test",
     )
-
-
-def test_unconfigured_mailer_returns_503_repeatedly_without_cooldown(tmp_path: Path) -> None:
-    from app.auth.mailer import NullMailer
-
-    cfg = Settings(
-        _env_file=None,
-        app_env="cert",
-        auth_local_dir=str(tmp_path / "auth"),
-        app_public_base_url="https://app.fractanomics.test",
-    )
-    app = create_app(settings=cfg, auth_mailer=NullMailer())
-    with TestClient(app) as client:
-        for _ in range(2):
-            res = client.post(
-                "/api/v1/auth/forgot-password",
-                json={"identifier": "testuser"},
-                headers={"Origin": "https://app.fractanomics.test"},
-            )
-            assert res.status_code == 503
-            assert res.json()["detail"]["code"] == "EMAIL_UNAVAILABLE"

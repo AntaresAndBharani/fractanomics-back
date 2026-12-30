@@ -215,7 +215,6 @@ if [[ "$GITHUB_ONLY" == false ]]; then
     artifactregistry.googleapis.com \
     storage.googleapis.com \
     cloudscheduler.googleapis.com \
-    secretmanager.googleapis.com \
     iam.googleapis.com \
     iamcredentials.googleapis.com \
     cloudresourcemanager.googleapis.com \
@@ -380,20 +379,6 @@ JSON
     --role="roles/storage.objectUser" \
     --condition=None \
     --project="$GCP_PROJECT_ID" >/dev/null
-
-  echo "==> [GCP] Ensuring Secret Manager placeholders for transactional email credentials..."
-  for SECRET_NAME in resend-api-key auth-email-from; do
-    if [[ "$DRY_RUN" == true ]] || ! gcloud secrets describe "$SECRET_NAME" \
-      --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
-      run gcloud secrets create "$SECRET_NAME" \
-        --replication-policy="automatic" \
-        --project="$GCP_PROJECT_ID"
-    fi
-    run gcloud secrets add-iam-policy-binding "$SECRET_NAME" \
-      --member="serviceAccount:${RUNTIME_SA_EMAIL}" \
-      --role="roles/secretmanager.secretAccessor" \
-      --project="$GCP_PROJECT_ID" >/dev/null
-  done
 
   echo "==> [GCP] Ensuring daily history sync service account '${SYNC_SA_EMAIL}'..."
   if [[ "$DRY_RUN" == true ]] || ! gcloud iam service-accounts describe "$SYNC_SA_EMAIL" \

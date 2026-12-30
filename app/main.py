@@ -16,7 +16,6 @@ from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app.auth.mailer import AuthMailer, build_auth_mailer
 from app.auth.security import (
     InMemoryRateLimiter,
     PasswordPolicyError,
@@ -28,10 +27,8 @@ from app.config import Settings
 from app.instruments import CatalogGroup
 from app.models import (
     AuthChangePasswordRequest,
-    AuthForgotPasswordRequest,
     AuthLoginRequest,
     AuthMessageResponse,
-    AuthResetPasswordRequest,
     AuthUserResponse,
     BuyHoldHorizonsStreamRequest,
     CandlesResponse,
@@ -53,7 +50,6 @@ from app.services.auth_service import (
     AuthenticatedUser,
     AuthService,
     InvalidCredentialsError,
-    InvalidResetTokenError,
 )
 from app.services.horizon_service import HorizonService
 from app.services.market_service import (
@@ -97,9 +93,6 @@ logger = logging.getLogger(__name__)
 # bodies, metadata-server errors) are logged server-side only.
 _PORTFOLIO_STORAGE_UNAVAILABLE_MESSAGE = "Portfolio storage is temporarily unavailable."
 _AUTH_STORAGE_UNAVAILABLE_MESSAGE = "Authentication service is temporarily unavailable."
-_FORGOT_PASSWORD_GENERIC_MESSAGE = (
-    "If an account matches that username or email, we sent a password reset link."
-)
 
 
 class _SelectiveGZipMiddleware:
@@ -254,7 +247,6 @@ def create_app(
     recent_entries_store: HorizonStore | None = None,
     portfolio_store: PortfolioStore | None = None,
     auth_store: AuthStore | None = None,
-    auth_mailer: AuthMailer | None = None,
 ) -> FastAPI:
     """Create and configure the Fractanomics FastAPI application."""
     cfg = settings or Settings()
@@ -288,11 +280,10 @@ def create_app(
     )
     pf_store = portfolio_store or build_portfolio_store(cfg, client, token_provider=token_provider)
     a_store = auth_store or build_auth_store(cfg, client, token_provider=token_provider)
-    mailer = auth_mailer or build_auth_mailer(cfg, client)
     logger.info(
         "Initialized stores: candle=%s (bucket=%s, prefix=%s), "
         "ondemand=%s (prefix=%s), bundle=%s, horizon=%s, portfolio=%s (bucket=%s, prefix=%s), "
-        "auth=%s (bucket=%s, prefix=%s, mailer=%s)",
+        "auth=%s (bucket=%s, prefix=%s)",
         type(store).__name__,
         cfg.history_gcs_bucket or "<none>",
         cfg.history_gcs_prefix,
@@ -306,7 +297,6 @@ def create_app(
         type(a_store).__name__,
         cfg.auth_gcs_bucket or "<none>",
         cfg.effective_auth_gcs_prefix,
-        type(mailer).__name__,
     )
     market_service = MarketService(
         providers=providers,
@@ -350,23 +340,14 @@ def create_app(
     portfolio_service = PortfolioService(store=pf_store)
     auth_service = AuthService(
         store=a_store,
-        mailer=mailer,
-        public_base_url=cfg.effective_app_public_base_url,
         session_ttl_seconds=cfg.auth_session_ttl_seconds,
         remember_ttl_seconds=cfg.auth_remember_ttl_seconds,
-        reset_ttl_seconds=cfg.auth_reset_ttl_seconds,
         max_failed_attempts=cfg.auth_max_failed_attempts,
         lockout_seconds=cfg.auth_lockout_seconds,
-        reset_cooldown_seconds=cfg.auth_reset_cooldown_seconds,
-        reset_max_per_hour=cfg.auth_reset_max_per_hour,
     )
     ip_rate_limiter = InMemoryRateLimiter(
         max_attempts=cfg.auth_ip_rate_limit_max,
         window_seconds=cfg.auth_ip_rate_limit_window_seconds,
-    )
-    forgot_cooldown_limiter = InMemoryRateLimiter(
-        max_attempts=1,
-        window_seconds=cfg.auth_reset_cooldown_seconds,
     )
     cookie_secure = cfg.effective_auth_cookie_secure
     cookie_name = cfg.effective_auth_cookie_name
@@ -547,109 +528,6 @@ def create_app(
         _clear_session_cookie(response, cookie_name=cookie_name, secure=cookie_secure)
         response.headers["Cache-Control"] = "no-store"
         return AuthMessageResponse(message="Signed out of all devices.")
-
-    @app.post("/api/v1/auth/forgot-password", response_model=AuthMessageResponse, tags=["auth"])
-    async def auth_forgot_password(
-        request: Request,
-        response: Response,
-        payload: AuthForgotPasswordRequest,
-    ) -> AuthMessageResponse:
-        _verify_csrf_origin(request, allowed_origins)
-        _enforce_ip_rate_limit(request, "forgot")
-        if not auth_service.has_configured_mailer() or (
-            cfg.app_env.strip().lower() not in {"local", "test"}
-            and not cfg.effective_app_public_base_url
-        ):
-            raise HTTPException(
-                status_code=503,
-                detail={
-                    "code": "EMAIL_UNAVAILABLE",
-                    "message": "Password reset email delivery is not configured.",
-                },
-                headers={"Cache-Control": "no-store"},
-            )
-
-        cooldown_key = f"{_client_ip_key(request)}:{payload.identifier.strip().lower()}"
-        retry_after = forgot_cooldown_limiter.check_and_record(cooldown_key)
-        if retry_after is not None:
-            raise HTTPException(
-                status_code=429,
-                detail={
-                    "code": "RESET_COOLDOWN",
-                    "message": (
-                        f"Please wait {retry_after} seconds before requesting another reset link."
-                    ),
-                },
-                headers={"Retry-After": str(retry_after), "Cache-Control": "no-store"},
-            )
-
-        # Only use request Host as a reset-link fallback in local/test; never trust
-        # X-Forwarded-Host to prevent Host Header Injection in reset emails.
-        fallback_origin = ""
-        if (
-            cfg.app_env.strip().lower() in {"local", "test"}
-            and not cfg.effective_app_public_base_url
-        ):
-            host = request.headers.get("host") or ""
-            fallback_origin = f"{request.url.scheme}://{host}" if host else ""
-        try:
-            await auth_service.request_password_reset(
-                identifier=payload.identifier,
-                fallback_origin=fallback_origin,
-            )
-        except AuthStoreError as exc:
-            logger.warning("Auth storage error during forgot-password: %s", exc)
-            raise HTTPException(
-                status_code=503,
-                detail={
-                    "code": "AUTH_STORAGE_UNAVAILABLE",
-                    "message": _AUTH_STORAGE_UNAVAILABLE_MESSAGE,
-                },
-                headers={"Cache-Control": "no-store"},
-            ) from exc
-
-        response.headers["Cache-Control"] = "no-store"
-        return AuthMessageResponse(message=_FORGOT_PASSWORD_GENERIC_MESSAGE)
-
-    @app.post("/api/v1/auth/reset-password", response_model=AuthMessageResponse, tags=["auth"])
-    async def auth_reset_password(
-        request: Request,
-        response: Response,
-        payload: AuthResetPasswordRequest,
-    ) -> AuthMessageResponse:
-        _verify_csrf_origin(request, allowed_origins)
-        _enforce_ip_rate_limit(request, "reset")
-        try:
-            await auth_service.confirm_password_reset(
-                raw_token=payload.token,
-                new_password=payload.new_password,
-            )
-        except PasswordPolicyError as exc:
-            raise HTTPException(
-                status_code=422,
-                detail={"code": "WEAK_PASSWORD", "message": str(exc)},
-                headers={"Cache-Control": "no-store"},
-            ) from exc
-        except InvalidResetTokenError as exc:
-            raise HTTPException(
-                status_code=400,
-                detail={"code": "INVALID_RESET_TOKEN", "message": str(exc)},
-                headers={"Cache-Control": "no-store"},
-            ) from exc
-        except AuthStoreError as exc:
-            logger.warning("Auth storage error during reset-password: %s", exc)
-            raise HTTPException(
-                status_code=503,
-                detail={
-                    "code": "AUTH_STORAGE_UNAVAILABLE",
-                    "message": _AUTH_STORAGE_UNAVAILABLE_MESSAGE,
-                },
-                headers={"Cache-Control": "no-store"},
-            ) from exc
-
-        _clear_session_cookie(response, cookie_name=cookie_name, secure=cookie_secure)
-        response.headers["Cache-Control"] = "no-store"
-        return AuthMessageResponse(message="Password updated. Sign in with your new password.")
 
     @app.post("/api/v1/auth/change-password", response_model=AuthUserResponse, tags=["auth"])
     async def auth_change_password(
