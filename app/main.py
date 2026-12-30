@@ -12,7 +12,7 @@ import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -336,6 +336,8 @@ def create_app(
         refresh_cooldown_seconds=cfg.recent_entries_refresh_cooldown_seconds,
         sync_window_end_hour_utc=cfg.bundle_sync_window_end_hour_utc,
         sync_window_ttl_seconds=cfg.bundle_sync_window_ttl_seconds,
+        latest_ram_ttl_seconds=cfg.recent_entries_latest_ram_ttl_seconds,
+        max_snapshot_age_days=cfg.recent_entries_max_snapshot_age_days,
     )
     portfolio_service = PortfolioService(store=pf_store)
     auth_service = AuthService(
@@ -958,6 +960,80 @@ def create_app(
                 "X-Accel-Buffering": "no",
             },
         )
+
+    @app.get(
+        "/api/v1/strategies/recent-entries",
+        tags=["strategies"],
+        dependencies=[Depends(require_authenticated_user)],
+    )
+    async def get_recent_entries(
+        strategy_ids: Annotated[
+            str | None,
+            Query(description="Optional comma-separated strategy ids"),
+        ] = None,
+        extra_symbols: Annotated[
+            str | None,
+            Query(description="Optional comma-separated non-curated symbols"),
+        ] = None,
+        refresh: Annotated[
+            bool,
+            Query(description="Bypass server RAM cache to fetch the latest stored snapshot"),
+        ] = False,
+        if_none_match: Annotated[str | None, Header(alias="If-None-Match")] = None,
+    ) -> Response:
+        parsed_strategy_ids = (
+            [part.strip() for part in strategy_ids.split(",") if part.strip()]
+            if strategy_ids is not None
+            else None
+        )
+        parsed_extra_symbols = (
+            [part.strip() for part in extra_symbols.split(",") if part.strip()]
+            if extra_symbols is not None
+            else []
+        )
+        try:
+            validated = RecentEntriesStreamRequest(
+                strategy_ids=parsed_strategy_ids,
+                extra_symbols=parsed_extra_symbols,
+                refresh=refresh,
+            )
+        except ValidationError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail=[
+                    {
+                        "loc": list(err.get("loc", ())),
+                        "msg": str(err.get("msg", "Invalid query parameter.")),
+                        "type": str(err.get("type", "value_error")),
+                    }
+                    for err in exc.errors(include_url=False, include_input=False)
+                ],
+            ) from exc
+
+        snapshot = await recent_entries_service.get_snapshot(
+            strategy_ids=validated.strategy_ids,
+            extra_symbols=validated.extra_symbols,
+            refresh=validated.refresh,
+        )
+        if snapshot is None:
+            raise HTTPException(
+                status_code=404,
+                detail={
+                    "code": "RECENT_ENTRIES_SNAPSHOT_MISSING",
+                    "message": "Precomputed recent entries snapshot is not available yet.",
+                },
+                headers={"Cache-Control": "no-store"},
+            )
+
+        headers = {
+            "ETag": snapshot.etag,
+            "Vary": "Accept-Encoding",
+            "Cache-Control": "no-store" if validated.refresh else "private, max-age=300",
+            "X-Snapshot-Built-At": snapshot.built_at.isoformat(),
+        }
+        if not validated.refresh and _etag_matches(if_none_match, snapshot.etag):
+            return Response(status_code=304, headers=headers)
+        return JSONResponse(content=snapshot.payload, headers=headers)
 
     @app.post(
         "/api/v1/strategies/recent-entries/stream",

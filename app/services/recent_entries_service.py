@@ -8,6 +8,7 @@ import time
 import uuid
 from collections import OrderedDict
 from collections.abc import AsyncIterator, Callable, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -36,12 +37,37 @@ logger = logging.getLogger(__name__)
 _CACHE_SCHEMA_VERSION = 1
 _MIN_VALID_RATIO_TO_CACHE = 0.5
 _PROGRESS_EVERY = 60
+_FUTURE_CLOCK_SKEW_SECONDS = 3600
 
 _EXTRACTORS: dict[str, Callable[[Sequence[Any], int, str], list[RecentEntryRecord]]] = {
     "norm200_1s": lambda candles, now_epoch, as_of: extract_recent_entries_norm200(
         candles, as_of_date=as_of, now_epoch_seconds=now_epoch
     ),
 }
+
+
+@dataclass(frozen=True, slots=True)
+class PrecomputeRecentEntriesResult:
+    """Summary returned by the batch precompute job."""
+
+    as_of_date: str
+    built_at: datetime
+    scanned_count: int
+    missing_data_count: int
+    total_universe_count: int
+    entries_count: int
+    signals_count: int
+    duration_ms: int
+
+
+@dataclass(frozen=True, slots=True)
+class RecentEntriesSnapshotResult:
+    """Fast-path snapshot payload paired with ETag and build metadata."""
+
+    payload: dict[str, Any]
+    etag: str
+    built_at: datetime
+    from_ram: bool
 
 
 def classify_entry_windows(entry_kind: str, age_calendar_days: int) -> list[RecentEntryWindow]:
@@ -134,6 +160,10 @@ class RecentEntriesService:
         refresh_cooldown_seconds: int = 60,
         sync_window_end_hour_utc: int = 2,
         sync_window_ttl_seconds: int = 1800,
+        latest_ram_ttl_seconds: int = 300,
+        max_snapshot_age_days: int = 7,
+        extra_symbol_cache_ttl_seconds: int = 600,
+        extra_symbol_cache_max_entries: int = 256,
         utc_clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._market_service = market_service
@@ -143,8 +173,16 @@ class RecentEntriesService:
         self._refresh_cooldown = max(0, refresh_cooldown_seconds)
         self._sync_end_hour = sync_window_end_hour_utc
         self._sync_ttl = sync_window_ttl_seconds
+        self._latest_ram_ttl = max(0, latest_ram_ttl_seconds)
+        self._max_snapshot_age_seconds = max(1, max_snapshot_age_days) * DAY_SECONDS
+        self._extra_cache_ttl = max(0, extra_symbol_cache_ttl_seconds)
+        self._extra_cache_max_entries = max(8, extra_symbol_cache_max_entries)
         self._utc_clock = utc_clock or (lambda: datetime.now(UTC))
         self._ram_cache: OrderedDict[str, tuple[datetime, dict[str, Any]]] = OrderedDict()
+        self._ram_latest: OrderedDict[str, tuple[float, datetime, dict[str, Any]]] = OrderedDict()
+        self._extra_ram: OrderedDict[
+            tuple[str, str, tuple[str, ...]], tuple[float, bool, list[dict[str, Any]]]
+        ] = OrderedDict()
         self._locks: dict[str, asyncio.Lock] = {}
         self._last_refresh: dict[str, float] = {}
 
@@ -153,6 +191,14 @@ class RecentEntriesService:
     def _cache_key(strategy_ids: Sequence[str], as_of_date: str) -> str:
         material = json.dumps(
             {"v": _CACHE_SCHEMA_VERSION, "s": sorted(strategy_ids), "as_of": as_of_date},
+            separators=(",", ":"),
+        )
+        return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def _latest_cache_key(strategy_ids: Sequence[str]) -> str:
+        material = json.dumps(
+            {"v": _CACHE_SCHEMA_VERSION, "s": sorted(strategy_ids), "kind": "latest"},
             separators=(",", ":"),
         )
         return hashlib.sha256(material.encode("utf-8")).hexdigest()
@@ -206,6 +252,101 @@ class RecentEntriesService:
             )
         except Exception as exc:  # best-effort cache
             logger.warning("Recent-entries store write skipped for '%s': %s", key[:12], exc)
+
+    def _is_latest_usable(self, built_at: datetime, now_utc: datetime) -> bool:
+        built = (
+            built_at.replace(tzinfo=UTC) if built_at.tzinfo is None else built_at.astimezone(UTC)
+        )
+        now = now_utc.replace(tzinfo=UTC) if now_utc.tzinfo is None else now_utc.astimezone(UTC)
+        age = (now - built).total_seconds()
+        return -_FUTURE_CLOCK_SKEW_SECONDS <= age <= self._max_snapshot_age_seconds
+
+    def _get_ram_latest(self, latest_key: str) -> tuple[datetime, dict[str, Any]] | None:
+        if self._latest_ram_ttl <= 0:
+            return None
+        hit = self._ram_latest.get(latest_key)
+        if hit is None:
+            return None
+        loaded_at, built_at, payload = hit
+        if (time.monotonic() - loaded_at) >= self._latest_ram_ttl:
+            self._ram_latest.pop(latest_key, None)
+            return None
+        self._ram_latest.move_to_end(latest_key)
+        return built_at, payload
+
+    def _set_ram_latest(self, latest_key: str, built_at: datetime, payload: dict[str, Any]) -> None:
+        self._ram_latest[latest_key] = (time.monotonic(), built_at, payload)
+        self._ram_latest.move_to_end(latest_key)
+        while len(self._ram_latest) > self._cache_max_entries:
+            self._ram_latest.popitem(last=False)
+
+    async def _load_persistent_unchecked(
+        self, key: str, *, now_utc: datetime
+    ) -> tuple[datetime, dict[str, Any]] | None:
+        try:
+            blob = await self._store.load_cache(key)
+        except Exception as exc:  # best-effort cache
+            logger.warning("Recent-entries store read failed for '%s': %s", key[:12], exc)
+            return None
+        if blob is None or not self._is_latest_usable(blob.updated_at, now_utc):
+            return None
+        data = blob.payload
+        if data.get("schema_version") != _CACHE_SCHEMA_VERSION:
+            return None
+        payload = data.get("payload")
+        if not isinstance(payload, dict) or not isinstance(payload.get("entries"), list):
+            return None
+        built_at = blob.updated_at
+        built_at_raw = payload.get("built_at")
+        if isinstance(built_at_raw, str):
+            try:
+                parsed = datetime.fromisoformat(built_at_raw)
+                built_at = (
+                    parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed.astimezone(UTC)
+                )
+            except ValueError:
+                built_at = blob.updated_at
+        if not self._is_latest_usable(built_at, now_utc):
+            return None
+        return built_at, payload
+
+    async def _save_persistent_pair(
+        self,
+        dated_key: str,
+        latest_key: str,
+        built_at: datetime,
+        payload: dict[str, Any],
+        *,
+        raise_on_error: bool = False,
+    ) -> None:
+        envelope = {"schema_version": _CACHE_SCHEMA_VERSION, "payload": payload}
+        for key in (dated_key, latest_key):
+            try:
+                await self._store.save_cache(key, envelope, built_at)
+            except Exception as exc:
+                if raise_on_error:
+                    raise
+                logger.warning("Recent-entries store write skipped for '%s': %s", key[:12], exc)
+
+    @staticmethod
+    def _compute_etag(
+        payload: dict[str, Any], strategy_ids: Sequence[str], extras: Sequence[str]
+    ) -> str:
+        material = json.dumps(
+            {
+                "v": _CACHE_SCHEMA_VERSION,
+                "as_of": payload.get("as_of_date"),
+                "built_at": payload.get("built_at"),
+                "s": sorted(strategy_ids),
+                "x": sorted(extras),
+                "scanned": payload.get("scanned_count"),
+                "missing": payload.get("missing_data_count"),
+                "counts": payload.get("counts"),
+            },
+            separators=(",", ":"),
+            sort_keys=True,
+        )
+        return f'"{hashlib.sha256(material.encode("utf-8")).hexdigest()[:24]}"'
 
     # ---- scanning -----------------------------------------------------
     async def _scan(
@@ -297,6 +438,194 @@ class RecentEntriesService:
             entries=entries,  # type: ignore[arg-type]
         ).model_dump()
 
+    async def _scan_extras(
+        self,
+        extras: Sequence[str],
+        strategy_ids: Sequence[str],
+        now_epoch: int,
+        as_of_date: str,
+        *,
+        bypass_cache: bool = False,
+    ) -> tuple[int, int, list[dict[str, Any]]]:
+        sorted_sids = tuple(sorted(strategy_ids))
+        now_mono = time.monotonic()
+        to_scan: list[str] = []
+        scanned = 0
+        missing = 0
+        items: list[dict[str, Any]] = []
+
+        for sym in extras:
+            cache_key = (sym, as_of_date, sorted_sids)
+            if not bypass_cache and self._extra_cache_ttl > 0:
+                hit = self._extra_ram.get(cache_key)
+                if hit is not None and (now_mono - hit[0]) < self._extra_cache_ttl:
+                    self._extra_ram.move_to_end(cache_key)
+                    if hit[1]:
+                        scanned += 1
+                        items.extend(hit[2])
+                    else:
+                        missing += 1
+                    continue
+                if hit is not None:
+                    self._extra_ram.pop(cache_key, None)
+            to_scan.append(sym)
+
+        if to_scan:
+            write_mono = time.monotonic()
+            async for sym, ccy, records in self._scan(to_scan, strategy_ids, now_epoch, as_of_date):
+                cache_key = (sym, as_of_date, sorted_sids)
+                if ccy is None or records is None:
+                    missing += 1
+                    self._extra_ram[cache_key] = (write_mono, False, [])
+                else:
+                    sym_items = self._items_for(sym, ccy, records)
+                    scanned += 1
+                    items.extend(sym_items)
+                    self._extra_ram[cache_key] = (write_mono, True, sym_items)
+                self._extra_ram.move_to_end(cache_key)
+                while len(self._extra_ram) > self._extra_cache_max_entries:
+                    self._extra_ram.popitem(last=False)
+
+        return scanned, missing, items
+
+    async def precompute_curated_entries(
+        self,
+        *,
+        strategy_ids: Sequence[str] | None = None,
+        allow_partial: bool = False,
+    ) -> PrecomputeRecentEntriesResult:
+        """Scan the full curated universe and persist both dated and latest snapshots."""
+        started = time.monotonic()
+        now_utc = self._utc_clock()
+        now_utc = now_utc.replace(tzinfo=UTC) if now_utc.tzinfo is None else now_utc.astimezone(UTC)
+        now_epoch = floor_utc_day(int(now_utc.timestamp())) + DAY_SECONDS - 1
+        as_of_date = (now_utc - timedelta(days=1)).date().isoformat()
+        sids = list(strategy_ids) if strategy_ids else list(STRATEGY_IDS)
+        dated_key = self._cache_key(sids, as_of_date)
+        latest_key = self._latest_cache_key(sids)
+        universe = [spec.symbol for spec in ALL_CURATED_INSTRUMENTS]
+        total = len(universe)
+
+        scanned = 0
+        missing = 0
+        entries: list[dict[str, Any]] = []
+        async for sym, ccy, records in self._scan(universe, sids, now_epoch, as_of_date):
+            if ccy is None or records is None:
+                missing += 1
+            else:
+                scanned += 1
+                entries.extend(self._items_for(sym, ccy, records))
+
+        if not allow_partial and (total == 0 or (scanned / total) < _MIN_VALID_RATIO_TO_CACHE):
+            raise RuntimeError(
+                f"Insufficient valid assets scanned ({scanned}/{total}) to persist "
+                "recent entries snapshot."
+            )
+
+        payload = self._assemble(
+            as_of_date=as_of_date,
+            built_at=now_utc,
+            cached=False,
+            scanned=scanned,
+            missing=missing,
+            total_universe=total,
+            strategy_ids=sids,
+            entries=entries,
+        )
+        await self._save_persistent_pair(
+            dated_key, latest_key, now_utc, payload, raise_on_error=True
+        )
+        self._set_ram(dated_key, now_utc, payload)
+        self._set_ram_latest(latest_key, now_utc, payload)
+        signals_count = sum(1 for item in entries if item.get("entry_kind") == "signal")
+        return PrecomputeRecentEntriesResult(
+            as_of_date=as_of_date,
+            built_at=now_utc,
+            scanned_count=scanned,
+            missing_data_count=missing,
+            total_universe_count=total,
+            entries_count=len(entries),
+            signals_count=signals_count,
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+
+    async def get_snapshot(
+        self,
+        *,
+        strategy_ids: Sequence[str] | None = None,
+        extra_symbols: Sequence[str] = (),
+        refresh: bool = False,
+    ) -> RecentEntriesSnapshotResult | None:
+        """Return the latest precomputed snapshot without scanning the curated universe."""
+        now_utc = self._utc_clock()
+        now_utc = now_utc.replace(tzinfo=UTC) if now_utc.tzinfo is None else now_utc.astimezone(UTC)
+        as_of_date = (now_utc - timedelta(days=1)).date().isoformat()
+        sids = list(strategy_ids) if strategy_ids else list(STRATEGY_IDS)
+        dated_key = self._cache_key(sids, as_of_date)
+        latest_key = self._latest_cache_key(sids)
+
+        base: dict[str, Any] | None = None
+        built_at = now_utc
+        from_ram = False
+
+        if not refresh:
+            ram_hit = self._get_ram_latest(latest_key)
+            if ram_hit is not None and self._is_latest_usable(ram_hit[0], now_utc):
+                built_at, base = ram_hit
+                from_ram = True
+
+        if base is None:
+            lock = self._locks.setdefault(latest_key, asyncio.Lock())
+            async with lock:
+                if not refresh:
+                    ram_hit = self._get_ram_latest(latest_key)
+                    if ram_hit is not None and self._is_latest_usable(ram_hit[0], now_utc):
+                        built_at, base = ram_hit
+                        from_ram = True
+                if base is None:
+                    loaded = await self._load_persistent_unchecked(latest_key, now_utc=now_utc)
+                    if loaded is None:
+                        loaded = await self._load_persistent_unchecked(dated_key, now_utc=now_utc)
+                    if loaded is None:
+                        return None
+                    built_at, base = loaded
+                    self._set_ram_latest(latest_key, built_at, base)
+
+        payload = dict(base)
+        payload["cached"] = True
+        curated_set = {spec.symbol for spec in ALL_CURATED_INSTRUMENTS}
+        extras = [s for s in extra_symbols if s not in curated_set]
+        if extras:
+            base_as_of = str(payload.get("as_of_date") or as_of_date)
+            try:
+                base_dt = datetime.fromisoformat(base_as_of).replace(tzinfo=UTC)
+                now_epoch = floor_utc_day(int(base_dt.timestamp())) + 2 * DAY_SECONDS - 1
+            except ValueError:
+                base_as_of = as_of_date
+                now_epoch = floor_utc_day(int(now_utc.timestamp())) + DAY_SECONDS - 1
+            extra_scanned, extra_missing, extra_items = await self._scan_extras(
+                extras, sids, now_epoch, base_as_of, bypass_cache=refresh
+            )
+            entries = list(payload["entries"]) + extra_items
+            payload = self._assemble(
+                as_of_date=base_as_of,
+                built_at=built_at,
+                cached=True,
+                scanned=int(payload["scanned_count"]) + extra_scanned,
+                missing=int(payload["missing_data_count"]) + extra_missing,
+                total_universe=int(payload["total_universe_count"]) + len(extras),
+                strategy_ids=sids,
+                entries=entries,
+            )
+
+        etag = self._compute_etag(payload, sids, extras)
+        return RecentEntriesSnapshotResult(
+            payload=payload,
+            etag=etag,
+            built_at=built_at,
+            from_ram=from_ram,
+        )
+
     async def stream_recent_entries(
         self, request: RecentEntriesStreamRequest
     ) -> AsyncIterator[bytes]:
@@ -327,6 +656,7 @@ class RecentEntriesService:
         as_of_date = (now_utc - timedelta(days=1)).date().isoformat()
         strategy_ids = list(request.strategy_ids) if request.strategy_ids else list(STRATEGY_IDS)
         key = self._cache_key(strategy_ids, as_of_date)
+        latest_key = self._latest_cache_key(strategy_ids)
         universe = [spec.symbol for spec in ALL_CURATED_INSTRUMENTS]
         curated_set = set(universe)
         extras = [s for s in request.extra_symbols if s not in curated_set]
@@ -403,7 +733,10 @@ class RecentEntriesService:
                 )
                 if total > 0 and (scanned / total) >= _MIN_VALID_RATIO_TO_CACHE:
                     self._set_ram(key, built_at, base)
-                    await self._save_persistent(key, built_at, base)
+                    self._set_ram_latest(latest_key, built_at, base)
+                    await self._save_persistent_pair(
+                        key, latest_key, built_at, base, raise_on_error=False
+                    )
             else:
                 built_at_raw = base.get("built_at")
                 if isinstance(built_at_raw, str):

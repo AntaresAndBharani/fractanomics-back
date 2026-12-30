@@ -83,6 +83,8 @@ class Settings(BaseSettings):
     recent_entries_concurrency: int = 32
     recent_entries_cache_max_entries: int = 16
     recent_entries_refresh_cooldown_seconds: int = 60
+    recent_entries_latest_ram_ttl_seconds: int = 300
+    recent_entries_max_snapshot_age_days: int = 7
     sync_http_timeout_seconds: float = 30.0
     sync_concurrency: int = 6
     sync_request_delay_seconds: float = 0.0
