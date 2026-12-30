@@ -46,9 +46,11 @@ jobs:
 
       - name: Remove Cloud Run preview tag
         if: steps.config.outputs.ready == 'true'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           REGION="${{ vars.GCP_REGION || 'europe-west1' }}"
-          PR_NUM="${{ github.event.pull_request.number }}"
+          PR_NUM="${PR_NUMBER}"
           TAG="pr-${PR_NUM}"
 
           if ! gcloud run services describe "$SERVICE_NAME" --region="$REGION" --project="${{ vars.GCP_PROJECT_ID }}" >/dev/null 2>&1; then
@@ -75,8 +77,9 @@ jobs:
         if: steps.config.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          PR_NUM="${{ github.event.pull_request.number }}"
+          PR_NUM="${PR_NUMBER}"
           COMMENT_ID="$(gh api "repos/${{ github.repository }}/issues/${PR_NUM}/comments" \
             --jq '.[] | select(.body | contains("<!-- fractanomics-pr-preview -->")) | .id' | head -n 1 || true)"
           if [ -n "$COMMENT_ID" ]; then
