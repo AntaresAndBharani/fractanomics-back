@@ -84,13 +84,22 @@ Apply GCP + GitHub setup:
 - **PR Previews:** Once `*-cert` exists, subsequent same-repo PRs automatically deploy a zero-traffic Cloud Run tagged revision (`--tag pr-<number>`) and comment the live HTTPS preview URL on the PR, then remove the tag when the PR closes.
 - **Production Promotion:** Run `.github/workflows/promote-prod.yml` (`Promote Prod`) via `workflow_dispatch` first in `fractanomics-back`, then in `fractanomics-front`. After you approve the `prod` GitHub Environment gate, the exact verified `cert` image digest is promoted with zero rebuild (updating `fractanomics-back-prod`, `fractanomics-back-sync-prod`, and `fractanomics-sync-prod-daily` at `00:15 UTC`).
 
-## 4. Auth & Password Reset Setup
+## 4. Auth & User Setup (CLI-Only Passwords)
 
-Forgot-password needs the auth bucket, Resend secrets and a seeded user. Frontend origins are auto-discovered at deploy time (optional overrides: repo vars `APP_PUBLIC_BASE_URL`, `CORS_ORIGINS`).
+Portal authentication uses username/password with HttpOnly session cookies backed by the private `fractanomics-auth-<project>` GCS bucket. There is no external email service or Secret Manager dependency — passwords are set and reset strictly via operator CLI.
 
-1. Re-run the bootstrap script (creates `fractanomics-auth-<project>` and sets `AUTH_GCS_BUCKET`).
-2. Add Secret Manager versions for `resend-api-key` and `auth-email-from`.
-3. `gh variable set AUTH_SECRETS_ENABLED -R AntaresAndBharani/fractanomics-back --body true`
-4. Redeploy (`deploy-cert.yml`, then `promote-prod.yml`).
-5. Seed users:
-   `AUTH_GCS_BUCKET=<bucket> AUTH_GCS_PREFIX=cert GCS_ACCESS_TOKEN=$(gcloud auth print-access-token) python -m app.cli.seed_user --username <username> --email <email>`
+1. Run the bootstrap script (creates `fractanomics-auth-<project>` and sets `AUTH_GCS_BUCKET`).
+2. Deploy (`deploy-cert.yml`, then `promote-prod.yml`). Frontend origins are auto-discovered at deploy time (optional overrides: repo vars `APP_PUBLIC_BASE_URL`, `CORS_ORIGINS`).
+3. Create a user with an initial password (masked interactive prompt, requires Python 3.12+):
+   ```powershell
+   $env:AUTH_GCS_BUCKET = "fractanomics-auth-<project>"
+   $env:AUTH_GCS_PREFIX = "cert"
+   $env:GCS_ACCESS_TOKEN = (gcloud auth print-access-token)
+   python -m app.cli.seed_user --username <username> --email <email>
+   ```
+4. Reset an existing user's password (also unlocks account and revokes all active sessions):
+   ```powershell
+   python -m app.cli.set_password --username <username_or_email>
+   ```
+   *(For scripted use, pass `--password-stdin` and pipe a single line on stdin — never pass plaintext passwords as CLI arguments.)*
+

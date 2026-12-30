@@ -168,26 +168,26 @@ jobs:
             --min-instances=0
             --max-instances=3
             --set-env-vars="$ENV_VARS"
+            --clear-secrets
             --format=json
           )
           if [ -n "${{ vars.BACK_RUNTIME_SERVICE_ACCOUNT }}" ]; then
             DEPLOY_ARGS+=(--service-account="${{ vars.BACK_RUNTIME_SERVICE_ACCOUNT }}")
           fi
-          if [ "${{ vars.AUTH_SECRETS_ENABLED }}" = "true" ]; then
-            DEPLOY_ARGS+=(--set-secrets="RESEND_API_KEY=resend-api-key:latest,AUTH_EMAIL_FROM=auth-email-from:latest")
-          fi
 
           DEPLOY_JSON="$(gcloud run deploy "$SERVICE_NAME" "${DEPLOY_ARGS[@]}")"
 
-          TARGET_REV="$(gcloud run revisions list \
-            --service="$SERVICE_NAME" \
-            --region="$REGION" \
-            --project="${{ vars.GCP_PROJECT_ID }}" \
-            --format=json \
-            | jq -r --arg img "$IMAGE_REF" '[.[] | select((.spec.containers[0].image // .spec.template.spec.containers[0].image) == $img)] | sort_by(.metadata.creationTimestamp) | .[-1]?.metadata.name // empty')"
-
+          TARGET_REV="$(printf '%s' "$DEPLOY_JSON" | jq -r '.status.latestCreatedRevisionName // empty')"
           if [ -z "$TARGET_REV" ]; then
-            TARGET_REV="$(printf '%s' "$DEPLOY_JSON" | jq -r '.status.latestReadyRevisionName // .status.latestCreatedRevisionName // empty')"
+            TARGET_REV="$(gcloud run revisions list \
+              --service="$SERVICE_NAME" \
+              --region="$REGION" \
+              --project="${{ vars.GCP_PROJECT_ID }}" \
+              --format=json \
+              | jq -r --arg img "$IMAGE_REF" '[.[] | select((.spec.containers[0].image // .spec.template.spec.containers[0].image) == $img)] | sort_by(.metadata.creationTimestamp) | .[-1]?.metadata.name // empty')"
+          fi
+          if [ -z "$TARGET_REV" ]; then
+            TARGET_REV="$(printf '%s' "$DEPLOY_JSON" | jq -r '.status.latestReadyRevisionName // empty')"
           fi
           if [ -z "$TARGET_REV" ]; then
             echo "Error: Could not determine deployed Cloud Run revision for ${SERVICE_NAME}." >&2
@@ -226,7 +226,6 @@ jobs:
           echo "Cert health/auth-gate smoke test failed for ${URL}" >&2
           exit 1
 
-
       - name: Smoke test CSRF origin allow-list
         run: |
           URL="${{ steps.deploy.outputs.url }}"
@@ -244,7 +243,12 @@ jobs:
             GOOD_CODE="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "${URL}/api/v1/auth/login" \
               -H 'Content-Type: application/json' -H "Origin: ${FRONT_URL}" \
               -d '{"username":"smoke_nonexistent_user","password":"SmokeInvalidPassword123"}' || true)"
-            if [ "$GOOD_CODE" != "401" ] && [ "$GOOD_CODE" != "503" ] && [ "$GOOD_CODE" != "429" ]; then
+            if [ -n "${{ vars.AUTH_GCS_BUCKET }}" ]; then
+              if [ "$GOOD_CODE" != "401" ] && [ "$GOOD_CODE" != "429" ]; then
+                echo "Frontend origin ${FRONT_URL} expected 401/429 from login (AUTH_GCS_BUCKET set), got ${GOOD_CODE}" >&2
+                exit 1
+              fi
+            elif [ "$GOOD_CODE" != "401" ] && [ "$GOOD_CODE" != "503" ] && [ "$GOOD_CODE" != "429" ]; then
               echo "Frontend origin ${FRONT_URL} expected 401/503/429 from login, got ${GOOD_CODE}" >&2
               exit 1
             fi

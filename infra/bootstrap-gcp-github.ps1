@@ -167,7 +167,6 @@ try {
             "artifactregistry.googleapis.com",
             "storage.googleapis.com",
             "cloudscheduler.googleapis.com",
-            "secretmanager.googleapis.com",
             "iam.googleapis.com",
             "iamcredentials.googleapis.com",
             "cloudresourcemanager.googleapis.com",
@@ -363,26 +362,6 @@ try {
             "--condition=None",
             "--project=$Project"
         ) -QuietOutput | Out-Null
-
-        Write-Host "==> [GCP] Ensuring Secret Manager placeholders for transactional email credentials..."
-        foreach ($secretName in @("resend-api-key", "auth-email-from")) {
-            $secretExists = Test-ExternalExists -Command "gcloud" -Arguments @(
-                "secrets", "describe", $secretName, "--project=$Project"
-            )
-            if (-not $secretExists) {
-                Invoke-External -Command "gcloud" -Arguments @(
-                    "secrets", "create", $secretName,
-                    "--replication-policy=automatic",
-                    "--project=$Project"
-                ) | Out-Null
-            }
-            Invoke-External -Command "gcloud" -Arguments @(
-                "secrets", "add-iam-policy-binding", $secretName,
-                "--member=serviceAccount:$RuntimeSaEmail",
-                "--role=roles/secretmanager.secretAccessor",
-                "--project=$Project"
-            ) -QuietOutput | Out-Null
-        }
 
         Write-Host "==> [GCP] Ensuring daily history sync service account '$SyncSaEmail'..."
         $syncSaExists = Test-ExternalExists -Command "gcloud" -Arguments @(

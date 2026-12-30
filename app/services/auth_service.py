@@ -6,9 +6,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from urllib.parse import quote
 
-from app.auth.mailer import AuthMailer, MailerError
 from app.auth.security import (
     PasswordPolicyError,
     generate_opaque_token,
@@ -23,7 +21,6 @@ from app.auth.security import (
 from app.storage.auth_store import (
     AuthConflictError,
     AuthStore,
-    ResetTokenRecord,
     SessionRecord,
     UserRecord,
 )
@@ -45,12 +42,12 @@ class AccountLockedError(Exception):
         self.retry_after_seconds = max(1, retry_after_seconds)
 
 
-class InvalidResetTokenError(Exception):
-    """Raised when a password reset token is invalid, expired, or already used."""
-
-
 class UserAlreadyExistsError(Exception):
     """Raised when attempting to seed a user with an existing username or email."""
+
+
+class UserNotFoundError(Exception):
+    """Raised when an operator targets a nonexistent user account."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,33 +67,23 @@ class LoginResult:
 
 
 class AuthService:
-    """High-level authentication, session, lockout, and reset-link service."""
+    """High-level authentication, session, lockout, and CLI password management service."""
 
     def __init__(
         self,
         *,
         store: AuthStore,
-        mailer: AuthMailer,
-        public_base_url: str = "",
         session_ttl_seconds: int = 86_400,
         remember_ttl_seconds: int = 2_592_000,
-        reset_ttl_seconds: int = 1_800,
         max_failed_attempts: int = 5,
         lockout_seconds: int = 900,
-        reset_cooldown_seconds: int = 60,
-        reset_max_per_hour: int = 5,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._store = store
-        self._mailer = mailer
-        self._public_base_url = public_base_url.strip().rstrip("/")
         self._session_ttl_seconds = max(60, session_ttl_seconds)
         self._remember_ttl_seconds = max(self._session_ttl_seconds, remember_ttl_seconds)
-        self._reset_ttl_seconds = max(60, reset_ttl_seconds)
         self._max_failed_attempts = max(1, max_failed_attempts)
         self._lockout_seconds = max(60, lockout_seconds)
-        self._reset_cooldown_seconds = max(1, reset_cooldown_seconds)
-        self._reset_max_per_hour = max(1, reset_max_per_hour)
         self._clock = clock or (lambda: datetime.now(UTC))
 
     def _now(self) -> datetime:
@@ -294,208 +281,6 @@ class AuthService:
                 continue
         raise AuthConflictError("Failed to revoke sessions due to concurrent updates.")
 
-    def _build_reset_url(self, raw_token: str, fallback_origin: str) -> str:
-        base = (self._public_base_url or fallback_origin.strip().rstrip("/")).rstrip("/")
-        if not base:
-            return f"/reset-password?token={quote(raw_token, safe='')}"
-        return f"{base}/reset-password?token={quote(raw_token, safe='')}"
-
-    def has_configured_mailer(self) -> bool:
-        from app.auth.mailer import NullMailer
-
-        return not isinstance(self._mailer, NullMailer)
-
-    async def request_password_reset(
-        self,
-        *,
-        identifier: str,
-        fallback_origin: str = "",
-    ) -> None:
-        """Non-enumerating reset-link request. Silently skips missing/throttled/failed delivery."""
-        user_id = await self._lookup_user_id(identifier)
-        if user_id is None:
-            return
-
-        now = self._now()
-        expires_at = now + timedelta(seconds=self._reset_ttl_seconds)
-
-        raw_token = ""
-        token_hash = ""
-        prev_active_hash: str | None = None
-        prev_reset_requests: list[datetime] = []
-        target_user: UserRecord | None = None
-        for _ in range(_MAX_CAS_RETRIES):
-            loaded = await self._store.get_user_by_id(user_id)
-            if loaded is None:
-                return
-            user = loaded.record
-            one_hour_ago = now - timedelta(hours=1)
-            recent = [ts for ts in user.reset_requests if ts > one_hour_ago]
-            if recent:
-                latest = max(recent)
-                if (now - latest).total_seconds() < self._reset_cooldown_seconds:
-                    logger.info("Password reset suppressed by cooldown for user_id=%s", user_id)
-                    return
-            if len(recent) >= self._reset_max_per_hour:
-                logger.info("Password reset suppressed by hourly cap for user_id=%s", user_id)
-                return
-
-            # Mint a fresh token per CAS attempt so retrying after AuthConflictError never
-            # collides with an expected_version="0" write from a previous attempt.
-            raw_token = generate_opaque_token()
-            token_hash = hash_token(raw_token)
-            reset_record = ResetTokenRecord(
-                token_hash=token_hash,
-                user_id=user.user_id,
-                created_at=now,
-                expires_at=expires_at,
-            )
-            await self._store.save_reset_token(reset_record, expected_version="0")
-            updated = user.model_copy(
-                update={
-                    "active_reset_token_hash": token_hash,
-                    "reset_requests": [*recent, now],
-                    "updated_at": now,
-                }
-            )
-            try:
-                saved = await self._store.save_user(updated, expected_version=loaded.version)
-                prev_active_hash = user.active_reset_token_hash
-                prev_reset_requests = list(recent)
-                target_user = saved.record
-                break
-            except AuthConflictError:
-                continue
-
-        if target_user is None:
-            return
-
-        reset_url = self._build_reset_url(raw_token, fallback_origin=fallback_origin)
-        expires_minutes = max(1, self._reset_ttl_seconds // 60)
-        try:
-            await self._mailer.send_password_reset(
-                to_email=target_user.email,
-                username=target_user.display_username,
-                reset_url=reset_url,
-                expires_minutes=expires_minutes,
-            )
-        except MailerError as exc:
-            # Never surface per-account delivery failures as 503 (prevents account enumeration).
-            # Best-effort revert so a transient mail outage does not burn quota or prior links.
-            logger.warning("Failed sending password reset email for user_id=%s: %s", user_id, exc)
-            try:
-                current = await self._store.get_user_by_id(user_id)
-                if current is not None and current.record.active_reset_token_hash == token_hash:
-                    reverted = current.record.model_copy(
-                        update={
-                            "active_reset_token_hash": prev_active_hash,
-                            "reset_requests": prev_reset_requests,
-                            "updated_at": self._now(),
-                        }
-                    )
-                    await self._store.save_user(reverted, expected_version=current.version)
-            except Exception as revert_exc:  # pragma: no cover - best-effort compensation
-                logger.warning(
-                    "Failed reverting reset state for user_id=%s: %s", user_id, revert_exc
-                )
-
-    async def _release_reset_token_best_effort(
-        self,
-        *,
-        token_hash: str,
-        consumed_version: str,
-        original_record: ResetTokenRecord,
-    ) -> None:
-        try:
-            await self._store.save_reset_token(
-                original_record.model_copy(update={"consumed_at": None}),
-                expected_version=consumed_version,
-            )
-        except Exception as exc:  # pragma: no cover - best-effort compensation
-            logger.warning("Failed releasing reset token %s: %s", token_hash[:12], exc)
-
-    async def confirm_password_reset(self, *, raw_token: str, new_password: str) -> None:
-        validate_password_policy(new_password)
-        cleaned_token = raw_token.strip()
-        if len(cleaned_token) < 16:
-            raise InvalidResetTokenError("This reset link is invalid or has expired.")
-
-        token_hash = hash_token(cleaned_token)
-        token_loaded = await self._store.get_reset_token(token_hash)
-        if token_loaded is None:
-            raise InvalidResetTokenError("This reset link is invalid or has expired.")
-
-        reset_record = token_loaded.record
-        now = self._now()
-        if reset_record.consumed_at is not None or reset_record.expires_at <= now:
-            raise InvalidResetTokenError("This reset link has expired or was already used.")
-
-        user_loaded = await self._store.get_user_by_id(reset_record.user_id)
-        if user_loaded is None:
-            raise InvalidResetTokenError("This reset link is invalid or has expired.")
-        user = user_loaded.record
-        if user.active_reset_token_hash != token_hash:
-            raise InvalidResetTokenError("This reset link has expired or was already used.")
-
-        # Compute Argon2id hash before consuming the single-use token so hashing errors
-        # cannot burn the user's link.
-        new_hash = hash_password(new_password)
-
-        consumed = reset_record.model_copy(update={"consumed_at": now})
-        try:
-            consumed_saved = await self._store.save_reset_token(
-                consumed, expected_version=token_loaded.version
-            )
-        except AuthConflictError as exc:
-            raise InvalidResetTokenError(
-                "This reset link has expired or was already used."
-            ) from exc
-
-        for _ in range(_MAX_CAS_RETRIES):
-            try:
-                current = await self._store.get_user_by_id(reset_record.user_id)
-            except Exception:
-                await self._release_reset_token_best_effort(
-                    token_hash=token_hash,
-                    consumed_version=consumed_saved.version,
-                    original_record=reset_record,
-                )
-                raise
-            if current is None:
-                raise InvalidResetTokenError("This reset link is invalid or has expired.")
-            if current.record.active_reset_token_hash != token_hash:
-                # A newer reset or password change won the race.
-                raise InvalidResetTokenError("This reset link has expired or was already used.")
-            updated = current.record.model_copy(
-                update={
-                    "password_hash": new_hash,
-                    "active_reset_token_hash": None,
-                    "failed_login_attempts": 0,
-                    "locked_until": None,
-                    "session_version": current.record.session_version + 1,
-                    "updated_at": now,
-                }
-            )
-            try:
-                await self._store.save_user(updated, expected_version=current.version)
-                return
-            except AuthConflictError:
-                continue
-            except Exception:
-                await self._release_reset_token_best_effort(
-                    token_hash=token_hash,
-                    consumed_version=consumed_saved.version,
-                    original_record=reset_record,
-                )
-                raise
-
-        await self._release_reset_token_best_effort(
-            token_hash=token_hash,
-            consumed_version=consumed_saved.version,
-            original_record=reset_record,
-        )
-        raise AuthConflictError("Concurrent update while completing password reset.")
-
     async def change_password(
         self,
         *,
@@ -525,7 +310,6 @@ class AuthService:
             candidate = current.record.model_copy(
                 update={
                     "password_hash": new_hash,
-                    "active_reset_token_hash": None,
                     "failed_login_attempts": 0,
                     "locked_until": None,
                     "session_version": current.record.session_version + 1,
@@ -559,16 +343,53 @@ class AuthService:
             max_age_seconds=ttl,
         )
 
-    async def seed_user(self, *, username: str, email: str) -> UserRecord:
-        """Create an account idempotently with an unusable random initial password hash."""
+    async def set_password(self, *, identifier: str, new_password: str) -> UserRecord:
+        """Operator CLI helper: set a user's password, unlock account, and revoke all sessions."""
+        validate_password_policy(new_password)
+        user_id = await self._lookup_user_id(identifier)
+        if user_id is None:
+            raise UserNotFoundError(f"User '{identifier.strip()}' not found.")
+
+        now = self._now()
+        new_hash = hash_password(new_password)
+        for _ in range(_MAX_CAS_RETRIES):
+            loaded = await self._store.get_user_by_id(user_id)
+            if loaded is None:
+                raise UserNotFoundError(f"User '{identifier.strip()}' not found.")
+            updated = loaded.record.model_copy(
+                update={
+                    "password_hash": new_hash,
+                    "session_version": loaded.record.session_version + 1,
+                    "failed_login_attempts": 0,
+                    "locked_until": None,
+                    "updated_at": now,
+                }
+            )
+            try:
+                saved = await self._store.save_user(updated, expected_version=loaded.version)
+                return saved.record
+            except AuthConflictError:
+                continue
+        raise AuthConflictError("Concurrent update while setting password.")
+
+    async def seed_user(
+        self, *, username: str, email: str, password: str | None = None
+    ) -> UserRecord:
+        """Create an account idempotently with an optional initial password."""
         display_username = username.strip()
         canonical_username = normalize_username(display_username)
         canonical_email = normalize_email(email)
+        if password is not None:
+            validate_password_policy(password)
 
         existing_by_user = await self._store.get_user_id_by_username(canonical_username)
         if existing_by_user is not None:
             loaded = await self._store.get_user_by_id(existing_by_user)
             if loaded is not None:
+                if password is not None:
+                    return await self.set_password(
+                        identifier=canonical_username, new_password=password
+                    )
                 return loaded.record
 
         existing_by_email = await self._store.get_user_id_by_email(canonical_email)
@@ -579,18 +400,18 @@ class AuthService:
 
         now = self._now()
         user_id = f"usr_{uuid.uuid4().hex}"
-        unusable_hash = hash_password(secrets.token_urlsafe(48))
+        password_hash = hash_password(
+            password if password is not None else secrets.token_urlsafe(48)
+        )
         user = UserRecord(
             user_id=user_id,
             username=canonical_username,
             display_username=display_username,
             email=canonical_email,
-            password_hash=unusable_hash,
+            password_hash=password_hash,
             session_version=1,
             failed_login_attempts=0,
             locked_until=None,
-            reset_requests=[],
-            active_reset_token_hash=None,
             created_at=now,
             updated_at=now,
         )

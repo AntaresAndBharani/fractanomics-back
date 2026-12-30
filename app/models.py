@@ -695,23 +695,6 @@ class AuthLoginRequest(BaseModel):
     remember_me: bool = False
 
 
-class AuthForgotPasswordRequest(BaseModel):
-    """Forgot-password request accepting username or email."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    identifier: str = Field(min_length=1, max_length=254)
-
-
-class AuthResetPasswordRequest(BaseModel):
-    """Single-use password reset token confirmation payload."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    token: str = Field(min_length=16, max_length=256)
-    new_password: str = Field(min_length=1, max_length=128)
-
-
 class AuthChangePasswordRequest(BaseModel):
     """Authenticated password update payload."""
 
