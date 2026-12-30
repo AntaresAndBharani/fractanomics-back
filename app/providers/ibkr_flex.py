@@ -1,0 +1,646 @@
+from __future__ import annotations
+
+import asyncio
+import logging
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
+from datetime import datetime
+
+import httpx
+from defusedxml import DefusedXmlException
+from defusedxml import ElementTree as SafeET
+
+logger = logging.getLogger(__name__)
+
+_DEFAULT_USER_AGENT = "Fractanomics/1.0"
+_RETRYABLE_ERROR_CODES = frozenset({"1019"})
+
+
+class IbkrFlexError(Exception):
+    """Structured error raised by the IBKR Flex Web Service v3 client or XML parser."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        code: str = "IBKR_FLEX_ERROR",
+        status_code: int = 502,
+        ibkr_error_code: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.message = message
+        self.code = code
+        self.status_code = status_code
+        self.ibkr_error_code = ibkr_error_code
+
+
+class IbkrXmlParseError(IbkrFlexError):
+    """Raised when uploaded or downloaded Flex XML is malformed or unsafe."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="IBKR_XML_INVALID", status_code=400)
+
+
+def _map_ibkr_error(error_code: str, error_message: str) -> IbkrFlexError:
+    cleaned_code = error_code.strip()
+    cleaned_msg = error_message.strip() or "IBKR returned an error."
+    if cleaned_code in {"1012", "1011", "1010", "1003"}:
+        return IbkrFlexError(
+            "IBKR Flex token is expired or invalid. Generate a new token in IBKR Client Portal.",
+            code="IBKR_TOKEN_INVALID",
+            status_code=400,
+            ibkr_error_code=cleaned_code,
+        )
+    if cleaned_code in {"1014", "1015"}:
+        return IbkrFlexError(
+            "IBKR Flex Query ID is invalid or not accessible with this token.",
+            code="IBKR_QUERY_INVALID",
+            status_code=400,
+            ibkr_error_code=cleaned_code,
+        )
+    if cleaned_code == "1018":
+        return IbkrFlexError(
+            "IBKR Flex Web Service rate limit reached. Please wait a minute and retry.",
+            code="IBKR_RATE_LIMITED",
+            status_code=429,
+            ibkr_error_code=cleaned_code,
+        )
+    if cleaned_code == "1019":
+        return IbkrFlexError(
+            "IBKR is still generating your statement. Please retry in a moment.",
+            code="IBKR_STATEMENT_TIMEOUT",
+            status_code=504,
+            ibkr_error_code=cleaned_code,
+        )
+    if cleaned_code == "1020":
+        return IbkrFlexError(
+            "IBKR rejected the Flex request as invalid. Verify your Query ID and XML format.",
+            code="IBKR_REQUEST_INVALID",
+            status_code=400,
+            ibkr_error_code=cleaned_code,
+        )
+    return IbkrFlexError(
+        f"IBKR Flex Web Service error ({cleaned_code}): {cleaned_msg}",
+        code="IBKR_FLEX_ERROR",
+        status_code=502,
+        ibkr_error_code=cleaned_code,
+    )
+
+
+def _safe_float(raw: str | None, default: float = 0.0) -> float:
+    if raw is None:
+        return default
+    text = raw.strip().replace(",", "")
+    if not text or text in {"-", "N/A"}:
+        return default
+    try:
+        value = float(text)
+    except ValueError:
+        return default
+    if value != value or value in {float("inf"), float("-inf")}:
+        return default
+    return value
+
+
+def _normalize_ibkr_date(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    text = raw.strip()
+    if not text:
+        return None
+    date_part = text.split(";")[0].split("T")[0].split(" ")[0].strip()
+    if len(date_part) == 8 and date_part.isdigit():
+        return f"{date_part[0:4]}-{date_part[4:6]}-{date_part[6:8]}"
+    if len(date_part) >= 10 and date_part[4] == "-" and date_part[7] == "-":
+        return date_part[:10]
+    try:
+        return datetime.fromisoformat(date_part).date().isoformat()
+    except ValueError:
+        return None
+
+
+def _normalize_ibkr_datetime(raw: str | None) -> str:
+    if not raw:
+        return ""
+    text = raw.strip()
+    if not text:
+        return ""
+    if ";" in text:
+        d_part, t_part = text.split(";", 1)
+        norm_date = _normalize_ibkr_date(d_part) or d_part
+        t_clean = t_part.strip()
+        if len(t_clean) == 6 and t_clean.isdigit():
+            return f"{norm_date} {t_clean[0:2]}:{t_clean[2:4]}:{t_clean[4:6]}"
+        return f"{norm_date} {t_clean}"
+    return _normalize_ibkr_date(text) or text
+
+
+def _child_text(elem: ET.Element, tag: str) -> str:
+    child = elem.find(tag)
+    return (child.text or "").strip() if child is not None else ""
+
+
+@dataclass(slots=True)
+class RawIbkrPosition:
+    account_id: str
+    symbol: str
+    description: str
+    asset_category: str
+    listing_exchange: str
+    isin: str
+    conid: str
+    currency: str
+    quantity: float
+    multiplier: float
+    avg_cost: float
+    eod_price: float
+    position_value_native: float
+    position_value_base: float
+    cost_basis_base: float
+    unrealized_pnl_base: float
+    unrealized_pnl_pct: float
+    fx_rate_to_base: float
+    report_date: str | None
+
+
+@dataclass(slots=True)
+class RawIbkrTrade:
+    trade_id: str
+    account_id: str
+    trade_date: str
+    date_time: str
+    symbol: str
+    description: str
+    asset_category: str
+    listing_exchange: str
+    isin: str
+    side: str
+    quantity: float
+    trade_price: float
+    proceeds: float
+    commission: float
+    currency: str
+    realized_pnl_base: float
+    fx_rate_to_base: float
+
+
+@dataclass(slots=True)
+class RawIbkrCashBalance:
+    account_id: str
+    currency: str
+    ending_cash: float
+    fx_rate_to_base: float
+    base_value: float
+    interest_ytd: float
+    dividends_ytd: float
+
+
+@dataclass(slots=True)
+class RawIbkrCashFlow:
+    transaction_id: str
+    account_id: str
+    date: str
+    flow_type: str
+    symbol: str | None
+    listing_exchange: str
+    isin: str
+    description: str
+    currency: str
+    gross_amount: float
+    withholding_tax: float
+    net_amount_base: float
+    fx_rate_to_base: float
+
+
+@dataclass(slots=True)
+class RawIbkrNavPoint:
+    date: str
+    total_base: float
+    cash_base: float
+    stock_base: float
+
+
+@dataclass(slots=True)
+class RawIbkrAccount:
+    account_id: str
+    account_alias: str = ""
+    base_currency: str = "USD"
+    report_date: str | None = None
+    positions: list[RawIbkrPosition] = field(default_factory=list)
+    trades: list[RawIbkrTrade] = field(default_factory=list)
+    cash_balances: list[RawIbkrCashBalance] = field(default_factory=list)
+    cash_flows: list[RawIbkrCashFlow] = field(default_factory=list)
+    nav_history: list[RawIbkrNavPoint] = field(default_factory=list)
+
+
+@dataclass(slots=True)
+class IbkrParsedStatement:
+    statement_from: str | None
+    statement_to: str | None
+    accounts: list[RawIbkrAccount]
+
+
+def _parse_xml_root(raw_xml: bytes) -> ET.Element:
+    if not raw_xml or not raw_xml.strip():
+        raise IbkrXmlParseError("IBKR Flex XML payload is empty.")
+    try:
+        elem: ET.Element = SafeET.fromstring(raw_xml)
+        return elem
+    except DefusedXmlException as exc:
+        raise IbkrXmlParseError("IBKR Flex XML contains disallowed entities or markup.") from exc
+    except ET.ParseError as exc:
+        raise IbkrXmlParseError(f"Invalid IBKR Flex XML format: {exc}") from exc
+
+
+def _parse_flex_error_envelope(root: ET.Element) -> tuple[str, str] | None:
+    if root.tag == "FlexStatementResponse":
+        status = _child_text(root, "Status")
+        if status.lower() != "success":
+            return _child_text(root, "ErrorCode") or "UNKNOWN", _child_text(root, "ErrorMessage")
+    return None
+
+
+def parse_flex_xml(raw_xml: bytes) -> IbkrParsedStatement:
+    """Safely parse an IBKR Activity Flex XML payload into normalized raw account records."""
+    root = _parse_xml_root(raw_xml)
+    error = _parse_flex_error_envelope(root)
+    if error is not None:
+        raise _map_ibkr_error(error[0], error[1])
+
+    if root.tag != "FlexQueryResponse":
+        raise IbkrXmlParseError(
+            "Expected <FlexQueryResponse> root element. "
+            "Export an Activity Flex Query in XML format."
+        )
+
+    statements = root.findall(".//FlexStatement")
+    if not statements:
+        raise IbkrXmlParseError("No <FlexStatement> entries found in the provided Flex XML.")
+
+    accounts: list[RawIbkrAccount] = []
+    global_from: str | None = None
+    global_to: str | None = None
+
+    for stmt in statements:
+        account_id = (stmt.attrib.get("accountId") or "").strip() or "UNKNOWN"
+        stmt_from = _normalize_ibkr_date(stmt.attrib.get("fromDate"))
+        stmt_to = _normalize_ibkr_date(stmt.attrib.get("toDate"))
+        if stmt_from and (global_from is None or stmt_from < global_from):
+            global_from = stmt_from
+        if stmt_to and (global_to is None or stmt_to > global_to):
+            global_to = stmt_to
+
+        acct_info = stmt.find("AccountInformation")
+        base_currency = "USD"
+        account_alias = ""
+        if acct_info is not None:
+            base_currency = (acct_info.attrib.get("currency") or "USD").strip().upper()
+            account_alias = (acct_info.attrib.get("acctAlias") or "").strip()
+
+        raw_acct = RawIbkrAccount(
+            account_id=account_id,
+            account_alias=account_alias,
+            base_currency=base_currency,
+            report_date=stmt_to,
+        )
+
+        # OpenPositions: prefer SUMMARY rows when both SUMMARY and LOT are present
+        # so positions are never double-counted.
+        pos_elems = stmt.findall("./OpenPositions/OpenPosition")
+        has_summary_pos = any(
+            (el.attrib.get("levelOfDetail") or "").strip().upper() == "SUMMARY" for el in pos_elems
+        )
+        for el in pos_elems:
+            lod = (el.attrib.get("levelOfDetail") or "").strip().upper()
+            if has_summary_pos and lod and lod != "SUMMARY":
+                continue
+            symbol = (el.attrib.get("symbol") or "").strip()
+            if not symbol:
+                continue
+            qty = _safe_float(el.attrib.get("position"))
+            if qty == 0.0:
+                continue
+            mult = _safe_float(el.attrib.get("multiplier"), default=1.0) or 1.0
+            fx = _safe_float(el.attrib.get("fxRateToBase"), default=1.0) or 1.0
+            avg_cost = _safe_float(el.attrib.get("costBasisPrice"))
+            mark = _safe_float(el.attrib.get("markPrice"))
+            pos_val_native = _safe_float(el.attrib.get("positionValue"), qty * mult * mark)
+            pos_val_base = pos_val_native * fx
+            cost_money_native = _safe_float(el.attrib.get("costBasisMoney"), qty * mult * avg_cost)
+            cost_basis_base = cost_money_native * fx
+            unreal_base = _safe_float(el.attrib.get("fifoPnlUnrealized")) * fx
+            if el.attrib.get("fifoPnlUnrealized") is None:
+                unreal_base = pos_val_base - cost_basis_base
+            unreal_pct = (
+                (unreal_base / abs(cost_basis_base)) * 100.0 if abs(cost_basis_base) > 1e-9 else 0.0
+            )
+            rep_date = _normalize_ibkr_date(el.attrib.get("reportDate")) or stmt_to
+            if rep_date and (raw_acct.report_date is None or rep_date > raw_acct.report_date):
+                raw_acct.report_date = rep_date
+            raw_acct.positions.append(
+                RawIbkrPosition(
+                    account_id=account_id,
+                    symbol=symbol,
+                    description=(el.attrib.get("description") or "").strip(),
+                    asset_category=(el.attrib.get("assetCategory") or "").strip().upper(),
+                    listing_exchange=(el.attrib.get("listingExchange") or "").strip().upper(),
+                    isin=(el.attrib.get("isin") or "").strip().upper(),
+                    conid=(el.attrib.get("conid") or "").strip(),
+                    currency=(el.attrib.get("currency") or base_currency).strip().upper(),
+                    quantity=qty,
+                    multiplier=mult,
+                    avg_cost=avg_cost,
+                    eod_price=mark,
+                    position_value_native=pos_val_native,
+                    position_value_base=pos_val_base,
+                    cost_basis_base=cost_basis_base,
+                    unrealized_pnl_base=unreal_base,
+                    unrealized_pnl_pct=unreal_pct,
+                    fx_rate_to_base=fx,
+                    report_date=rep_date,
+                )
+            )
+
+        # Trades: prefer EXECUTION rows if present to avoid double-counting ORDER/SYMBOL_SUMMARY.
+        trade_elems = stmt.findall("./Trades/Trade")
+        has_exec = any(
+            (el.attrib.get("levelOfDetail") or "").strip().upper() == "EXECUTION"
+            for el in trade_elems
+        )
+        for idx, el in enumerate(trade_elems):
+            lod = (el.attrib.get("levelOfDetail") or "").strip().upper()
+            if has_exec and lod and lod != "EXECUTION":
+                continue
+            if not has_exec and lod in {"SYMBOL_SUMMARY", "ASSET_SUMMARY", "SUBTOTAL", "TOTAL"}:
+                continue
+            symbol = (el.attrib.get("symbol") or "").strip()
+            if not symbol:
+                continue
+            side_raw = (el.attrib.get("buySell") or "").strip().upper()
+            side = (
+                "BUY"
+                if side_raw.startswith("BUY")
+                else "SELL"
+                if side_raw.startswith("SELL")
+                else "OTHER"
+            )
+            fx = _safe_float(el.attrib.get("fxRateToBase"), default=1.0) or 1.0
+            realized_native = _safe_float(el.attrib.get("fifoPnlRealized"))
+            trade_date = _normalize_ibkr_date(el.attrib.get("tradeDate")) or stmt_to or ""
+            date_time = _normalize_ibkr_datetime(el.attrib.get("dateTime")) or trade_date
+            trade_id = (
+                (el.attrib.get("tradeID") or "").strip()
+                or (el.attrib.get("ibExecID") or "").strip()
+                or f"{account_id}-{trade_date}-{idx}"
+            )
+            raw_acct.trades.append(
+                RawIbkrTrade(
+                    trade_id=trade_id,
+                    account_id=account_id,
+                    trade_date=trade_date,
+                    date_time=date_time,
+                    symbol=symbol,
+                    description=(el.attrib.get("description") or "").strip(),
+                    asset_category=(el.attrib.get("assetCategory") or "").strip().upper(),
+                    listing_exchange=(el.attrib.get("listingExchange") or "").strip().upper(),
+                    isin=(el.attrib.get("isin") or "").strip().upper(),
+                    side=side,
+                    quantity=abs(_safe_float(el.attrib.get("quantity"))),
+                    trade_price=_safe_float(el.attrib.get("tradePrice")),
+                    proceeds=_safe_float(el.attrib.get("proceeds")),
+                    commission=_safe_float(el.attrib.get("ibCommission")),
+                    currency=(el.attrib.get("currency") or base_currency).strip().upper(),
+                    realized_pnl_base=realized_native * fx,
+                    fx_rate_to_base=fx,
+                )
+            )
+        raw_acct.trades.sort(key=lambda t: (t.date_time, t.trade_id), reverse=True)
+
+        # CashReport: exclude BASE_SUMMARY from per-currency breakdown.
+        for el in stmt.findall("./CashReport/CashReportCurrency"):
+            currency = (el.attrib.get("currency") or "").strip().upper()
+            if not currency or currency == "BASE_SUMMARY":
+                continue
+            ending_cash = _safe_float(el.attrib.get("endingCash"))
+            fx = _safe_float(el.attrib.get("fxRateToBase"))
+            if fx <= 0.0:
+                fx = 1.0 if currency == base_currency else 1.0
+            base_val = (
+                _safe_float(el.attrib.get("endingCashSec"))
+                if currency == base_currency and el.attrib.get("endingCash") is None
+                else ending_cash * fx
+            )
+            interest_ytd = _safe_float(el.attrib.get("brokerInterestYTD")) or _safe_float(
+                el.attrib.get("brokerInterest")
+            )
+            dividends_ytd = _safe_float(el.attrib.get("dividendsYTD")) or _safe_float(
+                el.attrib.get("dividends")
+            )
+            raw_acct.cash_balances.append(
+                RawIbkrCashBalance(
+                    account_id=account_id,
+                    currency=currency,
+                    ending_cash=ending_cash,
+                    fx_rate_to_base=fx,
+                    base_value=base_val,
+                    interest_ytd=interest_ytd,
+                    dividends_ytd=dividends_ytd,
+                )
+            )
+        raw_acct.cash_balances.sort(key=lambda c: abs(c.base_value), reverse=True)
+
+        # CashTransactions (dividends, withholding tax, deposits, withdrawals, interest).
+        tx_elems = stmt.findall("./CashTransactions/CashTransaction")
+        has_tx_detail = any(
+            (el.attrib.get("levelOfDetail") or "").strip().upper() == "DETAIL" for el in tx_elems
+        )
+        for idx, el in enumerate(tx_elems):
+            lod = (el.attrib.get("levelOfDetail") or "").strip().upper()
+            if has_tx_detail and lod and lod != "DETAIL":
+                continue
+            if not has_tx_detail and lod == "SUMMARY":
+                continue
+            amount = _safe_float(el.attrib.get("amount"))
+            currency = (el.attrib.get("currency") or base_currency).strip().upper()
+            fx = _safe_float(el.attrib.get("fxRateToBase"), default=1.0) or 1.0
+            tx_date = (
+                _normalize_ibkr_date(el.attrib.get("reportDate"))
+                or _normalize_ibkr_date(el.attrib.get("dateTime"))
+                or stmt_to
+                or ""
+            )
+            flow_type = (el.attrib.get("type") or "Other").strip()
+            sym = (el.attrib.get("symbol") or "").strip() or None
+            tx_id = (el.attrib.get("transactionID") or "").strip() or f"{account_id}-tx-{idx}"
+            is_tax = "tax" in flow_type.lower()
+            raw_acct.cash_flows.append(
+                RawIbkrCashFlow(
+                    transaction_id=tx_id,
+                    account_id=account_id,
+                    date=tx_date,
+                    flow_type=flow_type,
+                    symbol=sym,
+                    listing_exchange=(el.attrib.get("listingExchange") or "").strip().upper(),
+                    isin=(el.attrib.get("isin") or "").strip().upper(),
+                    description=(el.attrib.get("description") or "").strip(),
+                    currency=currency,
+                    gross_amount=0.0 if is_tax else amount,
+                    withholding_tax=amount if is_tax else 0.0,
+                    net_amount_base=amount * fx,
+                    fx_rate_to_base=fx,
+                )
+            )
+        raw_acct.cash_flows.sort(key=lambda cf: (cf.date, cf.transaction_id), reverse=True)
+
+        # EquitySummaryInBase (chronological NAV equity curve).
+        nav_by_date: dict[str, RawIbkrNavPoint] = {}
+        for el in stmt.findall("./EquitySummaryInBase/EquitySummaryByReportDateInBase"):
+            nav_date = _normalize_ibkr_date(el.attrib.get("reportDate"))
+            if not nav_date:
+                continue
+            total = _safe_float(el.attrib.get("total"))
+            cash = _safe_float(el.attrib.get("cash"))
+            stock = _safe_float(el.attrib.get("stock"))
+            nav_by_date[nav_date] = RawIbkrNavPoint(
+                date=nav_date,
+                total_base=total,
+                cash_base=cash,
+                stock_base=stock,
+            )
+        raw_acct.nav_history = [nav_by_date[d] for d in sorted(nav_by_date)]
+        if raw_acct.nav_history:
+            last_nav_date = raw_acct.nav_history[-1].date
+            if raw_acct.report_date is None or last_nav_date > raw_acct.report_date:
+                raw_acct.report_date = last_nav_date
+
+        accounts.append(raw_acct)
+
+    return IbkrParsedStatement(
+        statement_from=global_from,
+        statement_to=global_to,
+        accounts=accounts,
+    )
+
+
+class IbkrFlexClient:
+    """Async client for IBKR Flex Web Service v3 (SendRequest -> GetStatement)."""
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        http_client: httpx.AsyncClient,
+        timeout_seconds: float = 20.0,
+        poll_max_attempts: int = 8,
+        poll_base_delay_seconds: float = 2.0,
+    ) -> None:
+        self._base_url = base_url.rstrip("/")
+        self._client = http_client
+        self._timeout = timeout_seconds
+        self._poll_max_attempts = max(1, poll_max_attempts)
+        self._poll_base_delay = max(0.05, poll_base_delay_seconds)
+
+    async def fetch_statement_xml(self, *, token: str, query_id: str) -> bytes:
+        """Request and retrieve an Activity Flex XML report from IBKR Flex Web Service v3."""
+        reference_code = await self._send_request(token=token, query_id=query_id)
+        return await self._poll_statement(token=token, reference_code=reference_code)
+
+    async def _send_request(self, *, token: str, query_id: str) -> str:
+        url = f"{self._base_url}/SendRequest"
+        try:
+            response = await self._client.get(
+                url,
+                params={"t": token, "q": query_id, "v": "3"},
+                headers={"User-Agent": _DEFAULT_USER_AGENT},
+                timeout=self._timeout,
+            )
+        except httpx.HTTPError as exc:
+            logger.warning("IBKR Flex SendRequest network error: %s", type(exc).__name__)
+            raise IbkrFlexError(
+                "Could not reach IBKR Flex Web Service. Please try again shortly.",
+                code="IBKR_UPSTREAM_UNAVAILABLE",
+                status_code=502,
+            ) from exc
+
+        if response.status_code >= 400:
+            raise IbkrFlexError(
+                f"IBKR Flex Web Service returned HTTP {response.status_code}.",
+                code="IBKR_UPSTREAM_UNAVAILABLE",
+                status_code=502,
+            )
+
+        root = _parse_xml_root(response.content)
+        error = _parse_flex_error_envelope(root)
+        if error is not None:
+            raise _map_ibkr_error(error[0], error[1])
+
+        ref_code = _child_text(root, "ReferenceCode")
+        if not ref_code:
+            raise IbkrFlexError(
+                "IBKR Flex SendRequest succeeded without a ReferenceCode.",
+                code="IBKR_FLEX_ERROR",
+                status_code=502,
+            )
+        return ref_code
+
+    async def _poll_statement(self, *, token: str, reference_code: str) -> bytes:
+        # Per IBKR docs (Oct 2024+), always use ndcdyn /GetStatement and ignore legacy <Url>.
+        url = f"{self._base_url}/GetStatement"
+        last_error: IbkrFlexError | None = None
+
+        for attempt in range(self._poll_max_attempts):
+            if attempt > 0:
+                delay = min(10.0, self._poll_base_delay * (1.5 ** (attempt - 1)))
+                await asyncio.sleep(delay)
+
+            try:
+                response = await self._client.get(
+                    url,
+                    params={"t": token, "q": reference_code, "v": "3"},
+                    headers={"User-Agent": _DEFAULT_USER_AGENT},
+                    timeout=self._timeout,
+                )
+            except httpx.HTTPError as exc:
+                logger.warning("IBKR Flex GetStatement network error: %s", type(exc).__name__)
+                raise IbkrFlexError(
+                    "Could not retrieve statement from IBKR Flex Web Service.",
+                    code="IBKR_UPSTREAM_UNAVAILABLE",
+                    status_code=502,
+                ) from exc
+
+            if response.status_code >= 400:
+                raise IbkrFlexError(
+                    f"IBKR Flex GetStatement returned HTTP {response.status_code}.",
+                    code="IBKR_UPSTREAM_UNAVAILABLE",
+                    status_code=502,
+                )
+
+            raw = response.content
+            if b"<FlexQueryResponse" in raw:
+                return raw
+
+            try:
+                root = _parse_xml_root(raw)
+            except IbkrXmlParseError:
+                return raw
+
+            error = _parse_flex_error_envelope(root)
+            if error is not None:
+                err_code, err_msg = error
+                mapped = _map_ibkr_error(err_code, err_msg)
+                if (
+                    err_code.strip() in _RETRYABLE_ERROR_CODES
+                    and attempt < self._poll_max_attempts - 1
+                ):
+                    last_error = mapped
+                    continue
+                raise mapped
+            return raw
+
+        if last_error is not None:
+            raise last_error
+        raise IbkrFlexError(
+            "Timed out waiting for IBKR statement generation.",
+            code="IBKR_STATEMENT_TIMEOUT",
+            status_code=504,
+        )

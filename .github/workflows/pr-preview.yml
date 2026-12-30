@@ -75,6 +75,7 @@ jobs:
         env:
           VAR_APP_PUBLIC_BASE_URL: ${{ vars.APP_PUBLIC_BASE_URL }}
           VAR_CORS_ORIGINS: ${{ vars.CORS_ORIGINS }}
+          VAR_IBKR_ENCRYPTION_KEY_SECRET: ${{ vars.IBKR_ENCRYPTION_KEY_SECRET }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           REGION="${{ vars.GCP_REGION || 'europe-west1' }}"
@@ -179,8 +180,12 @@ jobs:
             --min-instances=0
             --max-instances=2
             --set-env-vars="$ENV_VARS"
-            --clear-secrets
           )
+          if [[ "${VAR_IBKR_ENCRYPTION_KEY_SECRET:-}" =~ ^[A-Za-z0-9_-]{1,128}$ ]]; then
+            DEPLOY_ARGS+=(--set-secrets="IBKR_ENCRYPTION_KEY=${VAR_IBKR_ENCRYPTION_KEY_SECRET}:latest")
+          else
+            DEPLOY_ARGS+=(--clear-secrets)
+          fi
           if [ -n "${{ vars.BACK_RUNTIME_SERVICE_ACCOUNT }}" ]; then
             DEPLOY_ARGS+=(--service-account="${{ vars.BACK_RUNTIME_SERVICE_ACCOUNT }}")
           fi
@@ -202,7 +207,8 @@ jobs:
             if curl -fsS "${PREVIEW_URL}/health" | jq -e '.status == "ok" and .service == "fractanomics-back"' >/dev/null \
               && curl -fsS "${PREVIEW_URL}/api/v1/health" | jq -e '.status == "ok" and .service == "fractanomics-back"' >/dev/null; then
               PORTFOLIO_CODE="$(curl -sS -o /dev/null -w '%{http_code}' "${PREVIEW_URL}/api/v1/portfolio" || true)"
-              if [ "$PORTFOLIO_CODE" = "401" ]; then
+              IBKR_CODE="$(curl -sS -o /dev/null -w '%{http_code}' "${PREVIEW_URL}/api/v1/ibkr/status" || true)"
+              if [ "$PORTFOLIO_CODE" = "401" ] && [ "$IBKR_CODE" = "401" ]; then
                 break
               fi
             fi

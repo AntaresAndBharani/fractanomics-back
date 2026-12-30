@@ -102,6 +102,7 @@ jobs:
         env:
           VAR_APP_PUBLIC_BASE_URL: ${{ vars.APP_PUBLIC_BASE_URL }}
           VAR_CORS_ORIGINS: ${{ vars.CORS_ORIGINS }}
+          VAR_IBKR_ENCRYPTION_KEY_SECRET: ${{ vars.IBKR_ENCRYPTION_KEY_SECRET }}
         run: |
           REGION="${{ vars.GCP_REGION || 'europe-west1' }}"
           IMAGE_REF="${{ steps.resolve.outputs.image_ref }}"
@@ -194,9 +195,13 @@ jobs:
             --min-instances=0
             --max-instances=5
             --set-env-vars="$ENV_VARS"
-            --clear-secrets
             --format=json
           )
+          if [[ "${VAR_IBKR_ENCRYPTION_KEY_SECRET:-}" =~ ^[A-Za-z0-9_-]{1,128}$ ]]; then
+            DEPLOY_ARGS+=(--set-secrets="IBKR_ENCRYPTION_KEY=${VAR_IBKR_ENCRYPTION_KEY_SECRET}:latest")
+          else
+            DEPLOY_ARGS+=(--clear-secrets)
+          fi
           if [ -n "${{ vars.BACK_RUNTIME_SERVICE_ACCOUNT }}" ]; then
             DEPLOY_ARGS+=(--service-account="${{ vars.BACK_RUNTIME_SERVICE_ACCOUNT }}")
           fi
@@ -241,11 +246,14 @@ jobs:
               && curl -fsS "${URL}/api/v1/health" | jq -e '.status == "ok" and .service == "fractanomics-back" and .environment == "prod"' >/dev/null; then
               TMP_PORTFOLIO="$(mktemp)"
               PORTFOLIO_CODE="$(curl -sS -o "$TMP_PORTFOLIO" -w '%{http_code}' "${URL}/api/v1/portfolio" || true)"
-              if [ "$PORTFOLIO_CODE" = "401" ] && jq -e '.detail.code == "AUTH_REQUIRED"' "$TMP_PORTFOLIO" >/dev/null 2>&1; then
-                rm -f "$TMP_PORTFOLIO"
+              TMP_IBKR="$(mktemp)"
+              IBKR_CODE="$(curl -sS -o "$TMP_IBKR" -w '%{http_code}' "${URL}/api/v1/ibkr/status" || true)"
+              if [ "$PORTFOLIO_CODE" = "401" ] && jq -e '.detail.code == "AUTH_REQUIRED"' "$TMP_PORTFOLIO" >/dev/null 2>&1 \
+                && [ "$IBKR_CODE" = "401" ] && jq -e '.detail.code == "AUTH_REQUIRED"' "$TMP_IBKR" >/dev/null 2>&1; then
+                rm -f "$TMP_PORTFOLIO" "$TMP_IBKR"
                 exit 0
               fi
-              rm -f "$TMP_PORTFOLIO"
+              rm -f "$TMP_PORTFOLIO" "$TMP_IBKR"
             fi
             sleep 3
           done

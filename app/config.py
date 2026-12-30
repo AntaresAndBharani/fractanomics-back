@@ -57,6 +57,18 @@ class Settings(BaseSettings):
     auth_gcs_bucket: str = ""
     auth_gcs_prefix: str = ""
     auth_local_dir: str = ""
+    ibkr_gcs_bucket: str = ""
+    ibkr_gcs_prefix: str = ""
+    ibkr_local_dir: str = ""
+    ibkr_encryption_key: str = ""
+    ibkr_flex_base_url: str = (
+        "https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService"
+    )
+    ibkr_max_upload_bytes: int = 10_485_760
+    ibkr_sync_cooldown_seconds: int = 60
+    ibkr_http_timeout_seconds: float = 20.0
+    ibkr_poll_max_attempts: int = 8
+    ibkr_poll_base_delay_seconds: float = 2.0
     auth_cookie_secure: bool | None = None
     auth_cookie_name: str = ""
     auth_session_ttl_seconds: int = 86_400
@@ -126,6 +138,19 @@ class Settings(BaseSettings):
     @property
     def effective_auth_gcs_prefix(self) -> str:
         return self.auth_gcs_prefix.strip() or self.history_gcs_prefix.strip()
+
+    @property
+    def effective_ibkr_gcs_bucket(self) -> str:
+        """Keep private IBKR credentials/snapshots strictly isolated to AUTH_GCS_BUCKET."""
+        return self.ibkr_gcs_bucket.strip() or self.auth_gcs_bucket.strip()
+
+    @property
+    def effective_ibkr_gcs_prefix(self) -> str:
+        return self.ibkr_gcs_prefix.strip() or self.effective_auth_gcs_prefix
+
+    @property
+    def effective_ibkr_local_dir(self) -> str:
+        return self.ibkr_local_dir.strip() or self.auth_local_dir.strip()
 
     @property
     def effective_auth_cookie_secure(self) -> bool:
