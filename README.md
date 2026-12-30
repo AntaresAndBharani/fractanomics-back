@@ -20,7 +20,7 @@ Supported calendar timeframes (derived dynamically from stored `1D` full history
 ## API Endpoints
 
 - `GET /health` & `GET /api/v1/health` — Public readiness/liveness check (`status`, `service`, `environment`, `timestamp`)
-- `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all`, `GET /api/v1/auth/me`, `POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/reset-password`, `POST /api/v1/auth/change-password` — Session-based portal authentication (Argon2id passwords, HttpOnly `SameSite=Lax` opaque session cookie, strict `Origin`/`Referer` CSRF checks, lockout + rate limits, non-enumerating single-use email reset links). Accounts are provisioned with `python -m app.cli.seed_user --username <name> --email <email>` and persisted in the dedicated private `AUTH_GCS_BUCKET` (never `HISTORY_GCS_BUCKET`).
+- `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all`, `GET /api/v1/auth/me`, `POST /api/v1/auth/change-password` — Session-based portal authentication (Argon2id passwords, HttpOnly `SameSite=Lax` opaque session cookie, strict `Origin`/`Referer` CSRF checks, lockout + rate limits, no email reset flow). Accounts are provisioned with `python -m app.cli.seed_user --username <name> --email <email>` and passwords are set or reset (revoking all sessions) with `python -m app.cli.set_password --username <name>`; accounts are persisted in the dedicated private `AUTH_GCS_BUCKET` (never `HISTORY_GCS_BUCKET`).
 
 The market, strategy, and portfolio endpoints below require a valid session cookie and return `401 AUTH_REQUIRED` otherwise:
 
