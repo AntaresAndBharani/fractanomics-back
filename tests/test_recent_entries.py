@@ -294,7 +294,7 @@ async def test_stream_frames_cache_refresh_extras_and_degraded_skip(
         assert p1["total_universe_count"] == 3
         assert p1["cached"] is False and f1[-1]["cached"] is False
         assert p1["counts"]["total_entries"] == len(p1["entries"])
-        assert [s["strategy_id"] for s in p1["strategies"]] == ["norm200_1s"]
+        assert [s["strategy_id"] for s in p1["strategies"]] == ["norm200_1s", "ha_ma_1m"]
 
         r2 = await client.post("/api/v1/strategies/recent-entries/stream", json={})
         f2 = _ndjson(r2.text)

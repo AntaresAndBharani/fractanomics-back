@@ -27,6 +27,13 @@ STRATEGIES: tuple[ImplementedStrategy, ...] = (
             short_name="Norm200 1σ",
         )
     ),
+    ImplementedStrategy(
+        descriptor=StrategyDescriptor(
+            strategy_id="ha_ma_1m",
+            name="Monthly HA + MA Stack",
+            short_name="HA MA 1M",
+        )
+    ),
 )
 STRATEGY_IDS: tuple[str, ...] = tuple(s.descriptor.strategy_id for s in STRATEGIES)
 

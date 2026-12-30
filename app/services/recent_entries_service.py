@@ -24,23 +24,27 @@ from app.models import (
 )
 from app.services.market_service import MarketService, is_bundle_fresh
 from app.storage.horizon_store import HorizonStore, NullHorizonStore
+from app.strategies.ha_ma import extract_recent_entries_ha_ma
 from app.strategies.norm200 import (
     DAY_SECONDS,
-    RecentEntryRecord,
     extract_recent_entries_norm200,
     floor_utc_day,
 )
 from app.strategies.registry import STRATEGY_IDS, get_all_strategies
+from app.strategies.types import RecentEntryRecord
 
 logger = logging.getLogger(__name__)
 
-_CACHE_SCHEMA_VERSION = 1
+_CACHE_SCHEMA_VERSION = 2
 _MIN_VALID_RATIO_TO_CACHE = 0.5
 _PROGRESS_EVERY = 60
 _FUTURE_CLOCK_SKEW_SECONDS = 3600
 
 _EXTRACTORS: dict[str, Callable[[Sequence[Any], int, str], list[RecentEntryRecord]]] = {
     "norm200_1s": lambda candles, now_epoch, as_of: extract_recent_entries_norm200(
+        candles, as_of_date=as_of, now_epoch_seconds=now_epoch
+    ),
+    "ha_ma_1m": lambda candles, now_epoch, as_of: extract_recent_entries_ha_ma(
         candles, as_of_date=as_of, now_epoch_seconds=now_epoch
     ),
 }
@@ -356,13 +360,19 @@ class RecentEntriesService:
                 out.extend(_EXTRACTORS[sid](candles, now_epoch, as_of_date))
             return out
 
+        needs_full_history = "ha_ma_1m" in strategy_ids
+        full_fast_loader = getattr(
+            self._market_service, "load_daily_fast_candles_for_strategy", None
+        )
         tail_loader = getattr(self._market_service, "load_daily_tail_for_strategy", None)
 
         async def _one(sym: str) -> tuple[str, str | None, list[RecentEntryRecord] | None]:
             async with sem:
                 try:
                     candles: Sequence[Any] | None
-                    if callable(tail_loader):
+                    if needs_full_history and callable(full_fast_loader):
+                        ccy, candles = await full_fast_loader(sym)
+                    elif callable(tail_loader):
                         ccy, candles = await tail_loader(sym)
                     else:
                         ccy, snap = await self._market_service.load_daily_snapshot_for_strategy(sym)

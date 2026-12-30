@@ -1042,6 +1042,13 @@ class MarketService:
             logger.warning("Horizon on-demand read failed for '%s': %s", symbol, exc)
         return "USD", None
 
+    async def load_daily_fast_candles_for_strategy(
+        self,
+        symbol: str,
+    ) -> tuple[str, Sequence[CandleLike] | None]:
+        """Load full-history 1D OHLC bars via fast decoding without tail byte truncation."""
+        return await self.load_daily_tail_for_strategy(symbol, max_tail_bytes=0)
+
     async def load_daily_tail_for_strategy(
         self,
         symbol: str,
