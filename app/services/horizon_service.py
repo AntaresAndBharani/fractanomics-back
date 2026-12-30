@@ -22,6 +22,12 @@ from app.models import (
 )
 from app.services.market_service import MarketService, is_bundle_fresh
 from app.storage.horizon_store import HorizonStore, NullHorizonStore
+from app.strategies.ha_ma import (
+    STRATEGY_ID_HA_MA_1M,
+    HaMaParams,
+    prepare_ha_ma_series,
+    simulate_buy_hold_horizon_ha_ma,
+)
 from app.strategies.norm200 import (
     CALENDAR_DAYS_PER_YEAR,
     DAY_SECONDS,
@@ -44,7 +50,7 @@ _HORIZON_OFFSETS: tuple[tuple[HorizonId, str, int], ...] = (
     ("y10", "Y-10", 10),
     ("y20", "Y-20", 20),
 )
-_CACHE_SCHEMA_VERSION = 2
+_CACHE_SCHEMA_VERSION = 3
 _MIN_VALID_RATIO_TO_CACHE = 0.5
 _MAX_EXCLUDED_SYMBOLS_LIST = 2000
 
@@ -135,19 +141,21 @@ class HorizonService:
         reference_end_date: str,
     ) -> str:
         params = request.params
+        param_list: list[float | int] = [
+            round(params.allocation, 2),
+            round(params.fee_pct, 4),
+            round(params.sl_pct, 2),
+            int(params.time_stop_bars),
+        ]
+        if request.strategy_id != STRATEGY_ID_HA_MA_1M:
+            param_list.append(round(params.re_arm_depth, 2))
         material = json.dumps(
             {
                 "v": _CACHE_SCHEMA_VERSION,
                 "s": request.strategy_id,
                 "ref": reference_end_date,
                 "syms": sorted(included_symbols),
-                "p": [
-                    round(params.allocation, 2),
-                    round(params.fee_pct, 4),
-                    round(params.sl_pct, 2),
-                    int(params.time_stop_bars),
-                    round(params.re_arm_depth, 2),
-                ],
+                "p": param_list,
             },
             separators=(",", ":"),
         )
@@ -491,12 +499,19 @@ class HorizonService:
             )
             return
 
+        is_ha_ma = request.strategy_id == STRATEGY_ID_HA_MA_1M
         norm_params = Norm200Params(
             allocation=request.params.allocation,
             fee_pct=request.params.fee_pct,
             sl_pct=request.params.sl_pct,
             time_stop_bars=request.params.time_stop_bars,
             re_arm_depth=request.params.re_arm_depth,
+        )
+        ha_ma_params = HaMaParams(
+            allocation=request.params.allocation,
+            fee_pct=request.params.fee_pct,
+            sl_pct=request.params.sl_pct,
+            time_stop_bars=request.params.time_stop_bars,
         )
         accumulators = {h.horizon_id: _HorizonAccumulator(descriptor=h) for h in selected_horizons}
         loaded_currencies: list[str] = []
@@ -507,8 +522,19 @@ class HorizonService:
         def _simulate_symbol(
             candles: list[Any],
         ) -> list[tuple[HorizonId, Any]]:
-            prepared = prepare_norm200_series(candles, now_epoch_seconds=now_epoch)
             results: list[tuple[HorizonId, Any]] = []
+            if is_ha_ma:
+                prepared_ha = prepare_ha_ma_series(candles, now_epoch_seconds=now_epoch)
+                for h in selected_horizons:
+                    res = simulate_buy_hold_horizon_ha_ma(
+                        prepared_ha,
+                        ha_ma_params,
+                        h.requested_start_date,
+                        strict_pre_start_gate=True,
+                    )
+                    results.append((h.horizon_id, res))
+                return results
+            prepared = prepare_norm200_series(candles, now_epoch_seconds=now_epoch)
             for h in selected_horizons:
                 res = simulate_buy_hold_horizon(
                     prepared,

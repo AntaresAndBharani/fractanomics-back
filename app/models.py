@@ -222,6 +222,9 @@ class HealthResponse(BaseModel):
     timestamp: datetime
 
 
+StrategyIdLiteral = Literal["norm200_1s", "ha_ma_1m"]
+
+
 class PortfolioStrategyParams(BaseModel):
     """Per-asset strategy snapshot persisted with a portfolio interval."""
 
@@ -231,7 +234,7 @@ class PortfolioStrategyParams(BaseModel):
     fee_pct: float = Field(ge=0.0, le=5.0)
     sl_pct: float = Field(ge=1.0, le=99.0)
     time_stop_bars: int = Field(ge=5, le=2500)
-    re_arm_depth: float = Field(ge=1.0, le=4.0)
+    re_arm_depth: float = Field(default=1.5, ge=1.0, le=4.0)
 
 
 class PortfolioInterval(BaseModel):
@@ -241,7 +244,7 @@ class PortfolioInterval(BaseModel):
 
     interval_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
     symbol: str = Field(min_length=1, max_length=24)
-    strategy_id: Literal["norm200_1s"] = "norm200_1s"
+    strategy_id: StrategyIdLiteral = "norm200_1s"
     strategy_params: PortfolioStrategyParams
     added_at: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     removed_at: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
@@ -501,7 +504,7 @@ class BuyHoldHorizonsStreamRequest(BaseModel):
 
     model_config = ConfigDict(allow_inf_nan=False, extra="ignore")
 
-    strategy_id: Literal["norm200_1s"] = "norm200_1s"
+    strategy_id: StrategyIdLiteral = "norm200_1s"
     scope_kind: Literal["market", "watchlist"] = "watchlist"
     scope_id: str = Field(min_length=1, max_length=128)
     symbols: list[str] = Field(default_factory=list, max_length=2000)
@@ -644,8 +647,8 @@ class RecentEntryItemResponse(BaseModel):
     trade_status: RecentEntryTradeStatus
     exit_date: str | None = None
     exit_price: float | None = None
-    z_score: float
-    norm_value: float
+    z_score: float | None = None
+    norm_value: float | None = None
     last_closed_date: str
     age_calendar_days: int
     windows: list[RecentEntryWindow]

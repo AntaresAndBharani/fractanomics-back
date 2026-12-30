@@ -4,27 +4,20 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
-from typing import Protocol
 
+from app.strategies.types import (
+    RECENT_ENTRY_LOOKBACK_DAYS,
+    RECENT_SIGNAL_MAX_STALENESS_DAYS,
+    CandleLike,
+    RecentEntryRecord,
+)
 
-class CandleLike(Protocol):
-    """Minimal OHLC bar protocol satisfied by both Pydantic Candle and FastCandle."""
-
-    @property
-    def time(self) -> int: ...
-
-    @property
-    def open(self) -> float: ...
-
-    @property
-    def high(self) -> float: ...
-
-    @property
-    def low(self) -> float: ...
-
-    @property
-    def close(self) -> float: ...
-
+__all__ = [
+    "CandleLike",
+    "RECENT_ENTRY_LOOKBACK_DAYS",
+    "RECENT_SIGNAL_MAX_STALENESS_DAYS",
+    "RecentEntryRecord",
+]
 
 DAY_SECONDS = 86_400
 CALENDAR_DAYS_PER_YEAR = 365.25
@@ -798,30 +791,6 @@ def solve_xirr_pct_brent(
             return None
 
     return b * 100.0 if math.isfinite(b) and abs(fb) < 1e-4 else None
-
-
-RECENT_ENTRY_LOOKBACK_DAYS = 14
-RECENT_SIGNAL_MAX_STALENESS_DAYS = 5
-
-
-@dataclass(frozen=True, slots=True)
-class RecentEntryRecord:
-    """A recent executed entry or pending next-open entry signal for one symbol."""
-
-    strategy_id: str
-    entry_kind: str  # "signal" | "executed"
-    signal_date: str
-    entry_date: str | None
-    entry_price: float | None
-    current_price: float
-    return_since_entry_pct: float | None
-    trade_status: str  # signal_pending | open | closed_tp | closed_sl | closed_time_stop
-    exit_date: str | None
-    exit_price: float | None
-    z_score: float
-    norm_value: float
-    last_closed_date: str
-    age_calendar_days: int
 
 
 @dataclass(slots=True)
