@@ -197,3 +197,18 @@ async def test_ibkr_xml_upload_and_missing_encryption_key(tmp_path: Path) -> Non
         assert r_ok.json()["status"]["last_sync_source"] == "xml_upload"
     finally:
         await http_client.aclose()
+
+
+def test_create_app_silences_httpx_info_logging_to_protect_flex_token(tmp_path: Path) -> None:
+    import logging
+
+    logging.getLogger("httpx").setLevel(logging.INFO)
+    settings = Settings(
+        app_env="test",
+        history_local_dir=str(tmp_path / "history"),
+        portfolio_local_dir=str(tmp_path / "portfolio"),
+        auth_local_dir=str(tmp_path / "auth"),
+    )
+    create_app(settings=settings)
+    assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
+    assert logging.getLogger("httpcore").getEffectiveLevel() >= logging.WARNING

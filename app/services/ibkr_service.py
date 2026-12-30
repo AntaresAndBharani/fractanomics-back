@@ -311,19 +311,16 @@ class IbkrService:
 
         if payload.test_sync:
             self._check_and_mark_cooldown(user_id)
-            try:
-                raw_xml = await self._flex_client.fetch_statement_xml(
-                    token=raw_token,
-                    query_id=payload.query_id,
-                )
-                parsed = parse_flex_xml(raw_xml)
-                snapshot = await self._build_and_save_snapshot(
-                    user_id=user_id,
-                    parsed=parsed,
-                    source="flex_api",
-                )
-            except IbkrFlexError:
-                raise
+            raw_xml = await self._flex_client.fetch_statement_xml(
+                token=raw_token,
+                query_id=payload.query_id,
+            )
+            parsed = parse_flex_xml(raw_xml)
+            snapshot = await self._build_and_save_snapshot(
+                user_id=user_id,
+                parsed=parsed,
+                source="flex_api",
+            )
             record.last_synced_at = snapshot.synced_at
             record.last_sync_source = "flex_api"
             record.last_sync_error = None

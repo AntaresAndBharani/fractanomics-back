@@ -273,6 +273,9 @@ def create_app(
         level=getattr(logging, cfg.log_level.upper(), logging.INFO),
         format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
     )
+    # httpx logs full request URLs at INFO; IBKR Flex calls carry the token in the query string.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
 
     owns_client = http_client is None
     client = http_client or httpx.AsyncClient(
