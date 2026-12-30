@@ -183,6 +183,61 @@ def test_workflows_do_not_interpolate_dispatch_inputs_into_shell() -> None:
     assert offenders == []
 
 
+_UNTRUSTED_EXPRESSION = re.compile(r"\$\{\{\s*(?:inputs|github\.event)\.")
+_RUN_KEY = re.compile(r"^(\s*)(?:-\s+)?run:\s*(.*)$")
+
+
+def _run_block_lines(text: str) -> list[tuple[int, str]]:
+    """Return (lineno, line) pairs that belong to `run:` shell scripts in a workflow file."""
+    lines = text.splitlines()
+    out: list[tuple[int, str]] = []
+    idx = 0
+    while idx < len(lines):
+        match = _RUN_KEY.match(lines[idx])
+        if match is None:
+            idx += 1
+            continue
+        key_indent = len(match.group(1))
+        inline = match.group(2).strip()
+        if inline and not inline.startswith(("|", ">")):
+            out.append((idx + 1, lines[idx]))
+            idx += 1
+            continue
+        idx += 1
+        while idx < len(lines):
+            line = lines[idx]
+            if line.strip() and (len(line) - len(line.lstrip())) <= key_indent:
+                break
+            out.append((idx + 1, line))
+            idx += 1
+    return out
+
+
+def test_run_block_scanner_detects_event_interpolation() -> None:
+    sample = (
+        "    steps:\n"
+        "      - name: bad\n"
+        "        env:\n"
+        "          OK: ${{ github.event.pull_request.number }}\n"
+        "        run: |\n"
+        '          PR="${{ github.event.pull_request.number }}"\n'
+        "      - run: echo ${{ inputs.x }}\n"
+    )
+    hits = [
+        lineno for lineno, line in _run_block_lines(sample) if _UNTRUSTED_EXPRESSION.search(line)
+    ]
+    assert hits == [6, 7]
+
+
+def test_workflows_never_interpolate_event_or_inputs_in_run_blocks() -> None:
+    offenders: list[str] = []
+    for path in sorted(WORKFLOWS_DIR.glob("*.yml")):
+        for lineno, line in _run_block_lines(path.read_text(encoding="utf-8")):
+            if _UNTRUSTED_EXPRESSION.search(line):
+                offenders.append(f"{path.name}:{lineno}: {line.strip()}")
+    assert offenders == []
+
+
 def test_promote_prod_passes_image_digest_via_env_and_validates_strictly() -> None:
     text = (WORKFLOWS_DIR / "promote-prod.yml").read_text(encoding="utf-8")
     assert "RAW_INPUT: ${{ inputs.image_digest }}" in text
