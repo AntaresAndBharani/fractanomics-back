@@ -719,3 +719,231 @@ class LegacyPortfolioImportResponse(BaseModel):
     message: str
     version: str | None = None
     portfolio: PortfolioDocument | None = None
+
+
+IBKR_SNAPSHOT_SCHEMA_VERSION: Literal[1] = 1
+
+
+class IbkrConnectionUpsertRequest(BaseModel):
+    """Create or update an encrypted IBKR Flex Web Service v3 connection."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    flex_token: str | None = Field(default=None, min_length=4, max_length=256)
+    query_id: str = Field(min_length=1, max_length=64)
+    token_expires_at: str | None = Field(default=None, max_length=10)
+    test_sync: bool = True
+
+    @field_validator("flex_token")
+    @classmethod
+    def _clean_token(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if len(cleaned) < 4:
+            raise ValueError("Flex token must be at least 4 characters.")
+        return cleaned
+
+    @field_validator("query_id")
+    @classmethod
+    def _validate_query_id(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned.isascii() or not cleaned.isdigit():
+            raise ValueError("IBKR Flex Query ID must contain digits only.")
+        return cleaned
+
+    @field_validator("token_expires_at")
+    @classmethod
+    def _validate_expiry(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        date.fromisoformat(cleaned)
+        return cleaned
+
+
+class IbkrConnectionStatusResponse(BaseModel):
+    """Safe IBKR connection status payload (never exposes raw Flex tokens)."""
+
+    connected: bool = False
+    has_snapshot: bool = False
+    encryption_configured: bool = False
+    token_hint: str | None = None
+    query_id: str | None = None
+    token_expires_at: str | None = None
+    token_expiring_soon: bool = False
+    token_expired: bool = False
+    last_synced_at: str | None = None
+    last_sync_source: Literal["flex_api", "xml_upload"] | None = None
+    last_sync_error: str | None = None
+    last_sync_error_code: str | None = None
+    account_ids: list[str] = Field(default_factory=list)
+
+
+class IbkrResolvedInstrument(BaseModel):
+    """Portal instrument metadata resolved for a mapped IBKR holding."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    symbol: str
+    name: str
+    category: str
+    group: CatalogGroup
+    asset_class: AssetClass
+    currency: str
+    decimals: int = 2
+    provider: str
+    upstream_symbol: str
+
+
+class IbkrPosition(BaseModel):
+    """Normalized open position from an IBKR Activity Flex statement."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    account_id: str
+    ibkr_symbol: str
+    portal_symbol: str | None = None
+    mapped: bool = False
+    description: str = ""
+    asset_category: str = ""
+    listing_exchange: str = ""
+    isin: str = ""
+    conid: str = ""
+    currency: str = "USD"
+    quantity: float = 0.0
+    multiplier: float = 1.0
+    avg_cost: float = 0.0
+    eod_price: float = 0.0
+    position_value_native: float = 0.0
+    position_value_base: float = 0.0
+    cost_basis_base: float = 0.0
+    unrealized_pnl_base: float = 0.0
+    unrealized_pnl_pct: float = 0.0
+    fx_rate_to_base: float = 1.0
+    report_date: str | None = None
+
+
+class IbkrTrade(BaseModel):
+    """Normalized executed trade from an IBKR Activity Flex statement."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    trade_id: str
+    account_id: str
+    trade_date: str
+    date_time: str
+    ibkr_symbol: str
+    portal_symbol: str | None = None
+    mapped: bool = False
+    description: str = ""
+    asset_category: str = ""
+    side: Literal["BUY", "SELL", "OTHER"] = "OTHER"
+    quantity: float = 0.0
+    trade_price: float = 0.0
+    proceeds: float = 0.0
+    commission: float = 0.0
+    currency: str = "USD"
+    realized_pnl_base: float = 0.0
+    fx_rate_to_base: float = 1.0
+
+
+class IbkrCashBalance(BaseModel):
+    """Normalized per-currency cash balance from IBKR CashReport."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    account_id: str
+    currency: str
+    ending_cash: float = 0.0
+    fx_rate_to_base: float = 1.0
+    base_value: float = 0.0
+    interest_ytd: float = 0.0
+    dividends_ytd: float = 0.0
+
+
+class IbkrCashFlow(BaseModel):
+    """Normalized dividend, deposit, withdrawal, interest, or tax entry."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    transaction_id: str
+    account_id: str
+    date: str
+    flow_type: str
+    ibkr_symbol: str | None = None
+    portal_symbol: str | None = None
+    description: str = ""
+    currency: str = "USD"
+    gross_amount: float = 0.0
+    withholding_tax: float = 0.0
+    net_amount_base: float = 0.0
+    fx_rate_to_base: float = 1.0
+
+
+class IbkrNavPoint(BaseModel):
+    """Chronological NAV equity curve snapshot in account base currency."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    date: str
+    total_base: float = 0.0
+    cash_base: float = 0.0
+    stock_base: float = 0.0
+
+
+class IbkrAccountSummary(BaseModel):
+    """Aggregate KPI summary for one IBKR account in base currency."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    account_id: str
+    account_alias: str = ""
+    base_currency: str = "USD"
+    report_date: str | None = None
+    nav_base: float = 0.0
+    invested_base: float = 0.0
+    cash_base: float = 0.0
+    unrealized_pnl_base: float = 0.0
+    unrealized_pnl_pct: float = 0.0
+    realized_pnl_base: float = 0.0
+    mapped_positions_count: int = 0
+    unmapped_positions_count: int = 0
+
+
+class IbkrAccountData(BaseModel):
+    """All parsed sections for a single IBKR account."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    summary: IbkrAccountSummary
+    positions: list[IbkrPosition] = Field(default_factory=list)
+    trades: list[IbkrTrade] = Field(default_factory=list)
+    cash_balances: list[IbkrCashBalance] = Field(default_factory=list)
+    cash_flows: list[IbkrCashFlow] = Field(default_factory=list)
+    nav_history: list[IbkrNavPoint] = Field(default_factory=list)
+
+
+class IbkrSnapshotDocument(BaseModel):
+    """Persisted multi-account IBKR snapshot stored gzipped in AUTH_GCS_BUCKET."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    schema_version: Literal[1] = IBKR_SNAPSHOT_SCHEMA_VERSION
+    synced_at: str
+    source: Literal["flex_api", "xml_upload"]
+    statement_from: str | None = None
+    statement_to: str | None = None
+    accounts: list[IbkrAccountData] = Field(default_factory=list)
+    resolved_instruments: list[IbkrResolvedInstrument] = Field(default_factory=list)
+
+
+class IbkrSyncResponse(BaseModel):
+    """Combined status and snapshot returned after Flex sync or XML import."""
+
+    status: IbkrConnectionStatusResponse
+    snapshot: IbkrSnapshotDocument

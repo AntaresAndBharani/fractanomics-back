@@ -34,6 +34,10 @@ from app.models import (
     CandlesResponse,
     CatalogResponse,
     HealthResponse,
+    IbkrConnectionStatusResponse,
+    IbkrConnectionUpsertRequest,
+    IbkrSnapshotDocument,
+    IbkrSyncResponse,
     Interval,
     LegacyPortfolioImportResponse,
     MarketSearchResponse,
@@ -44,6 +48,7 @@ from app.models import (
 )
 from app.providers.base import MarketDataProvider
 from app.providers.binance import BinanceProvider
+from app.providers.ibkr_flex import IbkrFlexClient, IbkrFlexError
 from app.providers.yahoo import YahooFinanceProvider
 from app.services.auth_service import (
     AccountLockedError,
@@ -52,6 +57,11 @@ from app.services.auth_service import (
     InvalidCredentialsError,
 )
 from app.services.horizon_service import HorizonService
+from app.services.ibkr_service import (
+    IbkrService,
+    IbkrServiceError,
+    IbkrSyncCooldownError,
+)
 from app.services.market_service import (
     BundleScopeNotFoundError,
     HistoryUnavailableError,
@@ -75,6 +85,11 @@ from app.storage import (
     CandleStore,
     GcsTokenProvider,
     HorizonStore,
+    IbkrCrypto,
+    IbkrEncryptionError,
+    IbkrEncryptionNotConfiguredError,
+    IbkrStore,
+    IbkrStoreError,
     PortfolioConflictError,
     PortfolioStore,
     PortfolioStoreError,
@@ -82,6 +97,7 @@ from app.storage import (
     build_bundle_store,
     build_candle_store,
     build_horizon_store,
+    build_ibkr_store,
     build_ondemand_candle_store,
     build_portfolio_store,
     build_recent_entries_store,
@@ -93,6 +109,7 @@ logger = logging.getLogger(__name__)
 # bodies, metadata-server errors) are logged server-side only.
 _PORTFOLIO_STORAGE_UNAVAILABLE_MESSAGE = "Portfolio storage is temporarily unavailable."
 _AUTH_STORAGE_UNAVAILABLE_MESSAGE = "Authentication service is temporarily unavailable."
+_IBKR_STORAGE_UNAVAILABLE_MESSAGE = "IBKR storage is temporarily unavailable."
 
 
 class _SelectiveGZipMiddleware:
@@ -247,6 +264,8 @@ def create_app(
     recent_entries_store: HorizonStore | None = None,
     portfolio_store: PortfolioStore | None = None,
     auth_store: AuthStore | None = None,
+    ibkr_store: IbkrStore | None = None,
+    ibkr_flex_client: IbkrFlexClient | None = None,
 ) -> FastAPI:
     """Create and configure the Fractanomics FastAPI application."""
     cfg = settings or Settings()
@@ -254,6 +273,9 @@ def create_app(
         level=getattr(logging, cfg.log_level.upper(), logging.INFO),
         format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
     )
+    # httpx logs full request URLs at INFO; IBKR Flex calls carry the token in the query string.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
 
     owns_client = http_client is None
     client = http_client or httpx.AsyncClient(
@@ -262,8 +284,9 @@ def create_app(
         follow_redirects=True,
     )
 
+    yahoo_provider = YahooFinanceProvider(client=client, base_urls=cfg.yahoo_base_urls)
     providers: dict[str, MarketDataProvider] = {
-        "yahoo": YahooFinanceProvider(client=client, base_urls=cfg.yahoo_base_urls),
+        "yahoo": yahoo_provider,
         "binance": BinanceProvider(client=client, base_urls=cfg.effective_binance_base_urls),
     }
     token_provider = GcsTokenProvider(client=client, access_token=cfg.gcs_access_token)
@@ -280,10 +303,11 @@ def create_app(
     )
     pf_store = portfolio_store or build_portfolio_store(cfg, client, token_provider=token_provider)
     a_store = auth_store or build_auth_store(cfg, client, token_provider=token_provider)
+    i_store = ibkr_store or build_ibkr_store(cfg, client, token_provider=token_provider)
     logger.info(
         "Initialized stores: candle=%s (bucket=%s, prefix=%s), "
         "ondemand=%s (prefix=%s), bundle=%s, horizon=%s, portfolio=%s (bucket=%s, prefix=%s), "
-        "auth=%s (bucket=%s, prefix=%s)",
+        "auth=%s (bucket=%s, prefix=%s), ibkr=%s (bucket=%s, prefix=%s)",
         type(store).__name__,
         cfg.history_gcs_bucket or "<none>",
         cfg.history_gcs_prefix,
@@ -297,6 +321,9 @@ def create_app(
         type(a_store).__name__,
         cfg.auth_gcs_bucket or "<none>",
         cfg.effective_auth_gcs_prefix,
+        type(i_store).__name__,
+        cfg.effective_ibkr_gcs_bucket or "<none>",
+        cfg.effective_ibkr_gcs_prefix,
     )
     market_service = MarketService(
         providers=providers,
@@ -346,6 +373,25 @@ def create_app(
         remember_ttl_seconds=cfg.auth_remember_ttl_seconds,
         max_failed_attempts=cfg.auth_max_failed_attempts,
         lockout_seconds=cfg.auth_lockout_seconds,
+    )
+    try:
+        ibkr_crypto = IbkrCrypto(cfg.ibkr_encryption_key)
+    except IbkrEncryptionNotConfiguredError:
+        logger.error("IBKR_ENCRYPTION_KEY is invalid; Flex token storage disabled.")
+        ibkr_crypto = IbkrCrypto("")
+    ibkr_client = ibkr_flex_client or IbkrFlexClient(
+        base_url=cfg.ibkr_flex_base_url,
+        http_client=client,
+        timeout_seconds=cfg.ibkr_http_timeout_seconds,
+        poll_max_attempts=cfg.ibkr_poll_max_attempts,
+        poll_base_delay_seconds=cfg.ibkr_poll_base_delay_seconds,
+    )
+    ibkr_service = IbkrService(
+        store=i_store,
+        crypto=ibkr_crypto,
+        flex_client=ibkr_client,
+        yahoo_provider=yahoo_provider,
+        sync_cooldown_seconds=cfg.ibkr_sync_cooldown_seconds,
     )
     ip_rate_limiter = InMemoryRateLimiter(
         max_attempts=cfg.auth_ip_rate_limit_max,
@@ -1051,6 +1097,196 @@ def create_app(
                 "X-Accel-Buffering": "no",
             },
         )
+
+    def _raise_ibkr_error(exc: Exception) -> None:
+        if isinstance(exc, IbkrSyncCooldownError):
+            raise HTTPException(
+                status_code=429,
+                detail={"code": exc.code, "message": exc.message},
+                headers={
+                    "Retry-After": str(exc.retry_after_seconds),
+                    "Cache-Control": "no-store",
+                },
+            ) from exc
+        if isinstance(exc, (IbkrServiceError, IbkrFlexError)):
+            raise HTTPException(
+                status_code=exc.status_code,
+                detail={"code": exc.code, "message": exc.message},
+                headers={"Cache-Control": "no-store"},
+            ) from exc
+        if isinstance(exc, IbkrEncryptionNotConfiguredError):
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "code": "IBKR_ENCRYPTION_NOT_CONFIGURED",
+                    "message": (
+                        "IBKR token encryption is not configured on this server. "
+                        "Use manual XML upload or configure IBKR_ENCRYPTION_KEY."
+                    ),
+                },
+                headers={"Cache-Control": "no-store"},
+            ) from exc
+        if isinstance(exc, IbkrEncryptionError):
+            raise HTTPException(
+                status_code=400,
+                detail={"code": "IBKR_DECRYPT_FAILED", "message": str(exc)},
+                headers={"Cache-Control": "no-store"},
+            ) from exc
+        if isinstance(exc, IbkrStoreError):
+            logger.warning("IBKR storage failure: %s", exc)
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "code": "IBKR_STORAGE_UNAVAILABLE",
+                    "message": _IBKR_STORAGE_UNAVAILABLE_MESSAGE,
+                },
+                headers={"Cache-Control": "no-store"},
+            ) from exc
+        raise exc
+
+    @app.get(
+        "/api/v1/ibkr/status",
+        response_model=IbkrConnectionStatusResponse,
+        tags=["ibkr"],
+    )
+    async def get_ibkr_status(
+        response: Response,
+        user: Annotated[AuthenticatedUser, Depends(require_authenticated_user)],
+    ) -> IbkrConnectionStatusResponse:
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            return await ibkr_service.get_status(user.user_id)
+        except Exception as exc:
+            _raise_ibkr_error(exc)
+            raise
+
+    @app.put(
+        "/api/v1/ibkr/connection",
+        response_model=IbkrConnectionStatusResponse | IbkrSyncResponse,
+        tags=["ibkr"],
+    )
+    async def upsert_ibkr_connection(
+        request: Request,
+        response: Response,
+        payload: IbkrConnectionUpsertRequest,
+        user: Annotated[AuthenticatedUser, Depends(require_authenticated_user)],
+    ) -> IbkrConnectionStatusResponse | IbkrSyncResponse:
+        _verify_csrf_origin(request, allowed_origins)
+        _enforce_ip_rate_limit(request, "ibkr-connection")
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            return await ibkr_service.upsert_connection(user.user_id, payload)
+        except Exception as exc:
+            _raise_ibkr_error(exc)
+            raise
+
+    @app.delete(
+        "/api/v1/ibkr/connection",
+        response_model=IbkrConnectionStatusResponse,
+        tags=["ibkr"],
+    )
+    async def delete_ibkr_connection(
+        request: Request,
+        response: Response,
+        user: Annotated[AuthenticatedUser, Depends(require_authenticated_user)],
+        delete_snapshot: Annotated[bool, Query()] = False,
+    ) -> IbkrConnectionStatusResponse:
+        _verify_csrf_origin(request, allowed_origins)
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            return await ibkr_service.delete_connection(
+                user.user_id,
+                delete_snapshot=delete_snapshot,
+            )
+        except Exception as exc:
+            _raise_ibkr_error(exc)
+            raise
+
+    @app.get(
+        "/api/v1/ibkr/snapshot",
+        response_model=IbkrSnapshotDocument,
+        tags=["ibkr"],
+    )
+    async def get_ibkr_snapshot(
+        response: Response,
+        user: Annotated[AuthenticatedUser, Depends(require_authenticated_user)],
+    ) -> IbkrSnapshotDocument:
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            return await ibkr_service.get_snapshot(user.user_id)
+        except Exception as exc:
+            _raise_ibkr_error(exc)
+            raise
+
+    @app.post(
+        "/api/v1/ibkr/sync",
+        response_model=IbkrSyncResponse,
+        tags=["ibkr"],
+    )
+    async def sync_ibkr_account(
+        request: Request,
+        response: Response,
+        user: Annotated[AuthenticatedUser, Depends(require_authenticated_user)],
+    ) -> IbkrSyncResponse:
+        _verify_csrf_origin(request, allowed_origins)
+        _enforce_ip_rate_limit(request, "ibkr-sync")
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            return await ibkr_service.sync_from_flex(user.user_id)
+        except Exception as exc:
+            _raise_ibkr_error(exc)
+            raise
+
+    @app.post(
+        "/api/v1/ibkr/import-xml",
+        response_model=IbkrSyncResponse,
+        tags=["ibkr"],
+    )
+    async def import_ibkr_xml(
+        request: Request,
+        response: Response,
+        user: Annotated[AuthenticatedUser, Depends(require_authenticated_user)],
+    ) -> IbkrSyncResponse:
+        _verify_csrf_origin(request, allowed_origins)
+        _enforce_ip_rate_limit(request, "ibkr-import")
+        response.headers["Cache-Control"] = "no-store"
+        max_bytes = cfg.ibkr_max_upload_bytes
+        max_mib = max_bytes // (1024 * 1024)
+        content_length_raw = request.headers.get("content-length")
+        if content_length_raw:
+            try:
+                if int(content_length_raw) > max_bytes:
+                    raise HTTPException(
+                        status_code=413,
+                        detail={
+                            "code": "PAYLOAD_TOO_LARGE",
+                            "message": f"Flex XML upload exceeds {max_mib} MiB limit.",
+                        },
+                        headers={"Cache-Control": "no-store"},
+                    )
+            except ValueError:
+                pass
+
+        chunks: list[bytes] = []
+        total = 0
+        async for chunk in request.stream():
+            total += len(chunk)
+            if total > max_bytes:
+                raise HTTPException(
+                    status_code=413,
+                    detail={
+                        "code": "PAYLOAD_TOO_LARGE",
+                        "message": f"Flex XML upload exceeds {max_mib} MiB limit.",
+                    },
+                    headers={"Cache-Control": "no-store"},
+                )
+            chunks.append(chunk)
+
+        try:
+            return await ibkr_service.import_xml(user.user_id, b"".join(chunks))
+        except Exception as exc:
+            _raise_ibkr_error(exc)
+            raise
 
     return app
 
