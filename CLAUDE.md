@@ -11,7 +11,7 @@ Python 3.12 / FastAPI service (`AntaresAndBharani/fractanomics-back`) serving ma
 
 ## Layout
 - `app/main.py` routes; `app/models.py` Pydantic models; `app/config.py` settings
-- `app/auth/` session auth helpers (Argon2id, mailer); `app/services/` business logic; `app/storage/` local/GCS stores; `app/providers/` Yahoo/Binance clients; `app/sync.py` + `app/cli/` jobs
+- `app/auth/` session auth helpers (Argon2id, mailer); `app/services/` business logic; `app/storage/` local/GCS stores; `app/providers/` Yahoo/Binance clients; `app/sync.py` + `app/precompute_entries.py` + `app/cli/` jobs (Cloud Run Jobs: `fractanomics-back-sync-*`, `fractanomics-back-entries-*`)
 - `infra/` GCP/GitHub bootstrap scripts; `docs/architecture.md` canonical architecture
 - `.github/workflows/` CI, previews, deploys, Claude workflows; `.claude/plugins/` vendored plugin marketplace (never hand-edit)
 

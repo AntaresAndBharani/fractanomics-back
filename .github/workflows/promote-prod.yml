@@ -31,6 +31,8 @@ jobs:
       SCHEDULER_JOB_NAME: fractanomics-sync-prod-daily
       STOCKS_SYNC_JOB_NAME: fractanomics-back-sync-stocks-prod
       STOCKS_SCHEDULER_JOB_NAME: fractanomics-sync-stocks-prod-daily
+      ENTRIES_JOB_NAME: fractanomics-back-entries-prod
+      ENTRIES_SCHEDULER_JOB_NAME: fractanomics-entries-prod-daily
       FRONTEND_SERVICE_NAME: fractanomics-front-prod
       IMAGE_NAME: fractanomics-back
     steps:
@@ -394,3 +396,57 @@ jobs:
             --project="${{ vars.GCP_PROJECT_ID }}" \
             --async
           echo "Triggered non-blocking sharded stock sync job ${STOCKS_SYNC_JOB_NAME}"
+
+      - name: Promote and trigger recent entries precompute job (prod)
+        if: vars.HISTORY_GCS_BUCKET != ''
+        run: |
+          REGION="${{ vars.GCP_REGION || 'europe-west1' }}"
+          IMAGE_REF="${{ steps.resolve.outputs.image_ref }}"
+          ENV_VARS="APP_ENV=prod,HISTORY_GCS_BUCKET=${{ vars.HISTORY_GCS_BUCKET }},HISTORY_GCS_PREFIX=prod,RECENT_ENTRIES_CONCURRENCY=48"
+
+          JOB_ARGS=(
+            --image="$IMAGE_REF"
+            --region="$REGION"
+            --project="${{ vars.GCP_PROJECT_ID }}"
+            --command=python
+            --args="-m,app.precompute_entries"
+            --task-timeout=600s
+            --max-retries=2
+            --memory=1Gi
+            --cpu=2
+            --set-env-vars="$ENV_VARS"
+          )
+          if [ -n "${{ vars.SYNC_RUNNER_SERVICE_ACCOUNT }}" ]; then
+            JOB_ARGS+=(--service-account="${{ vars.SYNC_RUNNER_SERVICE_ACCOUNT }}")
+          fi
+
+          gcloud run jobs deploy "$ENTRIES_JOB_NAME" "${JOB_ARGS[@]}"
+
+          if [ -n "${{ vars.SYNC_RUNNER_SERVICE_ACCOUNT }}" ]; then
+            SCHED_URI="https://${REGION}-run.googleapis.com/apis/run.googleapis.com/v1/namespaces/${{ vars.GCP_PROJECT_ID }}/jobs/${ENTRIES_JOB_NAME}:run"
+            if gcloud scheduler jobs describe "$ENTRIES_SCHEDULER_JOB_NAME" --location="$REGION" --project="${{ vars.GCP_PROJECT_ID }}" >/dev/null 2>&1; then
+              gcloud scheduler jobs update http "$ENTRIES_SCHEDULER_JOB_NAME" \
+                --location="$REGION" \
+                --project="${{ vars.GCP_PROJECT_ID }}" \
+                --schedule="10 2 * * *" \
+                --time-zone="UTC" \
+                --uri="$SCHED_URI" \
+                --http-method=POST \
+                --oauth-service-account-email="${{ vars.SYNC_RUNNER_SERVICE_ACCOUNT }}"
+            else
+              gcloud scheduler jobs create http "$ENTRIES_SCHEDULER_JOB_NAME" \
+                --location="$REGION" \
+                --project="${{ vars.GCP_PROJECT_ID }}" \
+                --schedule="10 2 * * *" \
+                --time-zone="UTC" \
+                --uri="$SCHED_URI" \
+                --http-method=POST \
+                --oauth-service-account-email="${{ vars.SYNC_RUNNER_SERVICE_ACCOUNT }}"
+            fi
+          fi
+
+          gcloud run jobs execute "$ENTRIES_JOB_NAME" \
+            --region="$REGION" \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --async
+          echo "Triggered non-blocking recent entries precompute job ${ENTRIES_JOB_NAME}"

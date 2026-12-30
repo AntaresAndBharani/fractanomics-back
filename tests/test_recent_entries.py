@@ -581,3 +581,192 @@ async def test_tail_loader_resolves_missing_snapshot_currency_from_instrument_sp
     # Parity with the full-snapshot loader used before the tail fast path.
     ccy_full, _ = await svc.load_daily_snapshot_for_strategy("DAX40")
     assert ccy_full == ccy
+
+
+@pytest.mark.asyncio
+async def test_get_recent_entries_snapshot_etag_refresh_fallback_and_extras(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    candles, _ = _shifted_candles()
+    universe = ALL_CURATED_INSTRUMENTS[:3]
+    monkeypatch.setattr(svc_module, "ALL_CURATED_INSTRUMENTS", universe)
+    snaps = {s.symbol: _snapshot(s.symbol, candles) for s in universe[:2]}
+    snaps["ZZEXTRA"] = _snapshot("ZZEXTRA", candles)
+    store = _FakeCandleStore(snaps)
+    re_store = LocalFileHorizonStore(
+        base_dir=tmp_path, prefix="test", folder="candles-ondemand/recent-entries/1D"
+    )
+    app_unauth = create_app(
+        settings=Settings(app_env="test"),
+        candle_store=store,
+        ondemand_candle_store=store,
+        recent_entries_store=re_store,
+    )
+    transport_unauth = httpx.ASGITransport(app=app_unauth)
+    async with httpx.AsyncClient(transport=transport_unauth, base_url="http://test") as client:
+        unauth = await client.get("/api/v1/strategies/recent-entries")
+        assert unauth.status_code == 401
+
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(app_env="test", recent_entries_latest_ram_ttl_seconds=300),
+            candle_store=store,
+            ondemand_candle_store=store,
+            recent_entries_store=re_store,
+        )
+    )
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        # Missing snapshot returns 404 RECENT_ENTRIES_SNAPSHOT_MISSING
+        missing = await client.get("/api/v1/strategies/recent-entries")
+        assert missing.status_code == 404
+        assert missing.json()["detail"]["code"] == "RECENT_ENTRIES_SNAPSHOT_MISSING"
+        assert missing.headers["cache-control"] == "no-store"
+
+        # Invalid query params return 422
+        bad = await client.get("/api/v1/strategies/recent-entries?strategy_ids=bogus")
+        assert bad.status_code == 422
+
+        # Stream fallback warms both dated and latest keys
+        r_stream = await client.post("/api/v1/strategies/recent-entries/stream", json={})
+        assert r_stream.status_code == 200
+        stream_payload = _ndjson(r_stream.text)[-2]["payload"]
+
+        # GET now returns 200 immediately with ETag and caching headers
+        r1 = await client.get("/api/v1/strategies/recent-entries")
+        assert r1.status_code == 200
+        assert r1.headers["cache-control"] == "private, max-age=300"
+        assert "etag" in r1.headers
+        assert "x-snapshot-built-at" in r1.headers
+        etag = r1.headers["etag"]
+        p1 = r1.json()
+        assert p1["cached"] is True
+        assert p1["entries"] == stream_payload["entries"]
+
+        # Matching If-None-Match returns 304
+        r304 = await client.get(
+            "/api/v1/strategies/recent-entries",
+            headers={"If-None-Match": etag},
+        )
+        assert r304.status_code == 304
+
+        # refresh=true bypasses RAM cache and sets Cache-Control: no-store
+        r_refresh = await client.get(
+            "/api/v1/strategies/recent-entries?refresh=true",
+            headers={"If-None-Match": etag},
+        )
+        assert r_refresh.status_code == 200
+        assert r_refresh.headers["cache-control"] == "no-store"
+
+        # extra_symbols are scanned and merged without altering curated base
+        r_extra = await client.get(
+            "/api/v1/strategies/recent-entries?extra_symbols=ZZEXTRA,zzextra"
+        )
+        assert r_extra.status_code == 200
+        p_extra = r_extra.json()
+        assert p_extra["scanned_count"] == 3
+        assert p_extra["total_universe_count"] == 4
+        assert r_extra.headers["etag"] != etag
+
+
+@pytest.mark.asyncio
+async def test_get_snapshot_serves_prior_day_and_rejects_expired_and_dated_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services.market_service import MarketService
+
+    candles, _ = _shifted_candles()
+    universe = ALL_CURATED_INSTRUMENTS[:2]
+    monkeypatch.setattr(svc_module, "ALL_CURATED_INSTRUMENTS", universe)
+    store = _FakeCandleStore({s.symbol: _snapshot(s.symbol, candles) for s in universe})
+    re_store = LocalFileHorizonStore(
+        base_dir=tmp_path, prefix="test", folder="candles-ondemand/recent-entries/1D"
+    )
+    day1 = datetime(2026, 12, 20, 2, 10, tzinfo=UTC)
+    svc_day1 = svc_module.RecentEntriesService(
+        market_service=MarketService(providers={}, candle_store=store, ondemand_candle_store=store),
+        store=re_store,
+        max_snapshot_age_days=7,
+        utc_clock=lambda: day1,
+    )
+    res = await svc_day1.precompute_curated_entries()
+    assert res.scanned_count == 2
+    assert res.total_universe_count == 2
+
+    # 3 days later: prior-day latest snapshot is served immediately
+    day4 = day1 + timedelta(days=3)
+    svc_day4 = svc_module.RecentEntriesService(
+        market_service=MarketService(providers={}, candle_store=store, ondemand_candle_store=store),
+        store=re_store,
+        max_snapshot_age_days=7,
+        utc_clock=lambda: day4,
+    )
+    snap = await svc_day4.get_snapshot()
+    assert snap is not None
+    assert snap.payload["as_of_date"] == res.as_of_date
+    assert snap.payload["cached"] is True
+
+    # 8 days later: exceeds max_snapshot_age_days -> returns None
+    day9 = day1 + timedelta(days=8)
+    svc_day9 = svc_module.RecentEntriesService(
+        market_service=MarketService(providers={}, candle_store=store, ondemand_candle_store=store),
+        store=re_store,
+        max_snapshot_age_days=7,
+        utc_clock=lambda: day9,
+    )
+    assert await svc_day9.get_snapshot() is None
+
+    # Backward-compat: dated key alone (latest deleted) is still served
+    latest_key = svc_module.RecentEntriesService._latest_cache_key(STRATEGY_IDS)
+    for path in tmp_path.rglob(f"{latest_key}.json.gz"):
+        path.unlink()
+    assert await svc_day1.get_snapshot() is not None
+
+
+@pytest.mark.asyncio
+async def test_precompute_cli_happy_path_and_guards(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app import precompute_entries as cli_module
+    from app.storage.candle_store import LocalFileCandleStore
+
+    candles, _ = _shifted_candles()
+    universe = ALL_CURATED_INSTRUMENTS[:2]
+    monkeypatch.setattr(svc_module, "ALL_CURATED_INSTRUMENTS", universe)
+
+    # Fails without configured persistent store
+    with pytest.raises(RuntimeError, match="No persistent 1D candle store"):
+        await cli_module.precompute_entries(settings=Settings(app_env="test"))
+
+    local_store = LocalFileCandleStore(base_dir=tmp_path, prefix="test")
+    await local_store.save_daily(_snapshot(universe[0].symbol, candles))
+
+    # Fails when coverage < 50% (1/2 would be exactly 50%, so use 3 symbols with 1 stored)
+    universe3 = ALL_CURATED_INSTRUMENTS[:3]
+    monkeypatch.setattr(svc_module, "ALL_CURATED_INSTRUMENTS", universe3)
+    cfg = Settings(app_env="test", history_local_dir=str(tmp_path), history_gcs_prefix="test")
+    with pytest.raises(RuntimeError, match="Insufficient valid assets scanned"):
+        await cli_module.precompute_entries(settings=cfg)
+
+    # Succeeds with allow_partial=True
+    res = await cli_module.precompute_entries(settings=cfg, allow_partial=True)
+    assert res.scanned_count == 1
+    assert res.missing_data_count == 2
+    assert res.total_universe_count == 3
+
+
+def test_precompute_cli_main_exits_zero(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    from app import precompute_entries as cli_module
+    from app.storage.candle_store import LocalFileCandleStore
+
+    candles, _ = _shifted_candles()
+    universe = ALL_CURATED_INSTRUMENTS[:2]
+    monkeypatch.setattr(svc_module, "ALL_CURATED_INSTRUMENTS", universe)
+    local_store = LocalFileCandleStore(base_dir=tmp_path, prefix="test")
+    asyncio.run(local_store.save_daily(_snapshot(universe[0].symbol, candles)))
+    asyncio.run(local_store.save_daily(_snapshot(universe[1].symbol, candles)))
+    monkeypatch.setenv("HISTORY_LOCAL_DIR", str(tmp_path))
+    monkeypatch.setenv("HISTORY_GCS_PREFIX", "test")
+    assert cli_module.main([]) == 0
