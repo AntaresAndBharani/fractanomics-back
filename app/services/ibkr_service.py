@@ -51,6 +51,7 @@ _EXPIRY_WARNING_DAYS = 14
 # may list arbitrarily many distinct symbols; without a cap a single upload fans out into an
 # unbounded number of outbound Yahoo searches (resource exhaustion / upstream IP blocking).
 _MAX_REMOTE_SYMBOL_LOOKUPS = 200
+_CONFIDENT_YAHOO_SCORE = 150
 _CHARTABLE_CATEGORIES = frozenset({"STK", "ETF", "FUND", "EQUITY"})
 _NON_CHARTABLE_CATEGORIES = frozenset({"OPT", "FOP", "FUT", "BOND", "WAR", "CASH", "CFD", "BILL"})
 _US_EXCHANGES = frozenset(
@@ -895,6 +896,11 @@ class IbkrService:
                             provider="yahoo",
                             upstream_symbol=valid_sym,
                         )
+
+                # An exact candidate plus matching exchange suffix/code is conclusive; skip the
+                # remaining (ISIN) query to keep Yahoo fan-out at one call for the common case.
+                if best_score is not None and best_score >= _CONFIDENT_YAHOO_SCORE:
+                    break
 
             return best_instrument
 
