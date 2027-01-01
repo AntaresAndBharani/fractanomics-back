@@ -825,6 +825,7 @@ class IbkrPosition(BaseModel):
     position_value_native: float = 0.0
     position_value_base: float = 0.0
     cost_basis_base: float = 0.0
+    cost_basis_available: bool = True
     unrealized_pnl_base: float = 0.0
     unrealized_pnl_pct: float = 0.0
     fx_rate_to_base: float = 1.0
@@ -916,6 +917,8 @@ class IbkrAccountSummary(BaseModel):
     realized_pnl_base: float = 0.0
     mapped_positions_count: int = 0
     unmapped_positions_count: int = 0
+    cost_basis_positions_count: int = 0
+    missing_cost_basis_count: int = 0
 
 
 class IbkrAccountData(BaseModel):

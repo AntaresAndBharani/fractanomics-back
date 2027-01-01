@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import httpx
+import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
@@ -212,3 +213,88 @@ def test_create_app_silences_httpx_info_logging_to_protect_flex_token(tmp_path: 
     create_app(settings=settings)
     assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
     assert logging.getLogger("httpcore").getEffectiveLevel() >= logging.WARNING
+
+
+async def test_ibkr_symbol_resolution_prefers_exchange_match_and_tracks_missing_cost(
+    tmp_path: Path,
+) -> None:
+    from app.providers.ibkr_flex import IbkrFlexClient
+    from app.providers.yahoo import YahooSearchHit
+    from app.services.ibkr_service import IbkrService
+    from app.storage.ibkr_store import IbkrCrypto, LocalFileIbkrStore
+
+    class _MockYahoo:
+        async def search_instruments(self, query: str, *, limit: int = 8) -> list[YahooSearchHit]:
+            if "RACE" in query or "NL0011585146" in query:
+                return [
+                    YahooSearchHit(
+                        symbol="RACE.MI", name="Ferrari NV", quote_type="EQUITY", exchange="MIL"
+                    ),
+                    YahooSearchHit(
+                        symbol="RACE", name="Ferrari NV", quote_type="EQUITY", exchange="NYQ"
+                    ),
+                ]
+            if "IGLN" in query or "IE00B4ND3602" in query:
+                return [
+                    YahooSearchHit(
+                        symbol="PHYMF",
+                        name="iShares Physical Gold ETC",
+                        quote_type="ETF",
+                        exchange="PNK",
+                    ),
+                    YahooSearchHit(
+                        symbol="IGLN.DE",
+                        name="iShares Physical Gold ETC",
+                        quote_type="ETF",
+                        exchange="GER",
+                    ),
+                ]
+            return []
+
+    xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+<FlexQueryResponse type="AF">
+  <FlexStatements count="1">
+    <FlexStatement accountId="U1234567" fromDate="20261201" toDate="20261231">
+      <OpenPositions>
+        <OpenPosition symbol="IGLN" description="ISHARES GOLD" assetCategory="ETF"
+          listingExchange="FWB2" isin="IE00B4ND3602" currency="EUR"
+          position="10" markPrice="68.75" positionValue="687.50"
+          fxRateToBase="1.0" levelOfDetail="SUMMARY" />
+        <OpenPosition symbol="RACE" description="FERRARI NV" assetCategory="STK"
+          listingExchange="NYSE" isin="NL0011585146" currency="USD"
+          position="1" markPrice="400.0" positionValue="400.0"
+          costBasisPrice="350.0" costBasisMoney="350.0" fifoPnlUnrealized="50.0"
+          fxRateToBase="0.94" levelOfDetail="SUMMARY" />
+      </OpenPositions>
+    </FlexStatement>
+  </FlexStatements>
+</FlexQueryResponse>
+"""
+    http_client = httpx.AsyncClient()
+    try:
+        svc = IbkrService(
+            store=LocalFileIbkrStore(tmp_path / "ibkr"),
+            crypto=IbkrCrypto(""),
+            flex_client=IbkrFlexClient(
+                base_url="https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService",
+                http_client=http_client,
+            ),
+            yahoo_provider=_MockYahoo(),  # type: ignore[arg-type]
+        )
+        res = await svc.import_xml("user-1", xml)
+    finally:
+        await http_client.aclose()
+
+    acct = res.snapshot.accounts[0]
+    assert acct.summary.base_currency == "EUR"
+    assert acct.summary.cost_basis_positions_count == 1
+    assert acct.summary.missing_cost_basis_count == 1
+    # Only RACE (with cost basis) contributes to unrealized P&L
+    assert acct.summary.unrealized_pnl_base == pytest.approx(50.0 * 0.94)
+    assert acct.summary.unrealized_pnl_pct == pytest.approx((50.0 / 350.0) * 100.0)
+
+    by_ibkr = {p.ibkr_symbol: p for p in acct.positions}
+    assert by_ibkr["RACE"].portal_symbol == "RACE"
+    assert by_ibkr["IGLN"].portal_symbol == "IGLN.DE"
+    assert by_ibkr["IGLN"].cost_basis_available is False
+    assert by_ibkr["IGLN"].unrealized_pnl_base == 0.0
