@@ -179,3 +179,144 @@ async def test_flex_client_maps_1012_without_leaking_token() -> None:
     assert exc_info.value.code == "IBKR_TOKEN_INVALID"
     assert exc_info.value.status_code == 400
     assert secret_token not in exc_info.value.message
+
+
+def test_parse_flex_xml_cost_basis_fallbacks_and_missing_cost_basis() -> None:
+    xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+<FlexQueryResponse type="AF">
+  <FlexStatements count="1">
+    <FlexStatement accountId="U1234567" fromDate="20260101" toDate="20261231">
+      <OpenPositions>
+        <OpenPosition symbol="OPENP" assetCategory="STK" listingExchange="NYSE"
+          currency="USD" position="10" multiplier="1" costBasisPrice=""
+          openPrice="125.0" markPrice="150.0" positionValue="1500.0"
+          fifoPnlUnrealized="" fxRateToBase="0.95" levelOfDetail="SUMMARY" />
+        <OpenPosition symbol="CBMONEY" assetCategory="STK" listingExchange="NYSE"
+          currency="USD" position="4" multiplier="1" costBasisMoney="440.0"
+          markPrice="120.0" positionValue="480.0"
+          fxRateToBase="0.95" levelOfDetail="SUMMARY" />
+        <OpenPosition symbol="FIFOPNL" assetCategory="STK" listingExchange="NYSE"
+          currency="USD" position="5" multiplier="1" markPrice="200.0"
+          positionValue="1000.0" fifoPnlUnrealized="250.0"
+          fxRateToBase="0.95" levelOfDetail="SUMMARY" />
+        <OpenPosition symbol="NOCOST" assetCategory="STK" listingExchange="FWB2"
+          currency="EUR" position="64.4445" multiplier="1" markPrice="68.75"
+          positionValue="4430.56" fxRateToBase="1.0" levelOfDetail="SUMMARY" />
+        <OpenPosition symbol="NOMARK" assetCategory="STK" listingExchange="FWB2"
+          currency="EUR" position="2" multiplier="1" positionValue="220.0"
+          costBasisPrice="100.0" fxRateToBase="1.0" levelOfDetail="SUMMARY" />
+      </OpenPositions>
+    </FlexStatement>
+  </FlexStatements>
+</FlexQueryResponse>
+"""
+    parsed = parse_flex_xml(xml)
+    acct = parsed.accounts[0]
+    # Inferred EUR base currency from explicit fxRateToBase="1.0"
+    assert acct.base_currency == "EUR"
+    by_sym = {p.symbol: p for p in acct.positions}
+
+    openp = by_sym["OPENP"]
+    assert openp.cost_basis_available is True
+    assert openp.avg_cost == pytest.approx(125.0)
+    assert openp.cost_basis_base == pytest.approx(1250.0 * 0.95)
+    # Empty string fifoPnlUnrealized="" fell back to pos_val_base - cost_basis_base
+    assert openp.unrealized_pnl_base == pytest.approx(250.0 * 0.95)
+    assert openp.unrealized_pnl_pct == pytest.approx(20.0)
+
+    cbm = by_sym["CBMONEY"]
+    assert cbm.cost_basis_available is True
+    assert cbm.avg_cost == pytest.approx(110.0)
+    assert cbm.cost_basis_base == pytest.approx(440.0 * 0.95)
+    assert cbm.unrealized_pnl_base == pytest.approx(40.0 * 0.95)
+
+    fifo = by_sym["FIFOPNL"]
+    assert fifo.cost_basis_available is True
+    assert fifo.avg_cost == pytest.approx(150.0)
+    assert fifo.cost_basis_base == pytest.approx(750.0 * 0.95)
+    assert fifo.unrealized_pnl_base == pytest.approx(250.0 * 0.95)
+
+    nocost = by_sym["NOCOST"]
+    assert nocost.cost_basis_available is False
+    assert nocost.avg_cost == 0.0
+    assert nocost.cost_basis_base == 0.0
+    # Never fabricate 100% fake profit equal to market value!
+    assert nocost.unrealized_pnl_base == 0.0
+    assert nocost.unrealized_pnl_pct == 0.0
+
+    nomark = by_sym["NOMARK"]
+    assert nomark.eod_price == pytest.approx(110.0)
+    assert nomark.unrealized_pnl_base == pytest.approx(20.0)
+
+
+def test_parse_flex_xml_lot_enrichment_lot_only_aggregation_and_latest_date() -> None:
+    xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+<FlexQueryResponse type="AF">
+  <FlexStatements count="1">
+    <FlexStatement accountId="U1234567" fromDate="20261201" toDate="20261231">
+      <EquitySummaryInBase>
+        <EquitySummaryByReportDateInBase reportDate="20261231" currency="EUR"
+          total="10000.0" cash="1000.0" stock="9000.0" />
+      </EquitySummaryInBase>
+      <OpenPositions>
+        <OpenPosition symbol="OLDROW" conid="111" currency="EUR" position="10"
+          markPrice="50.0" costBasisPrice="40.0" reportDate="20261230" levelOfDetail="SUMMARY" />
+        <OpenPosition symbol="ENRICH" conid="222" currency="EUR" position="10"
+          markPrice="120.0" positionValue="1200.0" reportDate="20261231" levelOfDetail="SUMMARY" />
+        <OpenPosition symbol="ENRICH" conid="222" currency="EUR" position="4"
+          markPrice="120.0" openPrice="90.0" reportDate="20261231" levelOfDetail="LOT" />
+        <OpenPosition symbol="ENRICH" conid="222" currency="EUR" position="6"
+          markPrice="120.0" openPrice="100.0" reportDate="20261231" levelOfDetail="LOT" />
+      </OpenPositions>
+      <CashReport>
+        <CashReportCurrency currency="USD" endingCash="1000.0" />
+      </CashReport>
+      <ConversionRates>
+        <ConversionRate fromCurrency="USD" toCurrency="EUR" rate="0.94" />
+      </ConversionRates>
+    </FlexStatement>
+  </FlexStatements>
+</FlexQueryResponse>
+"""
+    parsed = parse_flex_xml(xml)
+    acct = parsed.accounts[0]
+    assert acct.base_currency == "EUR"
+    # OLDROW from 20261230 excluded; only latest date 20261231 kept
+    assert [p.symbol for p in acct.positions] == ["ENRICH"]
+    enrich = acct.positions[0]
+    assert enrich.cost_basis_available is True
+    assert enrich.avg_cost == pytest.approx(96.0)
+    assert enrich.cost_basis_base == pytest.approx(960.0)
+    assert enrich.unrealized_pnl_base == pytest.approx(240.0)
+    # CashReportCurrency missing fxRateToBase picked up ConversionRate
+    assert acct.cash_balances[0].fx_rate_to_base == pytest.approx(0.94)
+    assert acct.cash_balances[0].base_value == pytest.approx(940.0)
+
+
+def test_parse_flex_xml_lot_only_aggregates_single_position() -> None:
+    xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+<FlexQueryResponse type="AF">
+  <FlexStatements count="1">
+    <FlexStatement accountId="U1234567" fromDate="20261201" toDate="20261231">
+      <AccountInformation accountId="U1234567" currency="USD" />
+      <OpenPositions>
+        <OpenPosition symbol="AAPL" conid="265598" currency="USD" position="2"
+          markPrice="200.0" positionValue="400.0" openPrice="150.0"
+          fxRateToBase="1.0" reportDate="20261231" levelOfDetail="LOT" />
+        <OpenPosition symbol="AAPL" conid="265598" currency="USD" position="3"
+          markPrice="200.0" openPrice="180.0"
+          fxRateToBase="1.0" reportDate="20261231" levelOfDetail="LOT" />
+      </OpenPositions>
+    </FlexStatement>
+  </FlexStatements>
+</FlexQueryResponse>
+"""
+    parsed = parse_flex_xml(xml)
+    acct = parsed.accounts[0]
+    assert len(acct.positions) == 1
+    p = acct.positions[0]
+    assert p.quantity == pytest.approx(5.0)
+    assert p.cost_basis_available is True
+    assert p.cost_basis_base == pytest.approx(840.0)
+    assert p.avg_cost == pytest.approx(168.0)
+    assert p.unrealized_pnl_base == pytest.approx(160.0)

@@ -88,6 +88,47 @@ _EXCHANGE_SUFFIXES: dict[str, str] = {
     "BVMF": ".SA",
     "MEXI": ".MX",
 }
+_YAHOO_EXCHANGE_CODES: dict[str, frozenset[str]] = {
+    "IBIS": frozenset({"GER", "FRA", "ETR"}),
+    "IBIS2": frozenset({"GER", "FRA", "ETR"}),
+    "XETRA": frozenset({"GER", "FRA", "ETR"}),
+    "FWB": frozenset({"FRA", "GER", "ETR"}),
+    "FWB2": frozenset({"FRA", "GER", "ETR"}),
+    "BM": frozenset({"MCE"}),
+    "MEFF": frozenset({"MCE"}),
+    "LSE": frozenset({"LSE", "IOB"}),
+    "LSEETF": frozenset({"LSE", "IOB"}),
+    "SBF": frozenset({"PAR"}),
+    "AEB": frozenset({"AMS"}),
+    "EBS": frozenset({"EBS"}),
+    "SWX": frozenset({"EBS"}),
+    "BVME": frozenset({"MIL"}),
+    "BVME.ETF": frozenset({"MIL"}),
+    "TSE": frozenset({"TOR"}),
+    "VENTURE": frozenset({"VAN"}),
+    "SEHK": frozenset({"HKG"}),
+    "TSEJ": frozenset({"JPX", "TYO"}),
+    "ASX": frozenset({"ASX"}),
+    "SGX": frozenset({"SES"}),
+    "VSE": frozenset({"VIE"}),
+    "SFB": frozenset({"STO"}),
+    "CPH": frozenset({"CPH"}),
+    "OSE": frozenset({"OSL"}),
+    "HEX": frozenset({"HEL"}),
+    "WSE": frozenset({"WSE"}),
+    "EBR": frozenset({"BRU"}),
+    "BVMF": frozenset({"SAO"}),
+    "MEXI": frozenset({"MEX"}),
+}
+_EXCHANGE_SUFFIX_FAMILIES: dict[str, frozenset[str]] = {
+    "IBIS": frozenset({".DE", ".F"}),
+    "IBIS2": frozenset({".DE", ".F"}),
+    "XETRA": frozenset({".DE", ".F"}),
+    "FWB": frozenset({".F", ".DE"}),
+    "FWB2": frozenset({".F", ".DE"}),
+}
+_US_YAHOO_EXCHANGES = frozenset({"NYQ", "NMS", "NGM", "NCM", "ASE", "PCX", "BTS", "BATS", "IEX"})
+_OTC_YAHOO_EXCHANGES = frozenset({"PNK", "OQX", "OQB", "OTC", "YHD"})
 
 
 class IbkrServiceError(Exception):
@@ -175,13 +216,91 @@ def _spec_to_resolved(spec: InstrumentSpec) -> IbkrResolvedInstrument:
     )
 
 
-def _resolve_curated(ibkr_symbol: str, listing_exchange: str) -> IbkrResolvedInstrument | None:
+def _resolve_curated(
+    ibkr_symbol: str, listing_exchange: str, currency: str = ""
+) -> IbkrResolvedInstrument | None:
     """Resolve an IBKR symbol against the curated catalog only (no network calls)."""
+    want_ccy = currency.strip().upper()
     for cand in _candidate_symbols(ibkr_symbol, listing_exchange):
         spec = get_instrument(cand) or find_curated_by_upstream(cand)
         if spec is not None:
+            if want_ccy and spec.currency.strip().upper() != want_ccy:
+                continue
             return _spec_to_resolved(spec)
     return None
+
+
+def _expected_yahoo_suffixes(listing_exchange: str) -> frozenset[str]:
+    exch = listing_exchange.strip().upper()
+    if exch in _EXCHANGE_SUFFIX_FAMILIES:
+        return _EXCHANGE_SUFFIX_FAMILIES[exch]
+    suffix = _EXCHANGE_SUFFIXES.get(exch)
+    if suffix:
+        return frozenset({suffix})
+    return frozenset()
+
+
+def _dot_suffix(symbol: str) -> str:
+    idx = symbol.rfind(".")
+    return symbol[idx:].upper() if idx > 0 else ""
+
+
+def _score_yahoo_hit(
+    *,
+    symbol: str,
+    exchange: str | None,
+    listing_exchange: str,
+    currency: str,
+    expected_candidates: frozenset[str],
+    curated_currency: str | None,
+) -> int:
+    score = 0
+    sym_upper = symbol.upper()
+    exch_upper = listing_exchange.strip().upper()
+    yahoo_exch = (exchange or "").strip().upper()
+    want_ccy = currency.strip().upper()
+    suffix = _dot_suffix(sym_upper)
+    expected_suffixes = _expected_yahoo_suffixes(exch_upper)
+    is_us = exch_upper in _US_EXCHANGES
+
+    if sym_upper in expected_candidates:
+        score += 100
+
+    if expected_suffixes:
+        if suffix in expected_suffixes:
+            score += 50
+        elif suffix:
+            score -= 40
+    elif is_us:
+        if not suffix:
+            score += 50
+        else:
+            score -= 40
+
+    expected_yahoo_exch = _YAHOO_EXCHANGE_CODES.get(exch_upper)
+    if expected_yahoo_exch and yahoo_exch in expected_yahoo_exch:
+        score += 30
+    elif is_us and yahoo_exch in _US_YAHOO_EXCHANGES:
+        score += 30
+
+    if curated_currency is not None and want_ccy:
+        if curated_currency.strip().upper() == want_ccy:
+            score += 20
+        else:
+            score -= 25
+
+    if exch_upper not in {"PINK", "OTC"}:
+        is_otc_code = yahoo_exch in _OTC_YAHOO_EXCHANGES
+        is_otc_ticker = (
+            not suffix
+            and len(sym_upper) == 5
+            and sym_upper.isalpha()
+            and sym_upper.endswith(("F", "Y"))
+        )
+        if is_otc_code or is_otc_ticker:
+            score -= 60
+
+    return score
 
 
 def _quote_type_to_group(quote_type: str) -> tuple[AssetClass, CatalogGroup, str]:
@@ -479,7 +598,7 @@ class IbkrService:
         # 1. Resolve against the curated catalog locally (no network) for every key.
         remote_candidates: list[tuple[tuple[str, str, str], tuple[str, str, str, str, str]]] = []
         for key, meta in lookup_keys.items():
-            curated = _resolve_curated(meta[0], meta[1])
+            curated = _resolve_curated(meta[0], meta[1], meta[4])
             resolved_map[key] = curated
             if curated is None:
                 remote_candidates.append((key, meta))
@@ -524,7 +643,9 @@ class IbkrService:
             unmapped_count = 0
             invested_base = 0.0
             unreal_base = 0.0
-            cost_basis_total = 0.0
+            cost_basis_total_abs = 0.0
+            cost_basis_positions_count = 0
+            missing_cost_basis_count = 0
 
             for pos in acct.positions:
                 k = (pos.symbol.upper(), pos.listing_exchange.upper(), pos.isin.upper())
@@ -540,8 +661,12 @@ class IbkrService:
                 else:
                     unmapped_count += 1
                 invested_base += pos.position_value_base
-                unreal_base += pos.unrealized_pnl_base
-                cost_basis_total += pos.cost_basis_base
+                if pos.cost_basis_available:
+                    unreal_base += pos.unrealized_pnl_base
+                    cost_basis_total_abs += abs(pos.cost_basis_base)
+                    cost_basis_positions_count += 1
+                else:
+                    missing_cost_basis_count += 1
                 positions_out.append(
                     IbkrPosition(
                         account_id=pos.account_id,
@@ -561,6 +686,7 @@ class IbkrService:
                         position_value_native=pos.position_value_native,
                         position_value_base=pos.position_value_base,
                         cost_basis_base=pos.cost_basis_base,
+                        cost_basis_available=pos.cost_basis_available,
                         unrealized_pnl_base=pos.unrealized_pnl_base,
                         unrealized_pnl_pct=pos.unrealized_pnl_pct,
                         fx_rate_to_base=pos.fx_rate_to_base,
@@ -654,9 +780,7 @@ class IbkrService:
             ]
             nav_base = nav_out[-1].total_base if nav_out else invested_base + cash_base
             unreal_pct = (
-                (unreal_base / abs(cost_basis_total)) * 100.0
-                if abs(cost_basis_total) > 1e-9
-                else 0.0
+                (unreal_base / cost_basis_total_abs) * 100.0 if cost_basis_total_abs > 1e-9 else 0.0
             )
 
             accounts_out.append(
@@ -674,6 +798,8 @@ class IbkrService:
                         realized_pnl_base=realized_pnl_base,
                         mapped_positions_count=mapped_count,
                         unmapped_positions_count=unmapped_count,
+                        cost_basis_positions_count=cost_basis_positions_count,
+                        missing_cost_basis_count=missing_cost_basis_count,
                     ),
                     positions=positions_out,
                     trades=trades_out,
@@ -703,21 +829,32 @@ class IbkrService:
         description: str,
         currency: str,
     ) -> IbkrResolvedInstrument | None:
-        # 1. Exact curated catalog or upstream match (zero network calls).
-        curated_match = _resolve_curated(ibkr_symbol, listing_exchange)
+        # 1. Exact curated catalog or upstream match matching currency (zero network calls).
+        curated_match = _resolve_curated(ibkr_symbol, listing_exchange, currency)
         if curated_match is not None:
             return curated_match
 
-        # 2. Fallback to Yahoo search by ISIN (if present) or candidate ticker.
+        # 2. Fallback to Yahoo search scoring candidate ticker and ISIN hits by exchange/currency.
         if self._yahoo is not None:
+            candidates = _candidate_symbols(ibkr_symbol, listing_exchange)
+            expected_candidates = frozenset(c.upper() for c in candidates)
             queries: list[str] = []
-            if len(isin) == 12 and isin.isalnum():
+            if candidates:
+                queries.append(candidates[0])
+            if (
+                len(isin) == 12
+                and isin.isalnum()
+                and isin.upper() not in {q.upper() for q in queries}
+            ):
                 queries.append(isin)
-            queries.extend(_candidate_symbols(ibkr_symbol, listing_exchange)[:1])
+
+            best_score: int | None = None
+            best_instrument: IbkrResolvedInstrument | None = None
+            seen_symbols: set[str] = set()
 
             for query in queries:
                 try:
-                    hits = await self._yahoo.search_instruments(query, limit=5)
+                    hits = await self._yahoo.search_instruments(query, limit=8)
                 except Exception as exc:
                     logger.debug("Yahoo IBKR symbol search failed for %s: %s", query, exc)
                     continue
@@ -726,20 +863,39 @@ class IbkrService:
                         valid_sym = validate_dynamic_symbol(hit.symbol)
                     except ValueError:
                         continue
+                    if valid_sym in seen_symbols:
+                        continue
+                    seen_symbols.add(valid_sym)
+
                     curated = get_instrument(valid_sym) or find_curated_by_upstream(valid_sym)
-                    if curated is not None:
-                        return _spec_to_resolved(curated)
-                    asset_class, group, category = _quote_type_to_group(hit.quote_type)
-                    return IbkrResolvedInstrument(
+                    curated_ccy = curated.currency if curated is not None else None
+                    score = _score_yahoo_hit(
                         symbol=valid_sym,
-                        name=hit.name or description or valid_sym,
-                        category=category,
-                        group=group,
-                        asset_class=asset_class,
-                        currency=currency or "USD",
-                        decimals=2,
-                        provider="yahoo",
-                        upstream_symbol=valid_sym,
+                        exchange=hit.exchange,
+                        listing_exchange=listing_exchange,
+                        currency=currency,
+                        expected_candidates=expected_candidates,
+                        curated_currency=curated_ccy,
                     )
+                    if best_score is not None and score <= best_score:
+                        continue
+                    best_score = score
+                    if curated is not None:
+                        best_instrument = _spec_to_resolved(curated)
+                    else:
+                        asset_class, group, category = _quote_type_to_group(hit.quote_type)
+                        best_instrument = IbkrResolvedInstrument(
+                            symbol=valid_sym,
+                            name=hit.name or description or valid_sym,
+                            category=category,
+                            group=group,
+                            asset_class=asset_class,
+                            currency=currency or "USD",
+                            decimals=2,
+                            provider="yahoo",
+                            upstream_symbol=valid_sym,
+                        )
+
+            return best_instrument
 
         return None

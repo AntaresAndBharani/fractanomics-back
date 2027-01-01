@@ -102,6 +102,21 @@ def _safe_float(raw: str | None, default: float = 0.0) -> float:
     return value
 
 
+def _safe_optional_float(raw: str | None) -> float | None:
+    if raw is None:
+        return None
+    text = raw.strip().replace(",", "")
+    if not text or text in {"-", "N/A"}:
+        return None
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    if value != value or value in {float("inf"), float("-inf")}:
+        return None
+    return value
+
+
 def _normalize_ibkr_date(raw: str | None) -> str | None:
     if not raw:
         return None
@@ -161,6 +176,7 @@ class RawIbkrPosition:
     unrealized_pnl_pct: float
     fx_rate_to_base: float
     report_date: str | None
+    cost_basis_available: bool = True
 
 
 @dataclass(slots=True)
@@ -260,6 +276,236 @@ def _parse_flex_error_envelope(root: ET.Element) -> tuple[str, str] | None:
     return None
 
 
+def _clean_currency(raw: str | None) -> str:
+    text = (raw or "").strip().upper()
+    if not text or text == "BASE_SUMMARY":
+        return ""
+    return text
+
+
+def _infer_base_currency(stmt: ET.Element) -> str:
+    acct_info = stmt.find("AccountInformation")
+    if acct_info is not None:
+        acct_ccy = _clean_currency(acct_info.attrib.get("currency"))
+        if acct_ccy:
+            return acct_ccy
+
+    for el in stmt.findall("./EquitySummaryInBase/EquitySummaryByReportDateInBase"):
+        eq_ccy = _clean_currency(el.attrib.get("currency"))
+        if eq_ccy:
+            return eq_ccy
+
+    for el in stmt.findall("./ConversionRates/ConversionRate"):
+        to_ccy = _clean_currency(el.attrib.get("toCurrency"))
+        if to_ccy:
+            return to_ccy
+
+    one_counts: dict[str, int] = {}
+    for path in (
+        "./OpenPositions/OpenPosition",
+        "./CashReport/CashReportCurrency",
+        "./Trades/Trade",
+        "./CashTransactions/CashTransaction",
+    ):
+        for el in stmt.findall(path):
+            ccy = _clean_currency(el.attrib.get("currency"))
+            if not ccy:
+                continue
+            fx = _safe_optional_float(el.attrib.get("fxRateToBase"))
+            if fx is None or fx <= 0.0:
+                continue
+            if abs(fx - 1.0) <= 1e-9:
+                one_counts[ccy] = one_counts.get(ccy, 0) + 1
+
+    if len(one_counts) == 1:
+        return next(iter(one_counts))
+    if one_counts:
+        # Prefer the currency most frequently paired with explicit fxRateToBase == 1.0.
+        return max(one_counts.items(), key=lambda item: item[1])[0]
+
+    return "USD"
+
+
+def _build_fx_rate_map(stmt: ET.Element, base_currency: str) -> dict[str, float]:
+    fx_map: dict[str, float] = {base_currency: 1.0}
+
+    for el in stmt.findall("./ConversionRates/ConversionRate"):
+        from_ccy = _clean_currency(el.attrib.get("fromCurrency"))
+        to_ccy = _clean_currency(el.attrib.get("toCurrency"))
+        rate = _safe_optional_float(el.attrib.get("rate"))
+        if from_ccy and to_ccy == base_currency and rate is not None and rate > 0.0:
+            fx_map[from_ccy] = rate
+
+    for path in (
+        "./OpenPositions/OpenPosition",
+        "./Trades/Trade",
+        "./CashTransactions/CashTransaction",
+        "./CashReport/CashReportCurrency",
+    ):
+        for el in stmt.findall(path):
+            ccy = _clean_currency(el.attrib.get("currency"))
+            if not ccy or ccy == base_currency:
+                continue
+            fx = _safe_optional_float(el.attrib.get("fxRateToBase"))
+            if fx is not None and fx > 0.0:
+                fx_map[ccy] = fx
+
+    return fx_map
+
+
+def _position_group_key(el: ET.Element, base_currency: str) -> tuple[str, str, str]:
+    conid = (el.attrib.get("conid") or "").strip()
+    symbol = (el.attrib.get("symbol") or "").strip().upper()
+    primary = conid or symbol
+    ccy = _clean_currency(el.attrib.get("currency")) or base_currency
+    exch = (el.attrib.get("listingExchange") or "").strip().upper()
+    return (primary, ccy, exch)
+
+
+def _extract_elem_cost_basis(
+    el: ET.Element,
+    *,
+    qty: float,
+    mult: float,
+    pos_val_native: float,
+) -> tuple[bool, float, float, float | None]:
+    """Return (cost_basis_available, avg_cost, cost_money_native, fifo_unreal_native)."""
+    denom = qty * mult
+    cost_price_opt = _safe_optional_float(el.attrib.get("costBasisPrice"))
+    open_price_opt = _safe_optional_float(el.attrib.get("openPrice"))
+    cost_money_opt = _safe_optional_float(el.attrib.get("costBasisMoney"))
+    fifo_unreal_opt = _safe_optional_float(el.attrib.get("fifoPnlUnrealized"))
+
+    effective_price: float | None = None
+    if cost_price_opt is not None and abs(cost_price_opt) > 1e-12:
+        effective_price = cost_price_opt
+    elif open_price_opt is not None and abs(open_price_opt) > 1e-12:
+        effective_price = open_price_opt
+
+    if cost_money_opt is not None and abs(cost_money_opt) > 1e-12:
+        avg_cost = (
+            effective_price
+            if effective_price is not None
+            else (cost_money_opt / denom if abs(denom) > 1e-12 else 0.0)
+        )
+        return True, avg_cost, cost_money_opt, fifo_unreal_opt
+
+    if effective_price is not None:
+        return True, effective_price, denom * effective_price, fifo_unreal_opt
+
+    if fifo_unreal_opt is not None:
+        cost_money_native = pos_val_native - fifo_unreal_opt
+        avg_cost = cost_money_native / denom if abs(denom) > 1e-12 else 0.0
+        return True, avg_cost, cost_money_native, fifo_unreal_opt
+
+    return False, 0.0, 0.0, None
+
+
+def _aggregate_lot_cost_basis(
+    lots: list[ET.Element],
+    *,
+    default_mult: float,
+) -> tuple[bool, float, float, float | None]:
+    """Aggregate cost basis across LOT elements for a single security."""
+    total_denom = 0.0
+    total_cost_money = 0.0
+    has_any_cost = False
+    all_have_fifo = True
+    total_fifo = 0.0
+
+    for lot in lots:
+        l_qty = _safe_float(lot.attrib.get("position"))
+        if l_qty == 0.0:
+            continue
+        l_mult = _safe_float(lot.attrib.get("multiplier"), default=default_mult) or default_mult
+        l_mark_opt = _safe_optional_float(lot.attrib.get("markPrice"))
+        l_val_opt = _safe_optional_float(lot.attrib.get("positionValue"))
+        if l_val_opt is not None:
+            l_val = l_val_opt
+        else:
+            l_val = l_qty * l_mult * (l_mark_opt if l_mark_opt is not None else 0.0)
+
+        avail, _avg, cm, fifo = _extract_elem_cost_basis(
+            lot, qty=l_qty, mult=l_mult, pos_val_native=l_val
+        )
+        if not avail:
+            continue
+        has_any_cost = True
+        total_denom += l_qty * l_mult
+        total_cost_money += cm
+        if fifo is None:
+            all_have_fifo = False
+        else:
+            total_fifo += fifo
+
+    if not has_any_cost or abs(total_denom) <= 1e-12:
+        return False, 0.0, 0.0, None
+    avg_cost = total_cost_money / total_denom
+    return True, avg_cost, total_cost_money, (total_fifo if all_have_fifo else None)
+
+
+def _append_position(
+    raw_acct: RawIbkrAccount,
+    el: ET.Element,
+    *,
+    account_id: str,
+    base_currency: str,
+    stmt_to: str | None,
+    qty: float,
+    mult: float,
+    fx: float,
+    mark: float,
+    pos_val_native: float,
+    cost_basis_available: bool,
+    avg_cost: float,
+    cost_money_native: float,
+    fifo_unreal_native: float | None,
+) -> None:
+    pos_val_base = pos_val_native * fx
+    if not cost_basis_available:
+        cost_basis_base = 0.0
+        unreal_base = 0.0
+        unreal_pct = 0.0
+    else:
+        cost_basis_base = cost_money_native * fx
+        unreal_base = (
+            fifo_unreal_native * fx
+            if fifo_unreal_native is not None
+            else pos_val_base - cost_basis_base
+        )
+        unreal_pct = (
+            (unreal_base / abs(cost_basis_base)) * 100.0 if abs(cost_basis_base) > 1e-9 else 0.0
+        )
+    rep_date = _normalize_ibkr_date(el.attrib.get("reportDate")) or stmt_to
+    if rep_date and (raw_acct.report_date is None or rep_date > raw_acct.report_date):
+        raw_acct.report_date = rep_date
+    pos_ccy = _clean_currency(el.attrib.get("currency")) or base_currency
+    raw_acct.positions.append(
+        RawIbkrPosition(
+            account_id=account_id,
+            symbol=(el.attrib.get("symbol") or "").strip(),
+            description=(el.attrib.get("description") or "").strip(),
+            asset_category=(el.attrib.get("assetCategory") or "").strip().upper(),
+            listing_exchange=(el.attrib.get("listingExchange") or "").strip().upper(),
+            isin=(el.attrib.get("isin") or "").strip().upper(),
+            conid=(el.attrib.get("conid") or "").strip(),
+            currency=pos_ccy,
+            quantity=qty,
+            multiplier=mult,
+            avg_cost=avg_cost,
+            eod_price=mark,
+            position_value_native=pos_val_native,
+            position_value_base=pos_val_base,
+            cost_basis_base=cost_basis_base,
+            cost_basis_available=cost_basis_available,
+            unrealized_pnl_base=unreal_base,
+            unrealized_pnl_pct=unreal_pct,
+            fx_rate_to_base=fx,
+            report_date=rep_date,
+        )
+    )
+
+
 def parse_flex_xml(raw_xml: bytes) -> IbkrParsedStatement:
     """Safely parse an IBKR Activity Flex XML payload into normalized raw account records."""
     root = _parse_xml_root(raw_xml)
@@ -291,11 +537,11 @@ def parse_flex_xml(raw_xml: bytes) -> IbkrParsedStatement:
             global_to = stmt_to
 
         acct_info = stmt.find("AccountInformation")
-        base_currency = "USD"
+        base_currency = _infer_base_currency(stmt)
         account_alias = ""
         if acct_info is not None:
-            base_currency = (acct_info.attrib.get("currency") or "USD").strip().upper()
             account_alias = (acct_info.attrib.get("acctAlias") or "").strip()
+        fx_map = _build_fx_rate_map(stmt, base_currency)
 
         raw_acct = RawIbkrAccount(
             account_id=account_id,
@@ -304,16 +550,37 @@ def parse_flex_xml(raw_xml: bytes) -> IbkrParsedStatement:
             report_date=stmt_to,
         )
 
-        # OpenPositions: prefer SUMMARY rows when both SUMMARY and LOT are present
-        # so positions are never double-counted.
-        pos_elems = stmt.findall("./OpenPositions/OpenPosition")
+        # OpenPositions: filter to latest reportDate when multiple dates are present.
+        all_pos_elems = stmt.findall("./OpenPositions/OpenPosition")
+        pos_dates = [
+            d
+            for d in (_normalize_ibkr_date(el.attrib.get("reportDate")) for el in all_pos_elems)
+            if d
+        ]
+        if pos_dates:
+            latest_pos_date = max(pos_dates)
+            pos_elems = [
+                el
+                for el in all_pos_elems
+                if (_normalize_ibkr_date(el.attrib.get("reportDate")) or latest_pos_date)
+                == latest_pos_date
+            ]
+        else:
+            pos_elems = all_pos_elems
+
         has_summary_pos = any(
             (el.attrib.get("levelOfDetail") or "").strip().upper() == "SUMMARY" for el in pos_elems
         )
+        lot_groups: dict[tuple[str, str, str], list[ET.Element]] = {}
+        summary_elems: list[ET.Element] = []
         for el in pos_elems:
             lod = (el.attrib.get("levelOfDetail") or "").strip().upper()
-            if has_summary_pos and lod and lod != "SUMMARY":
-                continue
+            if lod == "LOT":
+                lot_groups.setdefault(_position_group_key(el, base_currency), []).append(el)
+            elif not has_summary_pos or not lod or lod == "SUMMARY":
+                summary_elems.append(el)
+
+        for el in summary_elems:
             symbol = (el.attrib.get("symbol") or "").strip()
             if not symbol:
                 continue
@@ -321,45 +588,109 @@ def parse_flex_xml(raw_xml: bytes) -> IbkrParsedStatement:
             if qty == 0.0:
                 continue
             mult = _safe_float(el.attrib.get("multiplier"), default=1.0) or 1.0
-            fx = _safe_float(el.attrib.get("fxRateToBase"), default=1.0) or 1.0
-            avg_cost = _safe_float(el.attrib.get("costBasisPrice"))
-            mark = _safe_float(el.attrib.get("markPrice"))
-            pos_val_native = _safe_float(el.attrib.get("positionValue"), qty * mult * mark)
-            pos_val_base = pos_val_native * fx
-            cost_money_native = _safe_float(el.attrib.get("costBasisMoney"), qty * mult * avg_cost)
-            cost_basis_base = cost_money_native * fx
-            unreal_base = _safe_float(el.attrib.get("fifoPnlUnrealized")) * fx
-            if el.attrib.get("fifoPnlUnrealized") is None:
-                unreal_base = pos_val_base - cost_basis_base
-            unreal_pct = (
-                (unreal_base / abs(cost_basis_base)) * 100.0 if abs(cost_basis_base) > 1e-9 else 0.0
-            )
-            rep_date = _normalize_ibkr_date(el.attrib.get("reportDate")) or stmt_to
-            if rep_date and (raw_acct.report_date is None or rep_date > raw_acct.report_date):
-                raw_acct.report_date = rep_date
-            raw_acct.positions.append(
-                RawIbkrPosition(
-                    account_id=account_id,
-                    symbol=symbol,
-                    description=(el.attrib.get("description") or "").strip(),
-                    asset_category=(el.attrib.get("assetCategory") or "").strip().upper(),
-                    listing_exchange=(el.attrib.get("listingExchange") or "").strip().upper(),
-                    isin=(el.attrib.get("isin") or "").strip().upper(),
-                    conid=(el.attrib.get("conid") or "").strip(),
-                    currency=(el.attrib.get("currency") or base_currency).strip().upper(),
-                    quantity=qty,
-                    multiplier=mult,
-                    avg_cost=avg_cost,
-                    eod_price=mark,
-                    position_value_native=pos_val_native,
-                    position_value_base=pos_val_base,
-                    cost_basis_base=cost_basis_base,
-                    unrealized_pnl_base=unreal_base,
-                    unrealized_pnl_pct=unreal_pct,
-                    fx_rate_to_base=fx,
-                    report_date=rep_date,
+            pos_ccy = _clean_currency(el.attrib.get("currency")) or base_currency
+            fx_opt = _safe_optional_float(el.attrib.get("fxRateToBase"))
+            fx = fx_opt if (fx_opt is not None and fx_opt > 0.0) else fx_map.get(pos_ccy, 1.0)
+            mark_opt = _safe_optional_float(el.attrib.get("markPrice"))
+            pos_val_opt = _safe_optional_float(el.attrib.get("positionValue"))
+            if pos_val_opt is not None:
+                pos_val_native = pos_val_opt
+                mark = (
+                    mark_opt
+                    if mark_opt is not None
+                    else (pos_val_native / (qty * mult) if abs(qty * mult) > 1e-12 else 0.0)
                 )
+            else:
+                mark = mark_opt if mark_opt is not None else 0.0
+                pos_val_native = qty * mult * mark
+
+            cb_avail, avg_cost, cost_money_native, fifo_unreal_native = _extract_elem_cost_basis(
+                el, qty=qty, mult=mult, pos_val_native=pos_val_native
             )
+            if not cb_avail:
+                matching_lots = lot_groups.get(_position_group_key(el, base_currency))
+                if matching_lots:
+                    cb_avail, avg_cost, cost_money_native, fifo_unreal_native = (
+                        _aggregate_lot_cost_basis(matching_lots, default_mult=mult)
+                    )
+            _append_position(
+                raw_acct,
+                el,
+                account_id=account_id,
+                base_currency=base_currency,
+                stmt_to=stmt_to,
+                qty=qty,
+                mult=mult,
+                fx=fx,
+                mark=mark,
+                pos_val_native=pos_val_native,
+                cost_basis_available=cb_avail,
+                avg_cost=avg_cost,
+                cost_money_native=cost_money_native,
+                fifo_unreal_native=fifo_unreal_native,
+            )
+
+        # If query only includes LOT rows (no SUMMARY), aggregate lots by security.
+        if not has_summary_pos and not summary_elems and lot_groups:
+            for lots in lot_groups.values():
+                first = lots[0]
+                symbol = (first.attrib.get("symbol") or "").strip()
+                if not symbol:
+                    continue
+                mult = _safe_float(first.attrib.get("multiplier"), default=1.0) or 1.0
+                pos_ccy = _clean_currency(first.attrib.get("currency")) or base_currency
+                total_qty = 0.0
+                total_val_native = 0.0
+                mark_candidate: float | None = None
+                fx_candidate: float | None = None
+                for lot in lots:
+                    l_qty = _safe_float(lot.attrib.get("position"))
+                    if l_qty == 0.0:
+                        continue
+                    l_mult = _safe_float(lot.attrib.get("multiplier"), default=mult) or mult
+                    l_mark = _safe_optional_float(lot.attrib.get("markPrice"))
+                    l_val = _safe_optional_float(lot.attrib.get("positionValue"))
+                    l_fx = _safe_optional_float(lot.attrib.get("fxRateToBase"))
+                    if l_mark is not None and mark_candidate is None:
+                        mark_candidate = l_mark
+                    if l_fx is not None and l_fx > 0.0 and fx_candidate is None:
+                        fx_candidate = l_fx
+                    total_qty += l_qty
+                    if l_val is not None:
+                        total_val_native += l_val
+                    elif l_mark is not None:
+                        total_val_native += l_qty * l_mult * l_mark
+                if total_qty == 0.0:
+                    continue
+                fx = fx_candidate if fx_candidate is not None else fx_map.get(pos_ccy, 1.0)
+                mark = (
+                    mark_candidate
+                    if mark_candidate is not None
+                    else (
+                        total_val_native / (total_qty * mult)
+                        if abs(total_qty * mult) > 1e-12
+                        else 0.0
+                    )
+                )
+                cb_avail, avg_cost, cost_money_native, fifo_unreal_native = (
+                    _aggregate_lot_cost_basis(lots, default_mult=mult)
+                )
+                _append_position(
+                    raw_acct,
+                    first,
+                    account_id=account_id,
+                    base_currency=base_currency,
+                    stmt_to=stmt_to,
+                    qty=total_qty,
+                    mult=mult,
+                    fx=fx,
+                    mark=mark,
+                    pos_val_native=total_val_native,
+                    cost_basis_available=cb_avail,
+                    avg_cost=avg_cost,
+                    cost_money_native=cost_money_native,
+                    fifo_unreal_native=fifo_unreal_native,
+                )
 
         # Trades: prefer EXECUTION rows if present to avoid double-counting ORDER/SYMBOL_SUMMARY.
         trade_elems = stmt.findall("./Trades/Trade")
@@ -422,9 +753,8 @@ def parse_flex_xml(raw_xml: bytes) -> IbkrParsedStatement:
             if not currency or currency == "BASE_SUMMARY":
                 continue
             ending_cash = _safe_float(el.attrib.get("endingCash"))
-            fx = _safe_float(el.attrib.get("fxRateToBase"))
-            if fx <= 0.0:
-                fx = 1.0 if currency == base_currency else 1.0
+            fx_opt = _safe_optional_float(el.attrib.get("fxRateToBase"))
+            fx = fx_opt if (fx_opt is not None and fx_opt > 0.0) else fx_map.get(currency, 1.0)
             base_val = (
                 _safe_float(el.attrib.get("endingCashSec"))
                 if currency == base_currency and el.attrib.get("endingCash") is None
