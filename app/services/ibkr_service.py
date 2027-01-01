@@ -170,6 +170,15 @@ class IbkrSyncCooldownError(IbkrServiceError):
         self.retry_after_seconds = retry_after_seconds
 
 
+async def _parse_flex_xml_off_loop(raw_xml: bytes) -> IbkrParsedStatement:
+    """Parse Flex XML in a worker thread.
+
+    Uploaded/downloaded Flex XML can be several MiB of attacker-influenced markup; parsing it
+    synchronously would block the event loop and stall every concurrent request.
+    """
+    return await asyncio.to_thread(parse_flex_xml, raw_xml)
+
+
 def _is_chartable_category(asset_category: str, listing_exchange: str) -> bool:
     cat = asset_category.strip().upper()
     if cat in _NON_CHARTABLE_CATEGORIES:
@@ -448,7 +457,7 @@ class IbkrService:
                 token=raw_token,
                 query_id=payload.query_id,
             )
-            parsed = parse_flex_xml(raw_xml)
+            parsed = await _parse_flex_xml_off_loop(raw_xml)
             snapshot = await self._build_and_save_snapshot(
                 user_id=user_id,
                 parsed=parsed,
@@ -510,7 +519,7 @@ class IbkrService:
                 token=raw_token,
                 query_id=conn.query_id,
             )
-            parsed = parse_flex_xml(raw_xml)
+            parsed = await _parse_flex_xml_off_loop(raw_xml)
             snapshot = await self._build_and_save_snapshot(
                 user_id=user_id,
                 parsed=parsed,
@@ -537,7 +546,7 @@ class IbkrService:
         return IbkrSyncResponse(status=status, snapshot=snapshot)
 
     async def import_xml(self, user_id: str, raw_xml: bytes) -> IbkrSyncResponse:
-        parsed = parse_flex_xml(raw_xml)
+        parsed = await _parse_flex_xml_off_loop(raw_xml)
         snapshot = await self._build_and_save_snapshot(
             user_id=user_id,
             parsed=parsed,
