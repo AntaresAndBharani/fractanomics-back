@@ -433,7 +433,8 @@ def _aggregate_lot_cost_basis(
         has_any_cost = True
         total_denom += l_qty * l_mult
         total_cost_money += cm
-        if fifo is None:
+        if fifo is None or (abs(fifo) <= 1e-12 and abs(l_val - cm) > 1e-6):
+            # Missing or placeholder-zero fifoPnlUnrealized: fall back to derived PnL.
             all_have_fifo = False
         else:
             total_fifo += fifo

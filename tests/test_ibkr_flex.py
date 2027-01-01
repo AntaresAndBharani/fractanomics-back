@@ -390,3 +390,38 @@ def test_parse_flex_xml_ignores_zero_placeholder_fifo_pnl() -> None:
     assert even.cost_basis_base == pytest.approx(500.0)
     assert even.unrealized_pnl_base == pytest.approx(0.0)
     assert even.unrealized_pnl_pct == pytest.approx(0.0)
+
+
+def test_parse_flex_xml_lot_mixed_placeholder_fifo_uses_derived_pnl() -> None:
+    xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+<FlexQueryResponse type="AF">
+  <FlexStatements count="1">
+    <FlexStatement accountId="U1234567" fromDate="20261201" toDate="20261231">
+      <AccountInformation accountId="U1234567" currency="USD" />
+      <OpenPositions>
+        <OpenPosition symbol="MIXED" conid="505" assetCategory="STK" listingExchange="NYSE"
+          currency="USD" position="10" multiplier="1"
+          markPrice="120.0" positionValue="1200.0" fifoPnlUnrealized="0"
+          fxRateToBase="1.0" reportDate="20261231" levelOfDetail="SUMMARY" />
+        <OpenPosition symbol="MIXED" conid="505" assetCategory="STK" listingExchange="NYSE"
+          currency="USD" position="4" multiplier="1"
+          costBasisPrice="90.0" markPrice="120.0" positionValue="480.0"
+          fifoPnlUnrealized="120.0"
+          fxRateToBase="1.0" reportDate="20261231" levelOfDetail="LOT" />
+        <OpenPosition symbol="MIXED" conid="505" assetCategory="STK" listingExchange="NYSE"
+          currency="USD" position="6" multiplier="1"
+          costBasisPrice="100.0" markPrice="120.0" positionValue="720.0"
+          fifoPnlUnrealized="0"
+          fxRateToBase="1.0" reportDate="20261231" levelOfDetail="LOT" />
+      </OpenPositions>
+    </FlexStatement>
+  </FlexStatements>
+</FlexQueryResponse>
+"""
+    parsed = parse_flex_xml(xml)
+    p = parsed.accounts[0].positions[0]
+    assert p.cost_basis_available is True
+    assert p.cost_basis_base == pytest.approx(960.0)
+    # Derived (1200 - 960), not the understated 120 + 0 placeholder sum.
+    assert p.unrealized_pnl_base == pytest.approx(240.0)
+    assert p.unrealized_pnl_pct == pytest.approx(25.0)
