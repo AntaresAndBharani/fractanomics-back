@@ -79,7 +79,7 @@ flowchart LR
   AuthStore -->|"HTTPS GET/POST/DELETE (runtime SA only)"| AuthObjects
   FastAPIApp -->|"Authenticated IBKR connection, Flex sync & XML import"| IbkrSvc
   IbkrSvc -->|"Encrypted token + gzipped snapshot"| IbkrStore
-  IbkrSvc -->|"SendRequest / GetStatement v3 (1019 retry)"| IbkrFlexAPI
+  IbkrSvc -->|"SendRequest / GetStatement v3 (1019 retry; bounded transient HTTP 403/429/5xx retry)"| IbkrFlexAPI
   IbkrSvc -->|"Fallback ISIN/ticker resolution"| YahooProv
   IbkrStore --> TokenProv
   IbkrStore -->|"HTTPS GET/POST/DELETE (runtime SA only)"| IbkrObjects
@@ -141,7 +141,7 @@ flowchart LR
 | Bounded In-Memory `TtlStaleCache`, `_DerivedCache`, `HorizonService`, `RecentEntriesService` LRU & `InMemoryRateLimiter` | Process memory inside Cloud Run container | None | Bounded `OrderedDict` LRU caches (incl. 5m `latest` TTL & 10m `extra_symbols` TTL) + bounded sliding-window IP/cooldown limiter (`max_keys=2048`) | Prevents OOM, enables fast resampling, and blunts burst auth/IBKR abuse before GCS |
 | Yahoo Finance Chart & Search API | External public HTTP API (`query1.finance.yahoo.com`, `query2.finance.yahoo.com`, `fc.yahoo.com`) | None (keyless public endpoint) | `Semaphore(12)` quote concurrency + failover + crumb retry; `GBp`/`GBX` -> `GBP` normalization | Watchlist quotes, full daily history, filtered asset discovery, and IBKR ISIN/ticker fallback lookup |
 | Binance Public REST API | External public HTTP API (`api.binance.com`, `data-api.binance.vision`) | None (keyless public endpoint) | Automatic mirror failover on HTTP != 200; batch `/ticker/24hr` quotes; cached `SPOT` `USDT` `exchangeInfo` | Crypto watchlist batch quotes, 35-day `1D` tail reconciliation, and discovery |
-| IBKR Flex Web Service v3 | External HTTPS API (`ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService`) | Per-user read-only Flex Token (`IBKR_ENCRYPTION_KEY` Fernet-encrypted at rest; never logged or returned) | `v=3`, ignores legacy `<Url>` tag, bounded `1019` retry polling, `defusedxml` XXE-safe parser, `60s` per-user sync cooldown | Read-only retrieval of positions, trades, cash balances, cash flows, and NAV equity history |
+| IBKR Flex Web Service v3 | External HTTPS API (`ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService`) | Per-user read-only Flex Token (`IBKR_ENCRYPTION_KEY` Fernet-encrypted at rest; never logged or returned) | `v=3`, ignores legacy `<Url>` tag, bounded `1019` retry polling, bounded (max 2 retries) transient HTTP `403`/`429`/`5xx` retry with Flex-compatible headers and token-free HTTP error logging, `defusedxml` XXE-safe parser, `60s` per-user sync cooldown | Read-only retrieval of positions, trades, cash balances, cash flows, and NAV equity history |
 
 ### Functionality → System Call Matrix
 
