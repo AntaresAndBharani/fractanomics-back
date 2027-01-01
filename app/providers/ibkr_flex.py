@@ -393,7 +393,7 @@ def _extract_elem_cost_basis(
     if effective_price is not None:
         return True, effective_price, denom * effective_price, fifo_unreal_opt
 
-    if fifo_unreal_opt is not None:
+    if fifo_unreal_opt is not None and abs(fifo_unreal_opt) > 1e-12:
         cost_money_native = pos_val_native - fifo_unreal_opt
         avg_cost = cost_money_native / denom if abs(denom) > 1e-12 else 0.0
         return True, avg_cost, cost_money_native, fifo_unreal_opt
@@ -433,7 +433,8 @@ def _aggregate_lot_cost_basis(
         has_any_cost = True
         total_denom += l_qty * l_mult
         total_cost_money += cm
-        if fifo is None:
+        if fifo is None or (abs(fifo) <= 1e-12 and abs(l_val - cm) > 1e-6):
+            # Missing or placeholder-zero fifoPnlUnrealized: fall back to derived PnL.
             all_have_fifo = False
         else:
             total_fifo += fifo
@@ -468,11 +469,13 @@ def _append_position(
         unreal_pct = 0.0
     else:
         cost_basis_base = cost_money_native * fx
-        unreal_base = (
-            fifo_unreal_native * fx
-            if fifo_unreal_native is not None
-            else pos_val_base - cost_basis_base
-        )
+        derived_unreal_base = pos_val_base - cost_basis_base
+        if fifo_unreal_native is not None and (
+            abs(fifo_unreal_native) > 1e-12 or abs(pos_val_native - cost_money_native) <= 1e-6
+        ):
+            unreal_base = fifo_unreal_native * fx
+        else:
+            unreal_base = derived_unreal_base
         unreal_pct = (
             (unreal_base / abs(cost_basis_base)) * 100.0 if abs(cost_basis_base) > 1e-9 else 0.0
         )
