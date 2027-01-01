@@ -12,8 +12,15 @@ from defusedxml import ElementTree as SafeET
 
 logger = logging.getLogger(__name__)
 
-_DEFAULT_USER_AGENT = "Fractanomics/1.0"
+_DEFAULT_USER_AGENT = "Java/17.0.10"
 _RETRYABLE_ERROR_CODES = frozenset({"1019"})
+_HTTP_RETRYABLE_STATUS_CODES = frozenset({403, 429, 500, 502, 503, 504})
+_HTTP_MAX_RETRIES = 2
+_HTTP_403_ERROR_MESSAGE = (
+    "IBKR Flex Web Service rejected the request with HTTP 403 (upstream WAF or IP restriction). "
+    "Your Flex token is likely still valid; retry shortly, check that 'Valid For IP Address' "
+    "is blank in IBKR Flex settings, or use XML upload fallback."
+)
 
 
 class IbkrFlexError(Exception):
@@ -855,6 +862,73 @@ def parse_flex_xml(raw_xml: bytes) -> IbkrParsedStatement:
     )
 
 
+def _build_flex_headers(*, close_connection: bool = False) -> dict[str, str]:
+    headers = {
+        "User-Agent": _DEFAULT_USER_AGENT,
+        "Accept": "application/xml, text/xml, */*",
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+    if close_connection:
+        headers["Connection"] = "close"
+    return headers
+
+
+def _classify_error_body(content: bytes) -> str:
+    if not content or not content.strip():
+        return "empty"
+    sample = content[:512].lower()
+    if b"access denied" in sample:
+        return "html_access_denied"
+    if b"<html" in sample:
+        return "html"
+    if b"<?xml" in sample or b"<flex" in sample:
+        return "xml"
+    return "other"
+
+
+def _log_http_error(
+    endpoint: str,
+    response: httpx.Response,
+    attempt: int,
+    max_attempts: int,
+) -> None:
+    content_type = response.headers.get("content-type", "")[:80]
+    server = response.headers.get("server", "")[:80]
+    retry_after = response.headers.get("retry-after", "")[:40]
+    body_kind = _classify_error_body(response.content)
+    # Never log response.url, query parameters, Flex tokens, or raw response bodies.
+    logger.warning(
+        "IBKR Flex %s HTTP %d (attempt %d/%d) "
+        "content_type=%r server=%r retry_after=%r body_kind=%s",
+        endpoint,
+        response.status_code,
+        attempt,
+        max_attempts,
+        content_type,
+        server,
+        retry_after,
+        body_kind,
+    )
+
+
+def _build_http_error(endpoint: str, status_code: int) -> IbkrFlexError:
+    if status_code == 403:
+        return IbkrFlexError(
+            _HTTP_403_ERROR_MESSAGE,
+            code="IBKR_UPSTREAM_UNAVAILABLE",
+            status_code=502,
+        )
+    if endpoint == "SendRequest":
+        message = f"IBKR Flex Web Service returned HTTP {status_code}."
+    else:
+        message = f"IBKR Flex GetStatement returned HTTP {status_code}."
+    return IbkrFlexError(
+        message,
+        code="IBKR_UPSTREAM_UNAVAILABLE",
+        status_code=502,
+    )
+
+
 class IbkrFlexClient:
     """Async client for IBKR Flex Web Service v3 (SendRequest -> GetStatement)."""
 
@@ -880,28 +954,40 @@ class IbkrFlexClient:
 
     async def _send_request(self, *, token: str, query_id: str) -> str:
         url = f"{self._base_url}/SendRequest"
-        try:
-            response = await self._client.get(
-                url,
-                params={"t": token, "q": query_id, "v": "3"},
-                headers={"User-Agent": _DEFAULT_USER_AGENT},
-                timeout=self._timeout,
-            )
-        except httpx.HTTPError as exc:
-            logger.warning("IBKR Flex SendRequest network error: %s", type(exc).__name__)
-            raise IbkrFlexError(
-                "Could not reach IBKR Flex Web Service. Please try again shortly.",
-                code="IBKR_UPSTREAM_UNAVAILABLE",
-                status_code=502,
-            ) from exc
+        max_attempts = _HTTP_MAX_RETRIES + 1
+        response: httpx.Response | None = None
 
-        if response.status_code >= 400:
-            raise IbkrFlexError(
-                f"IBKR Flex Web Service returned HTTP {response.status_code}.",
-                code="IBKR_UPSTREAM_UNAVAILABLE",
-                status_code=502,
-            )
+        for attempt in range(max_attempts):
+            if attempt > 0:
+                delay = min(5.0, max(0.05, self._poll_base_delay) * attempt)
+                await asyncio.sleep(delay)
 
+            try:
+                response = await self._client.get(
+                    url,
+                    params={"t": token, "q": query_id, "v": "3"},
+                    headers=_build_flex_headers(close_connection=(attempt > 0)),
+                    timeout=self._timeout,
+                )
+            except httpx.HTTPError as exc:
+                logger.warning("IBKR Flex SendRequest network error: %s", type(exc).__name__)
+                raise IbkrFlexError(
+                    "Could not reach IBKR Flex Web Service. Please try again shortly.",
+                    code="IBKR_UPSTREAM_UNAVAILABLE",
+                    status_code=502,
+                ) from exc
+
+            if response.status_code >= 400:
+                _log_http_error("SendRequest", response, attempt + 1, max_attempts)
+                if (
+                    response.status_code in _HTTP_RETRYABLE_STATUS_CODES
+                    and attempt < max_attempts - 1
+                ):
+                    continue
+                raise _build_http_error("SendRequest", response.status_code)
+            break
+
+        assert response is not None
         root = _parse_xml_root(response.content)
         error = _parse_flex_error_envelope(root)
         if error is not None:
@@ -920,6 +1006,8 @@ class IbkrFlexClient:
         # Per IBKR docs (Oct 2024+), always use ndcdyn /GetStatement and ignore legacy <Url>.
         url = f"{self._base_url}/GetStatement"
         last_error: IbkrFlexError | None = None
+        http_error_retries = 0
+        close_connection = False
 
         for attempt in range(self._poll_max_attempts):
             if attempt > 0:
@@ -930,7 +1018,7 @@ class IbkrFlexClient:
                 response = await self._client.get(
                     url,
                     params={"t": token, "q": reference_code, "v": "3"},
-                    headers={"User-Agent": _DEFAULT_USER_AGENT},
+                    headers=_build_flex_headers(close_connection=close_connection),
                     timeout=self._timeout,
                 )
             except httpx.HTTPError as exc:
@@ -942,12 +1030,21 @@ class IbkrFlexClient:
                 ) from exc
 
             if response.status_code >= 400:
-                raise IbkrFlexError(
-                    f"IBKR Flex GetStatement returned HTTP {response.status_code}.",
-                    code="IBKR_UPSTREAM_UNAVAILABLE",
-                    status_code=502,
-                )
+                _log_http_error("GetStatement", response, attempt + 1, self._poll_max_attempts)
+                mapped_http_error = _build_http_error("GetStatement", response.status_code)
+                if (
+                    response.status_code in _HTTP_RETRYABLE_STATUS_CODES
+                    and http_error_retries < _HTTP_MAX_RETRIES
+                    and attempt < self._poll_max_attempts - 1
+                ):
+                    http_error_retries += 1
+                    close_connection = True
+                    last_error = mapped_http_error
+                    continue
+                raise mapped_http_error
 
+            close_connection = False
+            http_error_retries = 0
             raw = response.content
             if b"<FlexQueryResponse" in raw:
                 return raw
