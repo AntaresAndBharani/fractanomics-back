@@ -425,3 +425,156 @@ def test_parse_flex_xml_lot_mixed_placeholder_fifo_uses_derived_pnl() -> None:
     # Derived (1200 - 960), not the understated 120 + 0 placeholder sum.
     assert p.unrealized_pnl_base == pytest.approx(240.0)
     assert p.unrealized_pnl_pct == pytest.approx(25.0)
+
+
+async def test_flex_client_retries_transient_403_with_close_connection() -> None:
+    seen_headers: list[dict[str, str]] = []
+    send_attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal send_attempts
+        if request.url.path.endswith("/SendRequest"):
+            send_attempts += 1
+            seen_headers.append(dict(request.headers))
+            if send_attempts == 1:
+                return httpx.Response(
+                    403,
+                    headers={"content-type": "text/html", "server": "AkamaiGHost"},
+                    content=b"<html><body>Access Denied</body></html>",
+                )
+            return httpx.Response(
+                200,
+                content=(
+                    b"<FlexStatementResponse><Status>Success</Status>"
+                    b"<ReferenceCode>REF-403-OK</ReferenceCode>"
+                    b"</FlexStatementResponse>"
+                ),
+            )
+        return httpx.Response(200, content=SAMPLE_FLEX_XML)
+
+    transport = httpx.MockTransport(handler)
+    async with httpx.AsyncClient(transport=transport) as client:
+        flex = IbkrFlexClient(
+            base_url="https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService",
+            http_client=client,
+            poll_max_attempts=3,
+            poll_base_delay_seconds=0.05,
+        )
+        xml = await flex.fetch_statement_xml(token="SECRET-TOKEN-RETRY", query_id="123456")
+
+    assert b"<FlexQueryResponse" in xml
+    assert send_attempts == 2
+    assert seen_headers[0]["user-agent"] == "Java/17.0.10"
+    assert "application/xml" in seen_headers[0]["accept"]
+    assert seen_headers[0]["connection"] == "keep-alive"
+    assert seen_headers[1]["connection"] == "close"
+
+
+async def test_flex_client_persistent_403_logs_safely_without_token(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    secret_token = "DO-NOT-LOG-TOKEN-778899"
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(
+            403,
+            headers={"content-type": "text/html; charset=utf-8", "server": "AkamaiGHost"},
+            content=f"<html><title>Access Denied</title>token={secret_token}</html>".encode(),
+        )
+
+    transport = httpx.MockTransport(handler)
+    async with httpx.AsyncClient(transport=transport) as client:
+        flex = IbkrFlexClient(
+            base_url="https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService",
+            http_client=client,
+            poll_max_attempts=3,
+            poll_base_delay_seconds=0.05,
+        )
+        with caplog.at_level("WARNING", logger="app.providers.ibkr_flex"):
+            with pytest.raises(IbkrFlexError) as exc_info:
+                await flex.fetch_statement_xml(token=secret_token, query_id="123456")
+
+    assert attempts == 3
+    assert exc_info.value.code == "IBKR_UPSTREAM_UNAVAILABLE"
+    assert exc_info.value.status_code == 502
+    assert "HTTP 403" in exc_info.value.message
+    assert "Valid For IP Address" in exc_info.value.message
+    assert secret_token not in exc_info.value.message
+
+    log_text = "\n".join(record.getMessage() for record in caplog.records)
+    assert "SendRequest HTTP 403" in log_text
+    assert "html_access_denied" in log_text
+    assert "AkamaiGHost" in log_text
+    assert secret_token not in log_text
+
+
+async def test_flex_client_get_statement_retries_503_and_succeeds() -> None:
+    poll_headers: list[dict[str, str]] = []
+    poll_count = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal poll_count
+        if request.url.path.endswith("/SendRequest"):
+            return httpx.Response(
+                200,
+                content=(
+                    b"<FlexStatementResponse><Status>Success</Status>"
+                    b"<ReferenceCode>REF-503</ReferenceCode>"
+                    b"</FlexStatementResponse>"
+                ),
+            )
+        poll_count += 1
+        poll_headers.append(dict(request.headers))
+        if poll_count == 1:
+            return httpx.Response(503, headers={"retry-after": "2"}, content=b"")
+        return httpx.Response(200, content=SAMPLE_FLEX_XML)
+
+    transport = httpx.MockTransport(handler)
+    async with httpx.AsyncClient(transport=transport) as client:
+        flex = IbkrFlexClient(
+            base_url="https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService",
+            http_client=client,
+            poll_max_attempts=4,
+            poll_base_delay_seconds=0.05,
+        )
+        xml = await flex.fetch_statement_xml(token="TOKEN-503", query_id="123456")
+
+    assert b"<FlexQueryResponse" in xml
+    assert poll_count == 2
+    assert poll_headers[1]["connection"] == "close"
+
+
+async def test_flex_client_get_statement_caps_persistent_403_retries() -> None:
+    poll_count = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal poll_count
+        if request.url.path.endswith("/SendRequest"):
+            return httpx.Response(
+                200,
+                content=(
+                    b"<FlexStatementResponse><Status>Success</Status>"
+                    b"<ReferenceCode>REF-403-CAP</ReferenceCode>"
+                    b"</FlexStatementResponse>"
+                ),
+            )
+        poll_count += 1
+        return httpx.Response(403, content=b"<html>Access Denied</html>")
+
+    transport = httpx.MockTransport(handler)
+    async with httpx.AsyncClient(transport=transport) as client:
+        flex = IbkrFlexClient(
+            base_url="https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService",
+            http_client=client,
+            poll_max_attempts=6,
+            poll_base_delay_seconds=0.05,
+        )
+        with pytest.raises(IbkrFlexError) as exc_info:
+            await flex.fetch_statement_xml(token="TOKEN-CAP", query_id="123456")
+
+    assert poll_count == 3
+    assert exc_info.value.code == "IBKR_UPSTREAM_UNAVAILABLE"
+    assert "HTTP 403" in exc_info.value.message
