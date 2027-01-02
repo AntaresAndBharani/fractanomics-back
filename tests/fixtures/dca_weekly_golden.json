@@ -1,0 +1,359 @@
+{
+  "cases": [
+    {
+      "name": "equity_good_friday_holiday",
+      "now_epoch_seconds": 1745668800,
+      "horizon_start_iso": "2025-01-01",
+      "params": {
+        "allocation": 50.0,
+        "fee_pct": 0.0
+      },
+      "candles": [
+        {
+          "time": 1735603200,
+          "open": 94.0,
+          "high": 97.0,
+          "low": 93.0,
+          "close": 95.0
+        },
+        {
+          "time": 1743984000,
+          "open": 99.0,
+          "high": 102.0,
+          "low": 98.0,
+          "close": 100.0
+        },
+        {
+          "time": 1744070400,
+          "open": 100.0,
+          "high": 103.0,
+          "low": 99.0,
+          "close": 101.0
+        },
+        {
+          "time": 1744156800,
+          "open": 101.0,
+          "high": 104.0,
+          "low": 100.0,
+          "close": 102.0
+        },
+        {
+          "time": 1744243200,
+          "open": 102.0,
+          "high": 105.0,
+          "low": 101.0,
+          "close": 103.0
+        },
+        {
+          "time": 1744329600,
+          "open": 99.0,
+          "high": 102.0,
+          "low": 98.0,
+          "close": 100.0
+        },
+        {
+          "time": 1744588800,
+          "open": 104.0,
+          "high": 107.0,
+          "low": 103.0,
+          "close": 105.0
+        },
+        {
+          "time": 1744675200,
+          "open": 105.0,
+          "high": 108.0,
+          "low": 104.0,
+          "close": 106.0
+        },
+        {
+          "time": 1744761600,
+          "open": 106.0,
+          "high": 109.0,
+          "low": 105.0,
+          "close": 107.0
+        },
+        {
+          "time": 1744848000,
+          "open": 124.0,
+          "high": 127.0,
+          "low": 123.0,
+          "close": 125.0
+        },
+        {
+          "time": 1745193600,
+          "open": 119.0,
+          "high": 122.0,
+          "low": 118.0,
+          "close": 120.0
+        },
+        {
+          "time": 1745280000,
+          "open": 120.0,
+          "high": 123.0,
+          "low": 119.0,
+          "close": 121.0
+        },
+        {
+          "time": 1745366400,
+          "open": 121.0,
+          "high": 124.0,
+          "low": 120.0,
+          "close": 122.0
+        },
+        {
+          "time": 1745452800,
+          "open": 122.0,
+          "high": 125.0,
+          "low": 121.0,
+          "close": 123.0
+        },
+        {
+          "time": 1745539200,
+          "open": 99.0,
+          "high": 102.0,
+          "low": 98.0,
+          "close": 100.0
+        }
+      ],
+      "expected": {
+        "eligible": true,
+        "buy_dates": [
+          "2025-04-11",
+          "2025-04-17",
+          "2025-04-25"
+        ],
+        "entry_count": 3,
+        "capital_deployed": 150.0,
+        "entry_fees": 0.0,
+        "current_value": 140.0,
+        "bh_profit": -10.0,
+        "end_date": "2025-04-25"
+      }
+    },
+    {
+      "name": "crypto_7day_ignores_weekend_and_incomplete_week",
+      "now_epoch_seconds": 1746014400,
+      "horizon_start_iso": "2025-01-01",
+      "params": {
+        "allocation": 50.0,
+        "fee_pct": 0.1
+      },
+      "candles": [
+        {
+          "time": 1735603200,
+          "open": 189.0,
+          "high": 192.0,
+          "low": 188.0,
+          "close": 190.0
+        },
+        {
+          "time": 1744588800,
+          "open": 199.0,
+          "high": 202.0,
+          "low": 198.0,
+          "close": 200.0
+        },
+        {
+          "time": 1744675200,
+          "open": 201.0,
+          "high": 204.0,
+          "low": 200.0,
+          "close": 202.0
+        },
+        {
+          "time": 1744761600,
+          "open": 203.0,
+          "high": 206.0,
+          "low": 202.0,
+          "close": 204.0
+        },
+        {
+          "time": 1744848000,
+          "open": 205.0,
+          "high": 208.0,
+          "low": 204.0,
+          "close": 206.0
+        },
+        {
+          "time": 1744934400,
+          "open": 199.0,
+          "high": 202.0,
+          "low": 198.0,
+          "close": 200.0
+        },
+        {
+          "time": 1745020800,
+          "open": 299.0,
+          "high": 302.0,
+          "low": 298.0,
+          "close": 300.0
+        },
+        {
+          "time": 1745107200,
+          "open": 309.0,
+          "high": 312.0,
+          "low": 308.0,
+          "close": 310.0
+        },
+        {
+          "time": 1745193600,
+          "open": 209.0,
+          "high": 212.0,
+          "low": 208.0,
+          "close": 210.0
+        },
+        {
+          "time": 1745539200,
+          "open": 249.0,
+          "high": 252.0,
+          "low": 248.0,
+          "close": 250.0
+        },
+        {
+          "time": 1745625600,
+          "open": 399.0,
+          "high": 402.0,
+          "low": 398.0,
+          "close": 400.0
+        },
+        {
+          "time": 1745712000,
+          "open": 409.0,
+          "high": 412.0,
+          "low": 408.0,
+          "close": 410.0
+        },
+        {
+          "time": 1745798400,
+          "open": 259.0,
+          "high": 262.0,
+          "low": 258.0,
+          "close": 260.0
+        },
+        {
+          "time": 1745884800,
+          "open": 249.0,
+          "high": 252.0,
+          "low": 248.0,
+          "close": 250.0
+        }
+      ],
+      "expected": {
+        "eligible": true,
+        "buy_dates": [
+          "2025-04-18",
+          "2025-04-25"
+        ],
+        "entry_count": 2,
+        "capital_deployed": 100.0,
+        "entry_fees": 0.1,
+        "current_value": 112.5,
+        "bh_profit": 12.4,
+        "end_date": "2025-04-29"
+      }
+    },
+    {
+      "name": "start_date_filter_and_unclosed_friday",
+      "now_epoch_seconds": 1745604000,
+      "horizon_start_iso": "2025-04-10",
+      "params": {
+        "allocation": 50.0,
+        "fee_pct": 0.2
+      },
+      "candles": [
+        {
+          "time": 1743724800,
+          "open": 49.0,
+          "high": 52.0,
+          "low": 48.0,
+          "close": 50.0
+        },
+        {
+          "time": 1744329600,
+          "open": 99.0,
+          "high": 102.0,
+          "low": 98.0,
+          "close": 100.0
+        },
+        {
+          "time": 1744934400,
+          "open": 199.0,
+          "high": 202.0,
+          "low": 198.0,
+          "close": 200.0
+        },
+        {
+          "time": 1745539200,
+          "open": 249.0,
+          "high": 252.0,
+          "low": 248.0,
+          "close": 250.0
+        }
+      ],
+      "expected": {
+        "eligible": true,
+        "buy_dates": [
+          "2025-04-11",
+          "2025-04-18"
+        ],
+        "entry_count": 2,
+        "capital_deployed": 100.0,
+        "entry_fees": 0.2,
+        "current_value": 150.0,
+        "bh_profit": 49.8,
+        "end_date": "2025-04-18"
+      }
+    },
+    {
+      "name": "saturday_completes_friday_week",
+      "now_epoch_seconds": 1745654400,
+      "horizon_start_iso": "2025-01-01",
+      "params": {
+        "allocation": 50.0,
+        "fee_pct": 0.0
+      },
+      "candles": [
+        {
+          "time": 1735603200,
+          "open": 89.0,
+          "high": 92.0,
+          "low": 88.0,
+          "close": 90.0
+        },
+        {
+          "time": 1745193600,
+          "open": 97.0,
+          "high": 100.0,
+          "low": 96.0,
+          "close": 98.0
+        },
+        {
+          "time": 1745539200,
+          "open": 99.0,
+          "high": 102.0,
+          "low": 98.0,
+          "close": 100.0
+        },
+        {
+          "time": 1745625600,
+          "open": 109.0,
+          "high": 112.0,
+          "low": 108.0,
+          "close": 110.0
+        }
+      ],
+      "expected": {
+        "eligible": true,
+        "buy_dates": [
+          "2025-04-25"
+        ],
+        "entry_count": 1,
+        "capital_deployed": 50.0,
+        "entry_fees": 0.0,
+        "current_value": 50.0,
+        "bh_profit": 0.0,
+        "end_date": "2025-04-25"
+      }
+    }
+  ]
+}

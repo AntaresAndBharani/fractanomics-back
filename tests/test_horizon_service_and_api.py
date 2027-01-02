@@ -396,3 +396,101 @@ async def test_horizon_service_pools_start_year_metrics_and_rejects_v1_cache(
         fixed_now,
     )
     assert await svc._load_persistent_cache(cache_key, fixed_now) is None
+
+
+@pytest.mark.asyncio
+async def test_stream_horizons_dca_weekly_and_recent_entries_rejected(tmp_path: Path) -> None:
+    from app.models import BuyHoldHorizonsStreamRequest
+    from app.services.horizon_service import HorizonService
+    from app.services.market_service import MarketService
+
+    dca_fixture = json.loads(
+        (Path(__file__).parent / "fixtures" / "dca_weekly_golden.json").read_text(encoding="utf-8")
+    )
+    eq_case = dca_fixture["cases"][0]
+    eq_candles = [Candle.model_validate(c) for c in eq_case["candles"]]
+    store = _FakeCandleStore({"SPY": _make_snapshot("SPY", "USD", eq_candles)})
+    h_store = LocalFileHorizonStore(base_dir=tmp_path, prefix="test")
+
+    # 1. Verify HorizonService dispatches dca_weekly and produces exact golden horizon metrics
+    fixed_now = datetime.fromtimestamp(eq_case["now_epoch_seconds"], tz=UTC)
+    market_svc = MarketService(
+        providers={},
+        candle_store=store,
+        ondemand_candle_store=store,
+    )
+    horizon_svc = HorizonService(
+        market_service=market_svc,
+        horizon_store=h_store,
+        utc_clock=lambda: fixed_now,
+    )
+    req = BuyHoldHorizonsStreamRequest(
+        strategy_id="dca_weekly",
+        scope_kind="watchlist",
+        scope_id="wl-dca",
+        symbols=["SPY"],
+        excluded_symbols=[],
+        params={"allocation": 50.0, "fee_pct": 0.0},  # type: ignore[arg-type]
+        horizon_ids=["ytd"],
+    )
+    svc_frames = [
+        json.loads(chunk.decode("utf-8")) async for chunk in horizon_svc.stream_horizons(req)
+    ]
+    assert svc_frames[0]["type"] == "meta"
+    assert svc_frames[0]["strategy_id"] == "dca_weekly"
+    assert svc_frames[0]["buy_per_trade"] == 50.0
+    horizon_frames = [f["horizon"] for f in svc_frames if f["type"] == "horizon"]
+    assert len(horizon_frames) == 1
+    ytd = horizon_frames[0]
+    assert ytd["horizon_id"] == "ytd"
+    assert ytd["status"] == "ready"
+    assert ytd["entries_count"] == 3
+    assert ytd["capital_deployed"] == pytest.approx(150.0, abs=1e-9)
+    assert ytd["entry_fees"] == pytest.approx(0.0, abs=1e-9)
+    assert ytd["current_value"] == pytest.approx(140.0, abs=1e-9)
+    assert ytd["bh_profit"] == pytest.approx(-10.0, abs=1e-9)
+    assert ytd["end_date"] == "2025-04-25"
+    assert svc_frames[-1]["type"] == "done"
+
+    # 2. Verify HTTP endpoint accepts dca_weekly and recent-entries endpoints reject it
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(app_env="test"),
+            candle_store=store,
+            ondemand_candle_store=store,
+            horizon_store=h_store,
+        )
+    )
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.post(
+            "/api/v1/strategies/buy-hold-horizons/stream",
+            json={
+                "strategy_id": "dca_weekly",
+                "scope_kind": "watchlist",
+                "scope_id": "wl-dca",
+                "symbols": ["SPY"],
+                "excluded_symbols": [],
+                "params": {"allocation": 50.0, "fee_pct": 0.0},
+                "horizon_ids": ["ytd"],
+            },
+        )
+        assert resp.status_code == 200
+        frames = _parse_ndjson(resp.text)
+        assert frames[0]["type"] == "meta"
+        assert frames[0]["strategy_id"] == "dca_weekly"
+        assert frames[0]["buy_per_trade"] == 50.0
+        assert frames[-1]["type"] == "done"
+
+        # Recent Entries POST & GET must reject dca_weekly
+        re_post = await client.post(
+            "/api/v1/strategies/recent-entries/stream",
+            json={"strategy_ids": ["dca_weekly"]},
+        )
+        assert re_post.status_code == 422
+        re_get = await client.get(
+            "/api/v1/strategies/recent-entries",
+            params={"strategy_ids": "dca_weekly"},
+        )
+        assert re_get.status_code == 422

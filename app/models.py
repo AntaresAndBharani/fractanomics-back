@@ -222,7 +222,7 @@ class HealthResponse(BaseModel):
     timestamp: datetime
 
 
-StrategyIdLiteral = Literal["norm200_1s", "ha_ma_1m"]
+StrategyIdLiteral = Literal["norm200_1s", "ha_ma_1m", "dca_weekly"]
 
 
 class PortfolioStrategyParams(BaseModel):
@@ -232,8 +232,8 @@ class PortfolioStrategyParams(BaseModel):
 
     allocation: float = Field(ge=10.0, le=10_000_000.0)
     fee_pct: float = Field(ge=0.0, le=5.0)
-    sl_pct: float = Field(ge=1.0, le=99.0)
-    time_stop_bars: int = Field(ge=5, le=2500)
+    sl_pct: float = Field(default=50.0, ge=1.0, le=99.0)
+    time_stop_bars: int = Field(default=252, ge=5, le=2500)
     re_arm_depth: float = Field(default=1.5, ge=1.0, le=4.0)
 
 
