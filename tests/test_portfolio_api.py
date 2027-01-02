@@ -740,3 +740,50 @@ async def test_portfolio_watchlists_roundtrip_and_invariants(tmp_path: Path) -> 
                 json={**_portfolio_payload(), "watchlists": bad_watchlists},
             )
             assert bad_res.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_portfolio_persists_dca_weekly_interval(tmp_path: Path) -> None:
+    store = LocalFilePortfolioStore(base_dir=tmp_path, prefix="cert")
+    app = authenticate_test_app(
+        create_app(
+            settings=Settings(_env_file=None, app_env="test"),
+            http_client=_make_client(),
+            portfolio_store=store,
+        )
+    )
+    now_iso = "2026-12-16T10:00:00Z"
+    payload = _portfolio_payload(
+        intervals=[
+            {
+                "interval_id": "iv-spy-dca-1",
+                "symbol": "SPY",
+                "strategy_id": "dca_weekly",
+                "strategy_params": {
+                    "allocation": 50.0,
+                    "fee_pct": 0.1,
+                },
+                "added_at": "2026-08-10",
+                "removed_at": None,
+                "status": "ACTIVE",
+                "exit_price_override": None,
+                "created_at": now_iso,
+                "updated_at": now_iso,
+            }
+        ]
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        put_res = await client.put(
+            "/api/v1/portfolio",
+            headers={"X-Portfolio-Key": VALID_KEY, "If-Match": "0"},
+            json=payload,
+        )
+        assert put_res.status_code == 200
+        saved = put_res.json()["portfolio"]["intervals"][0]
+        assert saved["strategy_id"] == "dca_weekly"
+        assert saved["strategy_params"]["allocation"] == 50.0
+        assert saved["strategy_params"]["fee_pct"] == 0.1
+        assert saved["strategy_params"]["sl_pct"] == 50.0
+        assert saved["strategy_params"]["time_stop_bars"] == 252

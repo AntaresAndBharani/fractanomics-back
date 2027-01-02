@@ -22,6 +22,12 @@ from app.models import (
 )
 from app.services.market_service import MarketService, is_bundle_fresh
 from app.storage.horizon_store import HorizonStore, NullHorizonStore
+from app.strategies.dca_weekly import (
+    STRATEGY_ID_DCA_WEEKLY,
+    DcaWeeklyParams,
+    prepare_dca_weekly_series,
+    simulate_buy_hold_horizon_dca_weekly,
+)
 from app.strategies.ha_ma import (
     STRATEGY_ID_HA_MA_1M,
     HaMaParams,
@@ -141,14 +147,20 @@ class HorizonService:
         reference_end_date: str,
     ) -> str:
         params = request.params
-        param_list: list[float | int] = [
-            round(params.allocation, 2),
-            round(params.fee_pct, 4),
-            round(params.sl_pct, 2),
-            int(params.time_stop_bars),
-        ]
-        if request.strategy_id != STRATEGY_ID_HA_MA_1M:
-            param_list.append(round(params.re_arm_depth, 2))
+        if request.strategy_id == STRATEGY_ID_DCA_WEEKLY:
+            param_list: list[float | int] = [
+                round(params.allocation, 2),
+                round(params.fee_pct, 4),
+            ]
+        else:
+            param_list = [
+                round(params.allocation, 2),
+                round(params.fee_pct, 4),
+                round(params.sl_pct, 2),
+                int(params.time_stop_bars),
+            ]
+            if request.strategy_id != STRATEGY_ID_HA_MA_1M:
+                param_list.append(round(params.re_arm_depth, 2))
         material = json.dumps(
             {
                 "v": _CACHE_SCHEMA_VERSION,
@@ -500,6 +512,7 @@ class HorizonService:
             return
 
         is_ha_ma = request.strategy_id == STRATEGY_ID_HA_MA_1M
+        is_dca_weekly = request.strategy_id == STRATEGY_ID_DCA_WEEKLY
         norm_params = Norm200Params(
             allocation=request.params.allocation,
             fee_pct=request.params.fee_pct,
@@ -513,6 +526,10 @@ class HorizonService:
             sl_pct=request.params.sl_pct,
             time_stop_bars=request.params.time_stop_bars,
         )
+        dca_weekly_params = DcaWeeklyParams(
+            allocation=request.params.allocation,
+            fee_pct=request.params.fee_pct,
+        )
         accumulators = {h.horizon_id: _HorizonAccumulator(descriptor=h) for h in selected_horizons}
         loaded_currencies: list[str] = []
         valid_loaded_symbols = 0
@@ -523,6 +540,17 @@ class HorizonService:
             candles: list[Any],
         ) -> list[tuple[HorizonId, Any]]:
             results: list[tuple[HorizonId, Any]] = []
+            if is_dca_weekly:
+                prepared_dca = prepare_dca_weekly_series(candles, now_epoch_seconds=now_epoch)
+                for h in selected_horizons:
+                    res = simulate_buy_hold_horizon_dca_weekly(
+                        prepared_dca,
+                        dca_weekly_params,
+                        h.requested_start_date,
+                        strict_pre_start_gate=True,
+                    )
+                    results.append((h.horizon_id, res))
+                return results
             if is_ha_ma:
                 prepared_ha = prepare_ha_ma_series(candles, now_epoch_seconds=now_epoch)
                 for h in selected_horizons:
